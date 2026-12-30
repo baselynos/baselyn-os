@@ -1,0 +1,17 @@
+name: bwapp
+label: Baselyn app
+kind: platform
+requires_hermes: ">=0.23.2,!=1.0.0,!=1.0.1,!=1.0.4,!=1.0.5,!=1.0.6,!=1.0.7,!=1.0.8,!=1.1.0,!=1.1.1,<1.2"
+version: 0.3.5
+description: Connects one Hermes profile to the Baselyn phone app through the local line service.
+author: Baselyn
+requires_env:
+  - name: BWAPP_LINE_URL
+    description: "Unix socket URL of the local Baselyn line service"
+    password: false
+  - name: BWAPP_LINE_KEY
+    description: "Profile's 32-byte bridge key in hexadecimal"
+    password: true
+  - name: BWAPP_ALLOWED_USERS
+    description: "Hermes allowlist for the paired OS owner (bwapp-owner)"
+    password: false

@@ -1,0 +1,53 @@
+/* Crew → Year Recap (views/recap.tsx). The player's own parts (lib/recap/player.ts) are styled here too. */
+.recap { container-type: inline-size; }
+.recap-show { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: start; }
+.recap-stage { position: relative; width: min(400px, calc((100dvh - 190px) * 0.5625)); min-width: 270px; aspect-ratio: 9 / 16; border-radius: var(--radius-lg); overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.recap-stage:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+.recap-canvas { display: block; width: 100%; height: 100%; }
+.recap-bars { position: absolute; inset: 16px 20px auto; display: flex; gap: 5px; pointer-events: none; }
+.recap-bars i { flex: 1; height: 3px; border-radius: var(--radius-pill); overflow: hidden; background: color-mix(in srgb, currentColor 28%, transparent); }
+.recap-bars b { display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: 0 0; }
+.recap-words { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.recap-tap { position: absolute; inset: 0 0 0 32%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.recap-tap.back { inset: 0 68% 0 0; }
+.recap-tap:focus-visible { outline: 3px solid currentColor; outline-offset: -8px; border-radius: var(--radius-lg); }
+
+.recap-side { display: grid; gap: 20px; }
+.recap-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.recap-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; max-width: 640px; }
+.recap-strip button { padding: 0; border: 0; background: none; border-radius: var(--radius-md); cursor: pointer; line-height: 0; outline: 2px solid transparent; outline-offset: 3px; }
+.recap-strip button.on { outline-color: var(--signal); }
+.recap-strip button:focus-visible { outline-color: var(--text); }
+.recap-strip canvas { width: 100%; height: auto; border-radius: var(--radius-md); }
+.recap-count { display: grid; gap: 14px; max-width: 460px; padding: 24px 0; color: var(--text-2); }
+.recap progress { width: 100%; height: 8px; accent-color: var(--signal); }
+.recap-note { color: var(--text-3); margin-top: 18px; }
+
+/* (as wide as the picture and what's beside it, no wider) */
+.dlg.recap-share { width: min(760px, calc(100% - 24px)); }
+.recap-share-body { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.recap-look { display: grid; place-items: center; }
+.recap-look canvas { max-width: 100%; height: auto; max-height: min(533px, 60dvh); border-radius: var(--radius-md); border: 1px solid var(--line); }
+.recap-share-pick { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 18px; align-content: start; justify-items: start; }
+.recap-share-pick > .recap-strip { width: 100%; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.recap-share-pick p { margin: 0; color: var(--text-2); max-width: 46ch; }
+.recap-share-pick progress { width: 100%; accent-color: var(--signal); }
+.recap-money { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; max-width: 420px; }
+
+/* (by the page's own room: the side panel takes some of the window's) */
+@container (max-width: 720px) {
+  .recap-show { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; }
+  .recap-stage { width: min(100%, 400px, calc((100dvh - 220px) * 0.5625)); }
+  .recap-side { width: 100%; min-width: 0; }
+  .recap-acts { justify-content: center; }
+  .recap-strip { max-width: none; display: flex; overflow-x: auto; padding: 6px; margin: -6px; scrollbar-width: none; }
+  .recap-strip button { flex: 0 0 74px; }
+}
+@media (max-width: 700px) {
+  /* (the title above it, Share and the bottom bar under it: all on the screen at once, and the row of screens wholly below) */
+  .recap-stage { width: min(100%, calc((100dvh - 248px - env(safe-area-inset-bottom)) * 0.5625)); }
+  .recap-share-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .recap-look canvas { max-height: 42dvh; }
+  .recap-share-pick > .recap-strip { display: flex; }
+  .recap-share-pick .recap-strip button { flex: 0 0 60px; }
+}

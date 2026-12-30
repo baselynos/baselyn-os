@@ -1,0 +1,9 @@
+{
+ "_note": "The voices a picker shows, in this order. Every other voice stays installed and reachable by id. Add one back by putting its id here (GET /voices lists all 85); no restart needed.",
+ "voices": [
+  "ph_alfie", "ph_delia", "ph_easton", "ph_everly", "ph_freya", "ph_hadley", "ph_miles", "ph_pippa", "ph_toby", "ph_zoey", "ph_fennick-the-young-elf", "ph_the-snow-queen",
+  "af_heart", "cbt_heart", "am_adam", "am_fenrir", "am_santa", "bf_isabella", "bf_lily",
+  "or4_tara",
+  "cbt_own", "cbo_own"
+ ]
+}

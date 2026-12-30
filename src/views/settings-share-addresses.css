@@ -1,0 +1,13 @@
+/* Settings → Web addresses for sharing (views/settings-share-addresses.tsx) */
+.sa-host { overflow-wrap: anywhere; }
+.sa-steps { display: grid; gap: var(--s-4); }
+.sa-step { display: grid; gap: var(--s-2); min-width: 0; }
+.sa-steps p { margin: 0; }
+.sa-step .fold-btn { justify-self: start; }
+.sa-record { border-collapse: collapse; width: 100%; font-size: 13px; table-layout: fixed; }
+.sa-record th { padding: var(--s-1) var(--s-2); text-align: left; font-weight: 400; color: var(--text-3); border-bottom: var(--border-w) solid var(--line); }
+.sa-record td { padding: var(--s-2); overflow-wrap: anywhere; vertical-align: top; }
+.sa-record th:nth-child(2), .sa-record td:nth-child(2) { width: 72px; }
+.sa-guide { max-height: 360px; overflow: auto; font-size: 13px; min-width: 0; }
+.sa-guide pre { overflow-x: auto; }
+.sa-guide table { display: block; overflow-x: auto; }

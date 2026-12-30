@@ -1,0 +1,38 @@
+/* Projects (src/views/projects.tsx): the list, a project's page and Command scoped to one. Cards: project-card.css. */
+.pj-page .page-title { display: flex; align-items: center; gap: var(--s-3); }
+.pj-page > .page-head { margin-bottom: var(--s-4); }
+.pc-header-actions { display: flex; align-items: center; gap: var(--s-2); }
+.pj-more { display: inline-flex; }
+/* (a phone: a long name wraps beside Share, it doesn't push it onto a line of its own) */
+@media (max-width: 700px) { .pj-page > .page-head > .page-head-row { flex-wrap: nowrap; } .pj-page > .page-head .page-title { font-size: 24px; } }
+/* the first section under the tabs starts at the tabs' own gap */
+.pj-page > .ptabs + div:not([hidden]) > :first-child > .sec:first-child, .pj-page > .ptabs + div[hidden] + * > .sec:first-child, .pj-page > .ptabs + div:empty + * > .sec:first-child { margin-top: 0; }
+.pj-say { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); }
+.pj-say.alert-text { color: var(--alert-text); }
+.pj-about { display: grid; gap: var(--s-2); padding: 0 var(--s-4) var(--s-4); font: 400 14px/1.5 var(--ui); color: var(--text-2); }
+.pj-about p { margin: 0; overflow-wrap: anywhere; }
+.pj-notes { white-space: pre-wrap; }
+.pj-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); flex-wrap: wrap; margin-bottom: var(--s-3); }
+.pj-banner { margin-bottom: var(--box-gap); }
+
+/* the side panel */
+.pj-side-dot { width: 12px; display: inline-grid; place-items: center; flex: none; }
+.pj-side-say { margin: var(--s-4) var(--s-3) 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); }
+
+/* a file's row: the name opens it, the rest is at its right */
+.pj-file-row { padding-block: 0; }
+.pj-file-row:hover { background: var(--bg-3); }
+.pj-row-open { display: flex; align-items: center; gap: var(--s-3); flex: 1 1 auto; min-width: 0; min-height: var(--row-min); padding: var(--s-2) 0; text-align: left; color: inherit; cursor: pointer; }
+.shelf-copies .pj-file-row { padding-left: calc(var(--s-4) + 28px); }
+
+/* a new project, and its Edit */
+.pj-new .field { margin-bottom: var(--s-3); }
+.pj-swatches { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.pj-swatches button { width: 24px; height: 24px; display: grid; place-items: center; background: var(--swatch); color: var(--on-data); border: var(--border-w) solid var(--line-2); border-radius: var(--radius-sm); }
+.pj-swatches button.on { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 700px) { .pj-swatches button { width: 36px; height: 36px; } }
+
+/* Command, scoped to a project */
+.pj-dash-jots { margin-top: var(--box-gap); }
+.pj-dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 var(--box-gap); align-items: start; }
+.pj-dash-grid > div { min-width: 0; }

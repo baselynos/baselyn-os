@@ -1,0 +1,14 @@
+[Unit]
+Description=ACE-Step 1.5 song generation for Baselyn OS (Studio → Songs)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/services/helios-acestep
+# host, port, the API key and the model choices (env.example; the real file is mode 600 and holds the key)
+EnvironmentFile=%h/services/helios-acestep/.env
+ExecStart=%h/services/helios-acestep/.venv/bin/acestep-api
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

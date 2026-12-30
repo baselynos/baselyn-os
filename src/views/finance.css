@@ -1,0 +1,135 @@
+/* Finance: layout only. Controls, cards, rows and titles are the shared parts; colours, corners and sizes are tokens. */
+
+/* money in one figure style: digits the same width (columns line up), a column's amount on its right edge, a
+   negative amount's word (out, owed, below zero) smaller beside it so it never rests on colour alone */
+.fin-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.fin-num, th.fin-num { text-align: right; }
+.fin-neg { font: 400 12px/1.3 var(--ui); color: var(--text-3); }
+.sec .fin-neg { font-size: 14px; }
+.fin-out { color: var(--text-2); }
+/* A narrow Overview tile can put the explanation below the number. Keep the sign and digits together. */
+.stat .v .fin-num.neg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0.12em; }
+.stat .v .fin-neg { white-space: normal; }
+.fin-big { font: 700 28px/1 var(--display); }
+.fin-in-num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.fin-tabs-wrap { margin-top: -6px; }
+/* no PIN yet: one line at the top of every page while the side panel (which says it too) is closed */
+.fin-nopin { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 16px; font-size: 13px; color: var(--text-2); }
+/* an invoice's or a quote's state: a dot and its word */
+.fin-state { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1.3 var(--ui); color: var(--text-2); white-space: nowrap; }
+.fin-state.alert-text { color: var(--alert-text); }
+.fin-state .ok { background: var(--ok); }
+.fin-side-icon { margin-right: 8px; vertical-align: -1px; }
+.fin-banner { margin-bottom: 16px; }
+.fin-block { display: block; }
+.fin-stat-link { text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; }
+.fin-stat-link:hover { border-color: var(--line-2); }
+.fin-cats { display: grid; gap: 12px; }
+.fin-cat { display: flex; gap: 8px; font-size: 13px; }
+.fin-cat + .meter { margin-top: 4px; }
+.fin-small { font-size: 12px; }
+.fin-acct, .fin-last { color: var(--text-3); }
+.fin-last { font-weight: 400; }
+.fin-acct .ellipsis { max-width: 220px; }
+.fin-desc { max-width: 380px; }
+.fin-hidden > :not(.row-acts) { opacity: 0.55; }
+.fin-min { min-width: 0; }
+
+/* a table on its one surface: its corners held, its headings in the surface's own colour, no line under the last row */
+.fin-table.panel { overflow: clip; }
+.fin-table .table th { background: var(--bg-2); padding: 12px; }
+.fin-table .table td { padding: 12px; }
+.fin-table .table :is(th, td):first-child { padding-left: 16px; }
+.fin-table .table :is(th, td):last-child { padding-right: 16px; }
+.fin-table .table tr:last-child td { border-bottom: 0; }
+.fin-table .table tr.click:hover td { background: var(--bg-3); }
+.fin-table .table tr.click.sel td { background: var(--bg-4); } /* the picked one, its preview open: not the look of the row under the pointer */
+.fin-table .table .when, .fin-table .table .id { font-size: 13px; }
+/* a phone: the date a row falls due folds under its client too, so the amount is never cut off */
+.fin-table .folded-last { display: none; }
+@container fintable (max-width: 419px) {
+  .fin-table .fold-last { display: none; }
+  .fin-table span.folded-last { display: inline; }
+  .fin-table button.folded-last { display: block; }
+}
+
+/* a filter row over a table: search, one control, the sum at the right */
+.fin-filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.fin-search { width: 240px; max-width: 100%; }
+.fin-search > .input { width: 100%; }
+.fin-filter { display: grid; gap: 12px; padding: 16px; }
+.fin-filter .field { margin: 0; }
+.fin-count { font-size: 13px; color: var(--text-3); margin-left: auto; }
+.fin-th-sort { cursor: pointer; user-select: none; }
+.fin-th-sort.on { color: var(--text); }
+
+/* a form's fields sit in its own grid (no field's bottom margin); buttons [Cancel] [Primary] at the right */
+.fin-field { margin: 0; }
+.fin-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: end; }
+.fin-wide { justify-content: center; width: 100%; }
+.fin-toggle-row { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); cursor: pointer; justify-self: start; }
+
+/* the preview beside a list (invoice or quote) */
+.fin-quick-body { display: grid; gap: 12px; }
+.fin-quick-top { display: flex; align-items: baseline; gap: 8px; }
+.fin-paid-on { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.fin-notes { font-size: 12px; white-space: pre-wrap; max-height: 110px; overflow: auto; border-top: var(--border-w) solid var(--line); padding-top: 8px; }
+
+/* a new invoice or quote, or a new copy */
+.fin-maker { margin-bottom: 16px; }
+.fin-maker-body { display: grid; gap: 12px; }
+.fin-maker-foot { justify-content: flex-end; }
+.fin-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.fin-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.fin-grid-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.fin-lines { display: grid; gap: 8px; }
+.fin-line { display: grid; grid-template-columns: minmax(0, 1fr) 64px 96px auto; gap: 8px; align-items: center; }
+
+/* an invoice open in its own tab: the details at the left, its paper at the right */
+.fin-inv { display: grid; grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); height: 100%; }
+.fin-inv-side { overflow: auto; border-right: var(--border-w) solid var(--line); }
+.fin-inv-paper { background: var(--bg-0); min-height: 0; }
+.fin-inv-frame { width: 100%; height: 100%; border: 0; } /* (its white paper is the file's own, set on the frame) */
+.fin-file { padding-left: 0; padding-right: 8px; }
+.fin-file.on { background: var(--bg-3); }
+.fin-file-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0 0 0 12px; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--row-min); }
+
+/* Import */
+.fin-drop { display: grid; place-items: center; min-height: 150px; border-style: dashed; cursor: pointer; text-align: center; }
+.fin-drop.over { border-color: var(--signal); }
+.fin-drop-title { font: 600 15px/1.3 var(--ui); margin: 8px 0 4px; }
+.fin-preview { margin-top: 16px; }
+.fin-preview-body { display: grid; gap: 8px; font-size: 13px; }
+
+/* the PIN */
+.pin-card { width: 100%; }
+.modal-body.pin-body { display: grid; gap: 12px; }
+.pin-field { margin: 0; }
+.studio-client-field { margin: 0; }
+.studio-client-acts { display: flex; gap: 8px; align-items: end; justify-content: flex-end; }
+
+@media (max-width: 700px) {
+  .fin-inv { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .fin-inv-side { border-right: 0; border-bottom: var(--border-w) solid var(--line); }
+  .fin-inv-paper { min-height: 70vh; }
+  .fin-search { flex: 1 1 0; width: auto; }
+  .fin-filters:has(.seg) .fin-search { flex-basis: 100%; }
+  .fin-count { margin-left: 0; flex-basis: 100%; }
+  .grid.fin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  .fin-stats .v { font-size: 24px; }
+  .fin-line { grid-template-columns: minmax(0, 1fr) 56px 84px auto; }
+  .fin-grid-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Plan */
+.modal-body.plan-form { margin: 0; }
+.plan-right { display: inline-flex; align-items: center; gap: var(--s-3); margin-right: var(--s-1); }
+:is(.list-row, .plan-right) > .money-amt { min-width: 76px; text-align: right; } /* the buttons before it line up down the list */
+.plan-goal-head { min-height: var(--ctl-h); }
+.plan-months { display: inline-flex; }
+.plan-cut > :not(.row-acts) { opacity: 0.55; }
+.plan-cut .list-row-title { text-decoration: line-through; }
+.plan-paid { padding: 8px 16px; border-top: var(--border-w) solid var(--line); }
+.plan-goal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-take-off { margin-right: auto; }

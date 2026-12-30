@@ -1,0 +1,12 @@
+{
+  "name": "bwos-remotion-base",
+  "private": true,
+  "description": "The one shared Remotion install every Studio → Motion job links to: server/motion.ts copies this and the lockfile to data/motion/_remotion-base, runs npm ci, fetches Remotion’s headless Chrome, then makes it read-only. Versions match the remotion-field-manual skill’s reference project.",
+  "dependencies": {
+    "@remotion/cli": "4.0.529",
+    "@remotion/google-fonts": "4.0.529",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.529"
+  }
+}

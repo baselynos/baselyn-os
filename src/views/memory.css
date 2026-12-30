@@ -1,0 +1,26 @@
+/* Memory (src/views/memory.tsx): the notes at the left, the one you picked beside them; one at a time where it's narrow. */
+.mem-page { container: mem / inline-size; }
+.mem-find { margin: 0 var(--s-2) var(--s-2); }
+.mem-page > .banner { margin-bottom: var(--box-gap); }
+.mem-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: var(--box-gap); align-items: start; }
+.mem-row.on { background: var(--bg-3); }
+.mem-pin { vertical-align: -2px; margin-right: var(--s-1); color: var(--text-3); }
+.mem-date { flex: none; align-self: flex-start; font: 400 12px/18px var(--ui); color: var(--text-3); }
+.mem-detail { padding: var(--s-4) var(--s-5) var(--s-5); min-height: 320px; }
+.mem-detail .sec { margin: 0; align-items: flex-start; }
+.mem-detail > .empty-line { padding: 0; }
+.mem-back { display: none; }
+.mem-acts { display: flex; align-items: center; gap: var(--s-1); }
+.mem-meta { margin: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.mem-body { margin: var(--s-4) 0; line-height: 1.6; }
+.mem-editor { display: grid; gap: var(--s-3); }
+.mem-editor-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.mem-editor textarea { min-height: 240px; line-height: 1.5; resize: vertical; }
+.mem-form-acts { display: flex; justify-content: flex-end; gap: var(--s-2); }
+@container mem (max-width: 640px) {
+  .mem-layout { grid-template-columns: minmax(0, 1fr); }
+  .mem-layout.open > .mem-list, .mem-layout:not(.open) > .mem-detail { display: none; }
+  .mem-detail { padding: var(--s-4); min-height: 0; }
+  .mem-back { display: inline-flex; margin: 0 0 var(--s-2); }
+  .mem-editor-row { grid-template-columns: minmax(0, 1fr); }
+}

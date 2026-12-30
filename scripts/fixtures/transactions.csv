@@ -1,0 +1,9 @@
+date,institution,account_name,merchant_description,amount,category,pending_status
+2026-09-26,Demo Bank,Everyday Checking,Client payment - OP job,-1250.00,Income,false
+2026-09-25,Demo Card Co,Cash Rewards,Home Depot,142.77,Home Improvement,false
+2026-09-24,Demo Card Co,Cash Rewards,Anthropic,200.00,Software,false
+2026-09-24,Demo Bank,Everyday Checking,SDG&E,188.31,Utilities,false
+2026-09-22,Demo Card Co,Cash Rewards,Costco,96.40,Groceries,false
+2026-09-21,Demo Bank,Everyday Checking,Transfer to Savings,500.00,Transfer,false
+2026-09-20,Demo Card Co,Cash Rewards,OpenAI,200.00,Software,true
+2026-09-18,PayPal,PayPal Balance,Etsy sale,-48.00,Income,false

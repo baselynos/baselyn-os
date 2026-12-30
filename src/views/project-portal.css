@@ -1,0 +1,69 @@
+/* The client portal on a project's page (src/views/project-portal.tsx): its parts are rows that open in place
+   (project-folds.css). Laid out by the room it has (a container query), never the window's width. */
+.pp { container: pp / inline-size; }
+.pp-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); }
+.pp-banner { margin: 0; padding: var(--s-3) var(--s-4); font: 400 13px/1.45 var(--ui); background: var(--signal-soft); color: var(--text); }
+.pp > .panel > .pp-banner { border-radius: var(--radius-lg-in, 0) var(--radius-lg-in, 0) 0 0; }
+.pp-in > .pp-banner { display: flex; align-items: center; gap: var(--s-2); border-radius: var(--radius-sm); }
+.pp-inside { border-top: var(--border-w) solid var(--line); }
+.pp-inside .pj-fold-head > .pj-fold-top, .pp-inside .pp-banner { padding-left: var(--s-5); }
+.pp-inside .pp-in { padding-left: var(--s-5); }
+.pp-onlink { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); min-height: 32px; justify-self: start; font: 400 13px/1.4 var(--ui); color: var(--text-2); }
+.pp-hint, .pp-meta { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); overflow-wrap: anywhere; }
+
+/* Progress: five steps, one press moves it */
+.pp-steps { --step-radius: 12px; list-style: none; margin: var(--s-1) 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 620px; }
+.pp-steps li { position: relative; min-width: 0; display: flex; justify-content: center; }
+/* Link the edges of the dots. A center-to-center line paints over the previous dot and catches its taps. */
+.pp-steps li::before { content: ""; position: absolute; pointer-events: none; background: var(--line-2); height: 2px; top: calc(var(--step-radius) - 1px); left: calc(-50% + var(--step-radius)); right: calc(50% + var(--step-radius)); }
+.pp-steps li:first-child::before { display: none; }
+.pp-steps li:is(.done, .current)::before { background: var(--text-3); }
+.pp-steps button { position: relative; display: grid; justify-items: center; gap: var(--s-1); min-height: 48px; padding: 0 2px 2px; background: none; border: 0; cursor: pointer; color: var(--text-3); font: inherit; min-width: 0; max-width: 100%; }
+.pp-steps button:disabled { cursor: default; }
+.pp-steps button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.pp-dot { display: grid; place-items: center; width: calc(2 * var(--step-radius)); height: calc(2 * var(--step-radius)); border-radius: 50%; border: 2px solid var(--line-2); background: var(--bg-2); }
+.pp-steps button:hover .pp-dot { border-color: var(--text-3); }
+.pp-steps li.done .pp-dot { background: var(--text-3); border-color: var(--text-3); color: var(--bg-2); }
+.pp-steps li.current .pp-dot { background: var(--signal); border-color: var(--signal); }
+.pp-step-name { font: 500 13px/1.3 var(--ui); white-space: nowrap; }
+.pp-steps li.current .pp-step-name { color: var(--text); font-weight: 600; }
+.pp-line { display: grid; gap: var(--s-2); max-width: 620px; }
+.pp-line .field { margin: 0; min-width: 0; }
+.pp-line textarea { field-sizing: content; min-width: 0; line-height: 1.4; resize: vertical; overflow-wrap: anywhere; }
+.pp-when { font: 400 13px/1.4 var(--ui); color: var(--text-3); margin-left: auto; }
+/* With too little room for five labels, keep each name beside its circle. */
+@container pp (width < 300px) {
+  .pp-steps { grid-template-columns: minmax(0, 1fr); }
+  .pp-steps li { justify-content: flex-start; }
+  .pp-steps button { display: flex; align-items: center; gap: var(--s-2); padding: 0; width: 100%; }
+  .pp-steps li::before { left: calc(var(--step-radius) - 1px); right: auto; width: 2px; height: auto; top: calc(-50% + var(--step-radius)); bottom: calc(50% + var(--step-radius)); }
+}
+
+/* Waiting on the Client, Sign-Offs, Quotes & Invoices */
+.pp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s-3); }
+.pp-form .field, .pp-bill-add .field { margin: 0; min-width: 0; }
+.pp-form :is(.input, .select, .textarea) { width: 100%; }
+.pp-form .pp-wide { grid-column: 1 / -1; }
+.pp-list { list-style: none; margin: 0; padding: 0; }
+.pp-row { display: grid; gap: var(--s-2); padding: var(--s-3) 0; min-width: 0; }
+.pp-row + .pp-row { border-top: var(--border-w) solid var(--line); }
+.pp-row:first-child { padding-top: 0; }
+.pp-row-top { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 28px; }
+.pp-row-title { flex: 1; min-width: 0; font: 600 14px/1.35 var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.pp-row.is-done .pp-row-title { color: var(--text-3); }
+.pp-row .pc-note { margin: 0; }
+.pp-more { display: grid; gap: var(--s-1); }
+.pp-answer { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text); font: 400 14px/1.5 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pp-stamp { display: grid; gap: var(--s-2); font: 400 13px/1.45 var(--ui); color: var(--text-2); overflow-wrap: anywhere; }
+.pp-stamp > strong { display: inline; font-weight: 600; color: var(--text); }
+.pp-stamp.changes > strong { color: var(--alert-text); }
+.pp-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.pp-file { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 28px; padding: 2px var(--s-2); border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text); font: 400 13px/1.3 var(--ui); text-decoration: none; overflow-wrap: anywhere; max-width: 100%; }
+.pp-file:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pp-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.pp-earlier > .fold-btn { margin-left: calc(-1 * var(--s-1)); }
+.pp-earlier-row { padding: var(--s-2) 0 0 var(--s-4); }
+.pp-bill-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2); }
+.pp-bill-add .field { flex: 1 1 240px; }
+
+@media (pointer: coarse), (max-width: 700px) { .pp-onlink, .pp-file { min-height: 44px; } }

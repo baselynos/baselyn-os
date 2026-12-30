@@ -1,0 +1,23 @@
+/* Content → Ideas & Sources → Downloads, and a download's details in the Library's viewer. Layout only. */
+.yt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--box-gap); }
+.yt-new { margin-bottom: 0; }
+.yt-sends { margin: 0; }
+.yt-meter { margin: 6px 0; }
+.yt-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); text-align: left; color: inherit; }
+.yt-open > .lc-thumb { flex: none; width: 128px; }
+.yt-done + .yt-done { border-top: var(--border-w) solid var(--line); }
+.yt-fail { margin: 0; padding: 0 var(--s-4) var(--s-3); font-size: 14px; }
+.yt-more { padding: 0 var(--s-4) var(--s-4); display: grid; gap: var(--s-2); font-size: 14px; }
+.yt-more p { margin: 0; }
+.yt-more > .sec { margin: 0; }
+.yt-why { margin: 0 0 var(--s-2); }
+.yt-transcript { max-height: 320px; overflow: auto; font: 14px/1.55 var(--ui); color: var(--text-2); overflow-wrap: anywhere; }
+.yt-transcript h4 { margin: var(--s-3) 0 0; font: 600 14px/1.3 var(--ui); color: var(--text); }
+.yt-transcript p { margin: var(--s-2) 0; }
+.yt-ts { font-size: 12px; color: var(--text-3); text-decoration: none; margin-right: 4px; }
+.yt-ts:hover { color: var(--signal-text); text-decoration: underline; }
+.yt-mini { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 12px; color: var(--signal-text); }
+.yt-details { display: grid; gap: var(--s-3); }
+.yt-details p { margin: 0; }
+.yt-details dd a { color: var(--text); }
+@media (max-width: 700px) { .yt-new { flex-wrap: wrap; } .yt-new > .search-field { flex: 1 1 100%; max-width: none; } }

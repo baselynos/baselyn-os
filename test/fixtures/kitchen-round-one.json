@@ -1,0 +1,222 @@
+{
+ "v": 1,
+ "dishes": [
+  {
+   "id": "r100000001",
+   "name": "Chicken bake",
+   "cook": "Sam",
+   "methods": [
+    "oven"
+   ],
+   "ingredients": [
+    {
+     "name": "Chicken thighs",
+     "amount": "1",
+     "store": "Club Warehouse",
+     "price": 8,
+     "staple": false
+    },
+    {
+     "name": "Potatoes",
+     "amount": "1",
+     "store": "Farm Stand",
+     "price": 3,
+     "staple": false
+    },
+    {
+     "name": "Olive oil",
+     "amount": "1",
+     "store": "Corner Market",
+     "price": 6,
+     "staple": true
+    }
+   ],
+   "note": "",
+   "retired": null,
+   "rev": 1,
+   "added": {
+    "by": "owner",
+    "role": "owner",
+    "at": "2026-11-28T18:00:00.000Z"
+   },
+   "changed": null,
+   "edit": null
+  },
+  {
+   "id": "r100000002",
+   "name": "Bean tacos",
+   "cook": "",
+   "methods": [
+    "stove"
+   ],
+   "ingredients": [
+    {
+     "name": "Tortillas",
+     "amount": "1",
+     "store": "Corner Market",
+     "price": 3,
+     "staple": false
+    },
+    {
+     "name": "Black beans",
+     "amount": "1",
+     "store": "Corner Market",
+     "price": 1,
+     "staple": false
+    }
+   ],
+   "note": "",
+   "retired": null,
+   "rev": 1,
+   "added": {
+    "by": "owner",
+    "role": "owner",
+    "at": "2026-11-28T18:00:00.000Z"
+   },
+   "changed": null,
+   "edit": null
+  }
+ ],
+ "days": {
+  "2026-12-01": {
+   "dinner": {
+    "kind": "dish",
+    "dish": "r100000002"
+   },
+   "set": null,
+   "cooked": null
+  },
+  "2026-12-02": {
+   "dinner": {
+    "kind": "dish",
+    "dish": "r100000001"
+   },
+   "set": null,
+   "cooked": null
+  }
+ },
+ "weeks": [
+  {
+   "id": "wk-2026-12-01",
+   "start": "2026-12-01",
+   "picked": null,
+   "why": "free",
+   "drafted": "2026-11-28T18:00:00.000Z",
+   "checked": {
+    "chicken thigh": {
+     "by": "sam",
+     "role": "family",
+     "at": "2026-11-28T18:00:00.000Z",
+     "name": "Chicken thighs",
+     "store": "Club Warehouse",
+     "price": 8,
+     "house": "r100000004"
+    },
+    "own:r100000003": {
+     "by": "sam",
+     "role": "family",
+     "at": "2026-11-28T18:00:00.000Z",
+     "name": "Paper towels",
+     "store": "Club Warehouse",
+     "price": 9,
+     "house": "r100000005"
+    }
+   },
+   "moved": {},
+   "own": [
+    {
+     "id": "r100000003",
+     "name": "Paper towels",
+     "amount": "",
+     "store": "Club Warehouse",
+     "price": 9,
+     "added": {
+      "by": "sam",
+      "role": "family",
+      "at": "2026-11-28T18:00:00.000Z"
+     }
+    }
+   ],
+   "trip": null,
+   "cleanout": {
+    "seen": [],
+    "done": null
+   },
+   "reminded": null
+  },
+  {
+   "id": "wk-2026-12-08",
+   "start": "2026-12-08",
+   "picked": null,
+   "why": "free",
+   "drafted": null,
+   "checked": {},
+   "moved": {},
+   "own": [],
+   "trip": null,
+   "cleanout": {
+    "seen": [],
+    "done": null
+   },
+   "reminded": null
+  }
+ ],
+ "house": [
+  {
+   "id": "r100000004",
+   "name": "Chicken thighs",
+   "kind": "bought",
+   "added": {
+    "by": "sam",
+    "role": "family",
+    "at": "2026-11-28T18:00:00.000Z"
+   },
+   "useBy": null,
+   "from": "2026-12-01:chicken thigh",
+   "gone": null
+  },
+  {
+   "id": "r100000005",
+   "name": "Paper towels",
+   "kind": "bought",
+   "added": {
+    "by": "sam",
+    "role": "family",
+    "at": "2026-11-28T18:00:00.000Z"
+   },
+   "useBy": null,
+   "from": "2026-12-01:own:r100000003",
+   "gone": null
+  },
+  {
+   "id": "r100000006",
+   "name": "Fried rice",
+   "kind": "leftover",
+   "added": {
+    "by": "sam",
+    "role": "family",
+    "at": "2026-11-28T18:00:00.000Z"
+   },
+   "useBy": "2026-12-02",
+   "from": null,
+   "gone": null
+  }
+ ],
+ "staples": {
+  "olive oil": {
+   "name": "Olive oil",
+   "state": "almost",
+   "by": "owner",
+   "role": "owner",
+   "at": "2026-11-28T18:00:00.000Z"
+  }
+ },
+ "settings": {
+  "budget": 600,
+  "monthStart": 5,
+  "tight": null,
+  "morningFrom": 8,
+  "morningTo": 12,
+  "remindHour": 18
+ }
+}

@@ -1,0 +1,44 @@
+/* Same 420px cap as Crew's inline photos. Keep actions visible even with a long invitation. */
+.ms-card.ms-project { width: 100%; border-radius: var(--radius-md); background: var(--bg-2); }
+.ms-project > .ms-print { height: clamp(70px, 22cqi, 104px); }
+.ms-project > .ms-body { gap: 6px; padding: 12px 12px 12px; }
+.ms-project .ms-body > strong { font-size: 18px; }
+.ms-details > summary { cursor: pointer; font-weight: 600; }
+.ms-details > :not(summary) { display: block; margin-top: 8px; }
+.ms-details > .ms-access { display: flex; }
+
+.ma-media .msg-form-body { grid-template-columns: minmax(0,1fr); }
+.ma-media .composer-bar .ellipsis { min-width: 0; flex: 1; }
+.ma-library { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; }
+.ma-find, .ma-search, .ma-chips, .ma-chips button, .ma-none { display: flex; align-items: center; gap: 8px; }
+.ma-find .btn { flex: none; }
+.ma-search { min-width: 0; flex: 1; padding: 0 12px; color: var(--text-3); background: var(--bg-1); border: 1px solid var(--line-2); border-radius: var(--radius-md); }
+.ma-search:focus-within { border-color: var(--signal); }
+.ma-search input[type=search] { min-width: 0; flex: 1; background: transparent; border: none; box-shadow: none; padding: 8px 0; color: var(--text); font-size: 14px; outline: none; }
+.ma-chips { overflow-x: auto; scrollbar-width: thin; padding: 2px; gap: 4px; }
+.ma-chips button { flex: none; cursor: pointer; padding: 8px 12px; border-radius: 50px; font-size: 12px; color: var(--text-2); background: var(--bg-2); border: 1px solid var(--line); }
+.ma-chips button[aria-pressed=true] { background: var(--signal-soft); color: var(--signal-text); border-color: var(--signal); }
+.ma-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px,1fr)); align-content: start; gap: 8px; overflow-y: auto; height: min(36vh,320px); padding: 2px; }
+.ma-tile { position: relative; min-width: 0; }
+.ma-pick { display: block; width: 100%; padding: 0; overflow: hidden; border-radius: var(--radius-md); cursor: pointer; border: 1px solid var(--line); background: var(--bg-2); color: var(--text-2); }
+.ma-pick:hover, .ma-chips button:hover { border-color: var(--signal); }
+.ma-pick img { display: block; width: 100%; aspect-ratio: 224/152; object-fit: cover; }
+.ma-pick span { display: block; padding: 4px; font-size: 12px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.ma-star { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; border: 0; width: 29px; height: 29px; border-radius: 50%; cursor: pointer; color: var(--on-scrim); background: var(--scrim); }
+.ma-star[aria-pressed=true] { color: var(--signal); }
+.ma-star:hover { background: var(--scrim-strong); }
+.ma-none { grid-column: 1/-1; justify-content: center; flex-wrap: wrap; padding: 16px; font-size: 13px; color: var(--text-2); }
+@container msg-view (max-width: 480px) {
+  .ma-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; height: min(32vh,280px); }
+  .ma-search input[type=search] { font-size: 16px; }
+}
+.ma-record, .ma-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.ma-review audio { min-width: 0; max-width: 100%; }
+.ma-review img { max-width: 100%; max-height: 28vh; object-fit: contain; border-radius: var(--radius-md); }
+.ma-record .dict-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--alert); }
+.ma-review audio { flex: 1 1 220px; }
+.ma-agent-slot { display: inline-flex; align-items: center; }
+/* Send to Agent is the shared Dialog (components/Dialog.tsx); only its insides here */
+.ma-panel { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.ma-panel .field { margin: 0; }
+.ma-panel blockquote { margin: 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-3); border-radius: var(--radius-md); max-height: 30vh; overflow: auto; }

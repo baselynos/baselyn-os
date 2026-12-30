@@ -1,0 +1,5 @@
+institution,account_name,account_type,last_four,current_balance,available_balance,credit_limit,data_last_updated_date
+Demo Bank,Everyday Checking,Depository / Checking,1111,2450.18,2450.18,,2026-09-27
+Demo Bank,Reserve Savings,Depository / Savings,2222,6100.00,6100.00,,2026-09-27
+Demo Card Co,Cash Rewards,Credit / Credit Card,3333,812.40,,5000,2026-09-26
+PayPal,PayPal Balance,Depository / PayPal,4444,64.02,64.02,,2026-09-25

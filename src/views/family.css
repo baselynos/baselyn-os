@@ -1,0 +1,96 @@
+/* Family: a month beside the day picked in it (views/family.tsx), drawn like Calendar's own. Family events by name, work
+   as a quiet "Busy", the agent's ideas with an open dot, an accepted outing with a filled one. */
+.fam-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.fam-modes { margin: 0 0 var(--s-4); }
+.fam-banner { margin-bottom: var(--s-3); }
+.fam-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--s-5); align-items: start; }
+.fam-month { container: fammonth / inline-size; position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: var(--s-2); }
+.fam-dow { padding: var(--s-1) 0 var(--s-2) var(--s-3); font: 400 12px/1.4 var(--ui); color: var(--text-3); }
+.fam-cell { min-height: 104px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: var(--s-1); text-align: left; color: var(--text); border-radius: var(--radius-sm); }
+.fam-cell:hover { background: var(--bg-3); }
+.fam-cell.on { background: var(--bg-4); }
+.fam-cell.out { color: var(--text-4); }
+.fam-n { align-self: flex-start; display: grid; place-items: center; min-width: 28px; height: 28px; font: 500 14px/1 var(--ui); font-variant-numeric: tabular-nums; border-radius: var(--radius-pill); }
+.fam-cell.on .fam-n { font-weight: 700; }
+.fam-cell.today .fam-n { background: var(--signal); color: var(--signal-ink); font-weight: 700; }
+.fam-ev { display: block; padding: 0 var(--s-2); font: 400 12px/1.4 var(--ui); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-cell.past .fam-ev, .fam-cell.out .fam-ev { color: var(--text-4); }
+.fam-ev:is(.k-work, .k-free) { color: var(--text-3); background: none; } /* (.k-work is a dot's colour in the clock calendar, below) */
+.fam-ev:is(.k-idea, .k-date, .k-held)::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; vertical-align: 1px; border-radius: 50%; border: 1.5px solid var(--signal); }
+.fam-ev.k-held::before { background: var(--signal); }
+.fam-ev.k-blocked { color: var(--text-4); text-decoration: line-through; }
+.fam-more { padding: 0 var(--s-2); font: 400 12px/1.4 var(--ui); color: var(--text-3); }
+.fam-loading { position: absolute; inset: auto 0 0 0; padding: var(--s-2) var(--s-3); font-size: 12px; color: var(--text-3); background: var(--bg-2); }
+
+/* the day picked: what's on it, then the agent's ideas for it */
+.fam-panel { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+.fam-panel > .sec { margin: 0; }
+.fam-when { flex: none; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.fam-open { min-width: 0; padding: 0; background: none; border: 0; text-align: left; font: 600 14px/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+.fam-words { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.fam-small { font-size: 13px; line-height: 1.4; }
+.fam-err { color: var(--alert-text); font-size: 13px; }
+.fam-row-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.fam-row-btns:empty { display: none; }
+.fam-row-btns a.btn { text-decoration: none; }
+.fam-idea { display: grid; gap: var(--s-3); }
+.fam-idea .sec { margin: 0; }
+.fam-idea .fold-btn { justify-self: start; }
+.fam-facts { display: grid; gap: var(--s-1); margin: 0; font-size: 13px; line-height: 1.45; }
+.fam-facts > div { display: flex; justify-content: space-between; gap: var(--s-3); }
+.fam-facts dt { flex: none; color: var(--text-3); }
+.fam-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fam-why, .fam-steps { margin: 0; padding-left: 20px; display: grid; gap: var(--s-1); font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.fam-note { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.fam-links { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); font-size: 13px; }
+.fam-links a { display: inline-flex; align-items: center; gap: 2px; color: var(--signal-text); text-decoration: underline; text-underline-offset: 2px; }
+.fam-planning { display: flex; align-items: center; gap: var(--s-2); font-size: 13px; color: var(--text-2); }
+.fam-reply-text { white-space: pre-wrap; font-size: 13px; line-height: 1.45; color: var(--text-2); max-height: 260px; overflow: auto; }
+.fam-clash ul { margin: var(--s-1) 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.fam-how { display: grid; gap: var(--s-2); }
+.fam-how-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); font-size: 13px; }
+.fam-how-r { font-weight: 600; }
+.fam-how-r.r-not-again { color: var(--alert-text); }
+.fam-how-note { color: var(--text-2); }
+.fam-how-line { display: flex; gap: var(--s-2); }
+.fam-how-line .input { flex: 1; min-width: 0; }
+.fam-passed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); font-size: 13px; }
+
+/* the add and change forms, in a dialog */
+.fam-form { display: grid; gap: var(--s-3); }
+.fam-form .field { margin: 0; }
+.fam-form-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: var(--s-3); }
+.fam-form-row.two { grid-template-columns: 1fr 1fr; }
+.fam-form-row .input { min-width: 0; }
+.fam-check { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 14px; cursor: pointer; justify-self: start; }
+
+@media (max-width: 1100px) { .fam-grid { grid-template-columns: minmax(0, 1fr); } }
+/* The month by its own width: days too narrow for an event's words (a phone, an upright 11-inch iPad) show a dot for each
+   thing instead, and the picked day's list under the month says what they are. */
+@container fammonth (max-width: 599px) {
+  .fam-dow { padding-left: 0; text-align: center; }
+  .fam-cell { min-height: 52px; flex-flow: row wrap; justify-content: center; align-content: flex-start; gap: 3px; }
+  .fam-n { flex: 0 0 28px; margin: 0 calc(50% - 14px); }
+  .fam-ev { flex: none; width: 6px; height: 6px; padding: 0; font-size: 0; border-radius: 50%; background: var(--text-3); }
+  .fam-ev.k-work, .fam-ev.k-free, .fam-ev.k-blocked { background: var(--line-2); }
+  .fam-ev:is(.k-idea, .k-date, .k-held)::before { content: none; }
+  .fam-ev:is(.k-idea, .k-date) { background: none; border: 1.5px solid var(--signal); }
+  .fam-ev.k-held { background: var(--signal); }
+  .fam-more { display: none; }
+}
+@media (max-width: 700px) {
+  .fam-form-row { grid-template-columns: 1fr 1fr; }
+  .fam-form-row:not(.two) .field:first-child { grid-column: 1 / -1; }
+}
+
+/* the clock calendar (shell/Calendar.tsx): family and work events, and a picked day's list with times */
+.k-family { background: var(--viz-3); }
+.k-work { background: var(--viz-2); }
+.cal-item.at { align-items: flex-start; }
+.cal-item.at > i { margin-top: 4px; }
+.cal-time { font: 500 12px/1.35 var(--label-font); color: var(--text-3); width: 62px; flex: none; font-variant-numeric: tabular-nums; }
+.cal-item.at .cal-when { line-height: 1.35; }
+.cal-item.at .ellipsis { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+/* a family copy: where it came from; on the owner's OS, one that isn't in step */
+.fam-copy { margin: 0 0 var(--s-3); }
+.fam-copy-row .ellipsis { color: var(--alert-text); }

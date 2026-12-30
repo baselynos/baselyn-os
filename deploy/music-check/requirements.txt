@@ -1,0 +1,4 @@
+# Music's Shazam check (deploy/music-check/listen.py). shazamio is unofficial: it asks Shazam the way its app does,
+# and can stop working when Shazam changes. Tested 2026-11-02 with these versions.
+shazamio==0.9.0
+shazamio-core==2.0.0

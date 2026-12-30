@@ -1,0 +1,106 @@
+/* Crew → Rooms (rooms.tsx, room-members.tsx, bring-in.tsx). A room reads as the other chats do: yours at the right in
+   your colour, everyone else's plain with their face and name. (A post in a channel and a search hit borrow the name,
+   words and time of a line from here.) */
+
+/* ── who can be in: a row each, a tick on who's picked; a picked helper gets its model under its name ── */
+.room-pick-groups { display: grid; gap: var(--s-5); }
+.room-pick-group { display: grid; gap: var(--s-2); }
+.room-pick-head { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; font-size: 13px; }
+.room-pick-head .dim { color: var(--text-3); }
+.room-pick-card { display: grid; min-width: 0; border-top: var(--border-w) solid var(--line); }
+.room-pick-card:first-child { border-top: 0; }
+.room-pick-card:hover { background: var(--bg-3); }
+.room-pick-card > .room-model-pick { padding: 0 var(--s-4) var(--s-3) 56px; }
+.room-pick-line { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--row-min); padding: var(--s-2) var(--s-4); text-align: left; min-width: 0; color: var(--text); }
+.room-pick-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.room-pick-name { font: 600 14px/1.3 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-pick-note { font: 400 13px/1.3 var(--ui); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-pick-mark { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: var(--radius-pill); }
+.room-pick-card.on .room-pick-mark { border-color: var(--signal); background: var(--signal); color: var(--signal-ink); }
+.room-face-wrap { position: relative; display: inline-flex; flex: none; }
+.room-face-mark { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; display: grid; place-items: center; background: var(--bg-1); border: 1px solid var(--line-2); color: var(--text-2); border-radius: 50%; }
+.room-model-pick { display: flex; flex-wrap: wrap; gap: var(--s-2); min-width: 0; }
+.room-model-pick .select { min-width: 0; max-width: 100%; }
+.room-model-none { font-size: 13px; }
+.room-mode { display: grid; gap: var(--s-2); justify-items: start; min-width: 0; }
+.room-mode-hint { margin: 0; font-size: 13px; color: var(--text-3); }
+
+/* New Room */
+.room-new { display: grid; gap: var(--s-4); justify-items: start; max-width: 460px; margin-top: var(--s-6); }
+.room-new .field { width: 100%; margin: 0; }
+
+/* ── the header: the faces open who's in it, the name renames, and a quiet line says who and where it came from ── */
+.room-top { gap: var(--s-3); }
+.room-top > .tool-head-title { flex: 1 1 0; min-width: 0; }
+.room-top > .grow { display: none; }
+.room-faces { display: flex; align-items: center; flex: none; min-height: var(--ctl-h); border-radius: var(--radius-pill); }
+.room-faces > * + * { margin-left: -8px; }
+.room-faces > .room-more { margin-left: var(--s-1); font: 500 13px/1 var(--ui); color: var(--text-3); }
+button.room-name { display: block; max-width: 100%; color: inherit; font: inherit; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { button.room-name { padding-block: 8px; margin-block: -8px; } .room-top .tool-title:has(> .room-name) { overflow: visible; } } /* (a finger's 44px, on a title that keeps its height; the button cuts a long name itself) */
+.room-origin { display: inline-flex; align-items: center; gap: var(--s-1); flex: 0 1 auto; min-width: 0; max-width: 60%; color: inherit; font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-origin > svg { flex: none; }
+.room-origin:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.room-people-head { padding: var(--s-3) var(--s-4) var(--s-1); font: 600 14px/1.3 var(--ui); color: var(--text); }
+.room-person { padding-left: var(--s-4); padding-right: var(--s-2); gap: var(--s-3); }
+.room-person .list-row-main { gap: var(--s-1); }
+/* one with its model under its name: its face and buttons stay beside the name */
+.room-person:has(select) { align-items: flex-start; }
+.room-person.gone { opacity: 0.65; }
+.room-people .room-add { width: calc(100% - 2 * var(--s-4)); margin: var(--s-2) var(--s-4) var(--s-3); }
+
+/* ── the lines ── */
+.room-log { max-width: 860px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding-bottom: var(--s-3); }
+.room-msg { display: grid; gap: var(--s-1); min-width: 0; }
+.room-msg.me { justify-items: end; }
+.room-msg-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.room-msg-head .portrait.sm { width: 22px; height: 22px; }
+.room-who { font: 600 14px/1.3 var(--ui); color: var(--text); }
+.room-when, .room-ask-tag { font: 400 12px/1.3 var(--ui); color: var(--text-3); white-space: nowrap; }
+.room-body { padding-left: 30px; font-size: 15px; min-width: 0; }
+.room-msg.me > .room-body { max-width: min(78%, 560px); padding: var(--s-2) var(--s-4); background: var(--bubble-me); color: var(--bubble-me-ink); }
+.room-msg.me > .room-body :is(.md, a) { color: inherit; }
+.room-body .md > :first-child { margin-top: 0; }
+.room-body .md > :last-child { margin-bottom: 0; }
+.room-sys { text-align: center; font: 400 12px/1.4 var(--ui); color: var(--text-3); }
+.room-working { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: 13px; }
+.room-needs { display: flex; align-items: center; gap: var(--s-3); font-size: 14px; color: var(--text); }
+/* the owner's OK before a Hermes agent reads what an AI outside this OS wrote (rooms.tsx Handoff): a decision, not a
+   fault, so never alert red; both answers a real 44 tall, on a computer too */
+.room-handoff { display: grid; gap: var(--s-2); padding: var(--s-4); background: var(--signal-soft); color: var(--text); min-width: 0; }
+.room-handoff-head { font: 600 15px/1.3 var(--ui); overflow-wrap: anywhere; }
+.room-handoff-text { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.room-handoff-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+
+/* a deliberation: one panel, the plan on top and every member's take folded under it */
+.room-delib { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border: var(--border-w) solid var(--line); background: var(--bg-2); border-radius: var(--radius-md); }
+.room-delib-head { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-4) var(--s-4) 0; font-size: 13px; }
+.room-delib-head .dim { color: var(--text-3); }
+.room-plan { display: grid; gap: var(--s-1); min-width: 0; padding: var(--s-3) var(--s-4) var(--s-4); }
+.room-plan .room-body { padding-left: 0; }
+.room-plan.pending { font-size: 14px; }
+.room-take { border-top: var(--border-w) solid var(--line); min-width: 0; }
+.room-take > summary { display: flex; align-items: center; gap: var(--s-2); min-height: 40px; padding: var(--s-2) var(--s-4); cursor: pointer; list-style: none; font-size: 14px; min-width: 0; }
+.room-take > summary::-webkit-details-marker { display: none; }
+.room-take > summary b { font-weight: 600; flex: none; }
+.room-take > summary:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.room-take-chev { flex: none; transition: transform 0.15s ease; color: var(--text-3); }
+.room-take[open] .room-take-chev { transform: rotate(90deg); }
+.room-take-peek { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--text-3); }
+.room-take[open] .room-take-peek { visibility: hidden; }
+.room-take-body { padding: 0 var(--s-4) var(--s-4) 36px; }
+.room-take-body .room-body { padding-left: 0; }
+.room-take.passed { padding: var(--s-2) var(--s-4) var(--s-2) 36px; font-size: 13px; }
+.room-limits { font-size: 13px; color: var(--text-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a finger, or any phone: each control 44 tall */
+@media (pointer: coarse), (max-width: 700px) {
+  .room-faces { min-height: 44px; }
+  .room-take > summary { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  .room-top { flex-wrap: nowrap; gap: var(--s-2); }
+  /* what one message sets off: a line of its own above the buttons, so it's never cut */
+  .room-composer .composer-bar { flex-wrap: wrap; }
+  .room-limits { order: -1; flex: 1 0 100%; white-space: normal; }
+}

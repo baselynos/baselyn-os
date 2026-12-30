@@ -1,0 +1,24 @@
+[Unit]
+Description=Local text to speech for Baselyn OS (Kokoro-82M, port 8767)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/services/voice-tts
+Environment=TTS_DEFAULT_VOICE=af_heart
+Environment=TTS_PRELOAD_VOICES=af_heart,am_michael,bf_emma
+Environment=TTS_GPU_MEM_GB=2
+Environment=TTS_MAX_CHARS=10000
+Environment=TTS_KEEP_FREE_MB=6000
+Environment=TTS_IDLE_S=300
+Environment=TTS_KEEP_AWAKE=phonon,chatterbox-turbo
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+ExecStart=%h/services/voice-tts/.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8767 --workers 1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

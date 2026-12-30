@@ -1,0 +1,14 @@
+/* Vault (views/vault.tsx): the form that seals a value, the names already kept, the files. */
+.vault-err { margin-bottom: var(--s-4); }
+.vault-form { display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; gap: var(--s-3); align-items: end; padding: var(--s-4); border-bottom: var(--border-w) solid var(--line); }
+.vault-form .field { margin: 0; }
+.vault-value { display: flex; align-items: center; gap: var(--s-1); }
+.vault-value .input { flex: 1; min-width: 0; }
+.vault-note { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.vault-mark { flex: none; font-size: 13px; color: var(--text-3); }
+.vault-drop.over { border-color: var(--signal); }
+.vault-drop-say { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-4); font-size: 13px; color: var(--text-2); }
+.vault-drop-say svg { flex: none; color: var(--text-3); }
+.vault-files { border-top: var(--border-w) solid var(--line); }
+@media (max-width: 700px) { .vault-form { grid-template-columns: minmax(0, 1fr); } }
+.vault-path { display: block; margin-top: var(--s-1); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }

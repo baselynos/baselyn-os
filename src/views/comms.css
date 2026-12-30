@@ -1,0 +1,57 @@
+/* (a phone's 44px floor for every control in the message box is the shared one, src/styles.css) */
+@media (max-width: 700px) {
+  .app[data-view="agents"] .studio .composer-bar {
+    position: static;
+  }
+}
+/* Chat autocomplete (src/components/GhostText.tsx): the layer over the message box that draws the grey words. It takes
+   the box's own font, padding and size (set from the box when it draws), so the words wrap alike; the typed text in it
+   is see-through, the grey words are the skin's quiet text colour. Never a click, never a selection. */
+.crew-ghost {
+  position: absolute; z-index: 1; margin: 0; pointer-events: none; user-select: none;
+  overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  border-style: solid; border-color: transparent; background: transparent; color: transparent;
+}
+.crew-ghost[hidden] { display: none; }
+.crew-ghost-typed { color: transparent; }
+/* the skin's quiet text colour, a little quieter still: clearly a suggestion next to the typed words, in a light skin too */
+.crew-ghost-text { color: var(--text-3); opacity: 0.75; }
+/* what a screen reader is told when grey words show (the suggestion, and Tab / Escape): never seen */
+.crew-ghost-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* A picture in a reply: a tile that opens the OS's viewer (src/views/chat-media.tsx); a video plays where it is. */
+.crew-pic { display: block; width: fit-content; max-width: 100%; cursor: zoom-in; }
+.crew-media { display: block; max-width: min(420px, 100%); max-height: 360px; border: var(--border-w) solid var(--line); background: var(--bg-1); }
+.crew-video { max-width: 100%; }
+/* Under a finished reply: Copy, Read aloud, Send to agent, More. With a mouse they come up while the reply is pointed at
+   or holds the keyboard; with a finger the same list is a hold on the reply (comms.tsx replyHold), so the row stays away.
+   A reply being read aloud keeps its row: that's where Stop is. (A forwarded message's row, .kept, has no hold: always.) */
+.crew-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); min-height: 28px; margin: var(--s-1) 0 0 -6px; color: var(--text-3); }
+.crew-acts .crew-say { display: contents; }
+.crew-acts .crew-model { margin-left: var(--s-2); font: 400 12px/1.3 var(--ui); color: var(--text-3); }
+@media (hover: hover) and (pointer: fine) {
+  .crew-acts:not(.on, .kept) { opacity: 0; }
+  .crew-turn:is(:hover, :focus-within) .crew-acts, .crew-acts:has([aria-expanded="true"]) { opacity: 1; }
+}
+@media not all and (hover: hover) and (pointer: fine) { .crew-acts:not(.on, .kept, :focus-within) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; overflow: hidden; clip-path: inset(50%); } } /* (a screen reader and a keyboard still find it) */
+.crew-turn-user .crew-acts, .crew-turn-user .cs-files { justify-content: flex-end; }
+.crew-aside { font-size: 13px; color: var(--text-2); }
+/* the header: who, then the project it's in (its name opens where it left off) */
+:is(.chat-top, .room-top, .ch-top) .tool-sub { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.chat-top .tool-sub > .ellipsis { min-width: 0; flex: 0 1 auto; }
+/* one line at any width: the face, the names, then the buttons at the right */
+.chat-top.studio-top { flex-wrap: nowrap; }
+.chat-top > .tool-head-title { flex: 1 1 0; }
+.chat-top > .grow { display: none; }
+.chat-top .tool-sub .lo-open { flex: none; max-width: 60%; min-height: 0; height: auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.chat-top .tool-sub .lo-open:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.chat-top .tool-sub .lo-open-icon { display: none; }
+@media (pointer: coarse) { .chat-top .tool-sub .lo-open { padding-block: 14px; margin-block: -14px; } } /* (a finger's 44px, on a line that keeps its height) */
+/* a queued message's Cancel, in the line over it */
+.crew-turn-head .crew-unqueue { margin-left: 4px; }
+/* an approval in the chat: the Approvals card (src/styles.css .ap-card) in the reply column */
+.crew-ap { margin: 8px 0 12px; }
+/* a file waiting in the message box: a chip in the UI's own type, its name, size and Remove */
+.composer-file { min-height: var(--ctl-h); height: auto; max-width: 100%; flex-wrap: wrap; gap: 6px; text-transform: none; letter-spacing: 0; font-family: var(--ui); }
+.composer-file img { width: 18px; height: 18px; object-fit: cover; }
+.composer-file .composer-file-name { max-width: 180px; cursor: pointer; }

@@ -1,0 +1,5 @@
+merchant,expected_amount,frequency,next_estimated_date,account,confidence
+Anthropic,200.00,Monthly,2026-10-24,Demo Card Co - Cash Rewards,High
+OpenAI,200.00,Monthly,2026-10-20,Demo Card Co - Cash Rewards,High
+SDG&E,190.00,Monthly,2026-10-24,Demo Bank - Everyday Checking,Medium
+Domain renewal,24.00,Annually,2027-03-02,Demo Card Co - Cash Rewards,High

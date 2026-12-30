@@ -1,0 +1,158 @@
+/* Projects shared with people (src/views/project-collab.tsx), and one shared from someone else's OS
+   (src/views/connected-projects.tsx): the links, the Share window, the Project Log and the pings. */
+.pc-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+/* an inline form's buttons: [Cancel] [the yes], at the right (as a dialog's) */
+.pc-form-end { justify-content: flex-end; }
+.pc-form-end > .field-hint { margin-right: auto; }
+.pc-list { list-style: none; margin: 0; padding: 0; }
+.pc-say, .pc-meta { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); overflow-wrap: anywhere; }
+.pc-note { margin: 0; font: 400 14px/1.5 var(--ui); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pc-check { display: flex; align-items: center; gap: var(--s-2); min-width: 0; font: 400 14px/1.4 var(--ui); overflow-wrap: anywhere; }
+.pc-check input { flex: none; accent-color: var(--signal); }
+
+/* Links */
+.pc-link { flex-wrap: wrap; }
+.pc-link:hover, a.pc-link-title.list-row:hover { background: var(--bg-3); }
+.pc-link-title { min-width: 0; color: var(--text); text-decoration: none; }
+.pc-link > .pc-link-title { flex: 1 1 0; }
+.pc-link-title:hover .list-row-title, .pc-feed-row .pc-link-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pc-link-more { flex: 1 0 100%; display: grid; gap: var(--s-2); padding: var(--s-1) 0 var(--s-2) calc(16px + var(--s-3)); min-width: 0; }
+.pc-links :is(.pc-repo, .pc-link-title, .pc-link-form) + .pc-list, .pj-fold-in > .pc-links { border-top: var(--border-w) solid var(--line); }
+.pc-adds { gap: var(--s-1); padding-left: var(--s-2); }
+.pc-link-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--s-3); padding: var(--s-3) var(--s-4) var(--s-4); border-top: var(--border-w) solid var(--line); }
+:is(.panel, .pc-links) > .pc-link-form:first-child { border-top: 0; padding-top: var(--s-4); }
+.pc-link-form > :is(.pc-form-actions, .pc-link-note, .pc-repo-caution, .pc-notify-pick) { grid-column: 1 / -1; }
+:is(.pc-link-form, .pc-key-form, .pc-log-form, .pc-ends, .pc-repo-invite, .pc-key-step, .cp-connect) .field { margin: 0; min-width: 0; }
+:is(.pc-link-form, .pc-key-form, .pc-log-form, .pc-repo-invite, .pc-key-step, .cp-connect) :is(.input, .select, .textarea) { width: 100%; }
+
+/* the Share window, the Project Log and the pings: sections in one window, a line between them */
+/* (position: words for a screen reader only are placed out of the flow; inside the body they scroll with it) */
+.pc-dialog-body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--s-5); align-content: start; }
+.pc-dialog-body > * { min-width: 0; }
+.pc-dialog-body > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+.pc-dialog-body section > .sec:first-child { margin: 0; }
+.pc-dialog-body section > .sec:first-child + .pc-say { margin-top: calc(-1 * var(--s-2)); }
+.pc-dialog-body .sec .label { font-size: 15px; }
+.pc-dialog-body > :is(.pc-share-settings, .pc-bridge) + .pc-bridge { padding-top: var(--s-5); border-top: var(--border-w) solid var(--line); }
+.pc-dialog-body .empty-line { padding-inline: 0; }
+.pc-dialog a.btn, .pc-invite-note a.btn { text-decoration: none; }
+.pc-dialog.pc-wide { width: min(1000px, calc(100% - 24px)); }
+.pc-share-settings:focus { outline: none; } /* (the window opens on it, not on its first field, which is a date) */
+.pc-share-on .select { width: 100%; }
+.pc-share-link { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.pc-share-link code { flex: 1; min-width: 0; user-select: all; overflow-wrap: anywhere; padding: var(--s-2) var(--s-3); border-radius: var(--radius-sm); background: var(--bg-3); font: 400 12px/1.4 var(--mono); }
+.pc-fold { display: grid; gap: var(--s-1); min-width: 0; }
+.pc-fold > button > .fold-label { font: 600 14px/1.3 var(--ui); color: var(--text); }
+.pc-fold .fold-count { font: 400 13px/1.3 var(--ui); color: var(--text-3); }
+.pc-share-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--s-2) var(--s-4); margin: 0; padding: var(--s-1) 0; border: 0; min-width: 0; }
+.pc-blocked { opacity: 0.6; }
+.pc-ends { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2); }
+.pc-ends-save { margin-left: auto; }
+.pc-bridge { container: pc-bridge / inline-size; }
+.pc-key-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2); }
+.pc-key-form > .field { flex: 1 1 200px; }
+.pc-key-form > :is(.pc-repo-invite, .pc-repo-existing, .pc-repo-caution, .pc-form-actions) { flex: 1 0 100%; }
+.pc-key-form-bridge { gap: var(--s-3); }
+/* Open in ChatGPT or Claude (project-ai.tsx): what their AI may do, under the form's fields; the invite's address and code */
+.pc-key-form > .pc-ai-line { flex: 1 0 100%; }
+.pc-ai-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s-3); margin: 0; font: 400 13px/1.45 var(--ui); }
+.pc-ai-facts dt { color: var(--text-3); }
+.pc-ai-facts dd { display: flex; align-items: center; gap: var(--s-1); margin: 0; min-width: 0; }
+.pc-ai-facts code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.pc-ai-facts .icon-btn { flex: none; }
+.pc-ai-fresh { display: grid; gap: var(--s-3); padding-top: var(--s-3); border-top: var(--border-w) solid var(--line); }
+.pc-ai-care { margin: 0; font: 500 13px/1.45 var(--ui); color: var(--signal-text); }
+.pc-key-form-bridge > .field:nth-child(2) { flex: 0 0 auto; }
+.pc-repo-invite { display: grid; gap: var(--s-2); }
+.pc-key-row { padding: var(--s-2) 0; }
+.pc-key-row + .pc-key-row { border-top: var(--border-w) solid var(--line); }
+.pc-key-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-height: 32px; }
+.pc-key-head > .list-row-main { flex: 1 1 12em; }
+.pc-key-acts { display: flex; align-items: center; gap: var(--s-1); }
+.pc-key-step { display: grid; gap: var(--s-2); margin-top: var(--s-2); padding: var(--s-3); border-radius: var(--radius-sm); background: var(--bg-3); }
+.pc-key-step p { margin: 0; }
+/* shown once: the new key, on the window's own ground with the accent's edge */
+.pc-key-reveal { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--signal); border-radius: var(--radius-md); background: var(--bg-1); }
+.pc-key-reveal code { display: block; user-select: all; overflow-wrap: anywhere; padding: var(--s-2) var(--s-3); border-radius: var(--radius-sm); background: var(--bg-3); font: 400 12px/1.4 var(--mono); }
+/* warnings: as strong as they were */
+.pc-repo-caution { margin: 0; padding: var(--s-2) var(--s-3); border: var(--border-w) solid rgba(var(--signal-rgb), 0.45); border-radius: var(--radius-sm); background: var(--signal-soft); color: var(--text); font: 500 13px/1.45 var(--ui); }
+.pc-key-step.pc-key-attention { border: var(--border-w) solid rgba(var(--alert-rgb), 0.5); background: var(--alert-soft); color: var(--text); font: 400 13px/1.45 var(--ui); }
+.pc-invite-note { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-3); border-radius: var(--radius-sm); background: var(--bg-3); font: 400 13px/1.45 var(--ui); }
+.pc-invite-note p { margin: 0; }
+.pc-invite-note.pc-invite-failed { border: var(--border-w) solid rgba(var(--alert-rgb), 0.5); }
+.pc-repo-left { justify-items: stretch; background: var(--alert-soft); }
+.pc-repo-left > strong { display: flex; align-items: center; gap: var(--s-2); font: 700 14px/1.3 var(--ui); color: var(--text); }
+.pc-repo-left > strong::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: var(--radius-pill); background: var(--alert); }
+.pc-repo-left .pc-key-row { display: grid; gap: var(--s-2); }
+.pc-repo-left .pc-key-row + .pc-key-row { border-top-color: rgba(var(--alert-rgb), 0.3); }
+.pc-repo-left .pc-meta { color: var(--text-2); }
+.pc-repo-left .pc-key-row > p:not(.pc-meta) { color: var(--text); }
+.pc-confirm-check { margin-top: var(--s-3); align-items: flex-start; font-size: 13px; }
+.pc-confirm-check input { margin-top: 2px; }
+
+/* shared files */
+.pc-file-group + .pc-file-group { margin-top: var(--s-3); }
+.pc-file-open { text-align: left; color: inherit; cursor: pointer; }
+.pc-file-open:hover .list-row-title { text-decoration: underline; text-underline-offset: 3px; }
+/* a shared PDF or page in the viewer (FilePreview): a frame on paper filling the stage */
+.lightbox .stage:has(> .pc-preview-frame) { place-items: stretch; }
+/* (white on purpose: a shared page with no background of its own is drawn on white, as a browser draws it) */
+.pc-preview-frame { display: block; width: 100%; height: 100%; min-height: 50dvh; border: var(--border-w) solid var(--line); background: var(--paper); }
+
+/* the Project Log and the pings */
+.pc-log-tabs { margin: 0; }
+.pc-log-form { display: grid; gap: var(--s-3); }
+.pc-feed-row { align-items: flex-start; padding-block: var(--s-3); }
+.pc-feed-row .list-row-main { gap: var(--s-1); }
+.pc-ping-to { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pc-ping-to > .label { color: var(--text-3); margin-bottom: var(--s-2); }
+.pc-ping-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--s-2) var(--s-3); margin-top: var(--s-2); }
+.pc-notify-pick { margin: 0; min-width: 0; }
+.pc-notify-pick .select { width: 100%; }
+/* a pinned note's place and its voice note, in Comments */
+.pc-pin { display: grid; gap: var(--s-1); }
+.pc-pin audio { width: 100%; max-width: 360px; height: 36px; }
+.pc-pin .pin-transcript { margin: 0; padding: var(--s-1) var(--s-2); border-radius: var(--radius-sm); background: var(--bg-3); font: 400 13px/1.45 var(--ui); color: var(--text-2); white-space: pre-wrap; }
+.pc-pin .pin-meta { margin: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+
+/* Connected projects: another person's OS, through this one */
+.cp-side-icon { width: 12px; display: inline-grid; place-items: center; }
+.cp-page > .page-head { margin-bottom: var(--s-5); }
+.cp-notice { display: grid; gap: var(--s-2); margin: 0 0 var(--box-gap); }
+.cp-notice p { margin: 0; }
+.cp-view-only { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); }
+.cp-brief { margin: var(--s-2) 0 0; max-width: 72ch; }
+.cp-page .sec:first-child { margin-top: var(--sec-gap); }
+/* a wide screen: the tasks beside the links and files, then a column each. The page widens only as far as it has columns
+   to fill, so its buttons end where they do; with one column it keeps a page's own width. */
+.cp-page:has(.cp-side > section) { max-width: 2360px; }
+.cp-page:has(.cp-side > section + section) { max-width: none; }
+.cp-body { container: cpbody / inline-size; }
+/* (a container keeps its own margins in: the first section's gap is the only one, as it is without it) */
+.cp-page > :is(.page-head, .cp-notice):has(+ .cp-body) { margin-bottom: 0; }
+.cp-col { min-width: 0; }
+@container cpbody (min-width: 1140px) {
+  .cp-cols:has(> .cp-side > section) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-5); align-items: start; }
+}
+@container cpbody (min-width: 2000px) {
+  .cp-cols:has(> .cp-side > section + section) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cp-side:has(> section + section) { display: contents; }
+}
+.cp-connect { display: grid; gap: var(--s-3); }
+.cp-code { font: 400 12px/1.4 var(--mono); word-break: break-all; }
+.cp-warn { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--alert-text); }
+.cp-ok { display: flex; align-items: center; gap: var(--s-2); margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-2); }
+.cp-check + .cp-check { border-top: var(--border-w) solid var(--line); }
+.cp-check-head { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-top: 0; }
+.cp-check-head:hover { background: var(--bg-3); }
+.cp-steps-wrap { display: grid; gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); }
+.cp-steps { display: grid; gap: var(--s-3); }
+.cp-step { align-items: flex-start; font: 400 14px/1.4 var(--ui); }
+
+/* a finger: every tick is a finger's size (the shared controls take theirs from styles.css) */
+@media (pointer: coarse), (max-width: 700px) {
+  .pc-check { min-height: 44px; }
+  .pc-share-options { gap: 0 var(--s-4); }
+  .pc-check input[type="checkbox"] { width: 18px; height: 18px; }
+}
+@media (max-width: 480px) { .pc-share-link { flex-wrap: wrap; } .pc-share-link code { flex: 1 0 100%; } }

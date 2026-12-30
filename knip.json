@@ -1,0 +1,39 @@
+{
+  "$schema": "https://unpkg.com/knip@6.45.1/schema.json",
+  "entry": [
+    "server/index.ts",
+    "server/motion-tools.mjs",
+    "server/motion-bay-bridge.js",
+    "server/share-review.js",
+    "server/chat-page-fit.js",
+    "server/share-preview-job.ts",
+    "server/app-line/pdf-picture-job.mjs",
+    "scripts/*.{mjs,ts}",
+    "deploy/template/*.mjs",
+    "public/sw.js",
+    "src/lib/recap/phone.ts",
+    "test/**/*.{ts,mjs}",
+    "addons/*/test/**/*.ts",
+    "src/components/ui.tsx",
+    "src/components/Dialog.tsx",
+    "src/components/MediaViewer.tsx"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "server/**/*.{ts,mjs,js}",
+    "scripts/**/*.{ts,mjs}",
+    "addons/**/*.{ts,tsx}",
+    "test/**/*.{ts,mjs}"
+  ],
+  "ignoreBinaries": [
+    "ffmpeg",
+    "ffprobe",
+    "swiftc",
+    "mkfifo",
+    "ditto",
+    "codex",
+    "scutil",
+    "system_profiler",
+    "nvidia-smi"
+  ]
+}

@@ -1,0 +1,58 @@
+/* Office (src/office/): the bar on top of every editor, its notices, and the home page. Each editor brings its own
+   stylesheet with its chunk. Colours are the OS's variables only, so a skin or the light theme carries through. */
+.of-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; position: relative; }
+.of-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 60px 16px; color: var(--text-3); }
+/* the header (OfficeBar in file.tsx) is the OS's ToolHead (.studio-top.tool-head): this only lays out what's in it */
+.of-bar { gap: 10px; }
+.of-bar-icon { flex: none; color: var(--text-3); }
+.of-bar > .tool-head-title { flex: 0 1 auto; min-width: 56px; }
+.of-bar .tool-head-title > .label, .of-bar .tool-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.of-bar .tool-title { line-height: 1.25; } /* (tall enough that the name keeps its g and y) */
+.of-bar-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.of-state { display: inline-flex; align-items: center; gap: var(--s-1); flex: none; font: 500 12px/1 var(--ui); color: var(--text-3); white-space: nowrap; }
+.of-state.dirty { color: var(--text-2); }
+.of-state.alert { color: var(--alert-text); font-weight: 600; }
+.of-notice { margin: 8px var(--gutter-tool) 0; flex: none; }
+@media (max-width: 700px) {
+  /* the name and the state on the first line, the buttons on their own line that scrolls sideways (never cut off) */
+  .of-bar { flex-wrap: wrap; row-gap: 6px; }
+  .of-bar > .tool-head-title { flex: 1 1 0; }
+  .of-bar > .grow { display: none; }
+  .of-bar-acts { order: 5; flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .of-bar-acts > * { flex: none; }
+  .of-state-word { display: none; }
+  .of-state.dirty .of-state-word, .of-state.alert .of-state-word { display: inline; }
+}
+/* a side panel's head in every editor (PanelHead in panel.tsx): its name or its Tabs, then its buttons, close last */
+/* (the shared .panel-head draws it, and Tabs in it; this only gives it the editors' row height, sides and ground) */
+.panel-head.of-panel-head { flex: none; gap: 6px; min-height: var(--row-min); padding: 0 6px 0 12px; background: var(--bg-1); }
+.panel-head.of-panel-head.tabbed { padding-left: 4px; }
+.of-panel-icon { display: inline-flex; color: var(--text-3); }
+.of-panel-title { color: var(--text); }
+
+/* home */
+.of-new { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--box-gap); }
+.of-new-tile { display: grid; gap: var(--s-3); justify-items: start; align-content: start; text-align: left; padding: var(--s-4); background: var(--bg-2); border: var(--border-w) solid var(--line); color: var(--text-2); }
+.of-new-tile:hover { background: var(--bg-3); color: var(--text); }
+.of-new-tile svg { color: var(--text-3); }
+.of-new-tile b { font: 600 14px var(--ui); color: var(--text); }
+.of-recent .list-row-main { text-align: left; }
+.of-recent > .list-row-meta { flex: none; white-space: nowrap; }
+.of-home-where { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 13px; color: var(--text-3); }
+.of-home-where b { font-weight: 500; color: var(--text-2); }
+@media (max-width: 700px) { .of-new { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-2); } }
+
+/* the Library picture picker (LibraryPicker.tsx) */
+.of-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 60vh; overflow: auto; }
+.of-pick > .banner, .of-pick > .empty-line, .of-pick > .empty { grid-column: 1 / -1; }
+.of-pick-find { margin-bottom: 10px; }
+.of-pick-tile { display: grid; gap: 4px; padding: 4px; border: var(--border-w) solid var(--line); background: var(--bg-1); text-align: left; }
+.of-pick-tile:hover { border-color: var(--signal); }
+.of-pick-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--bg-3); }
+.of-pick-tile span { font-size: 12px; color: var(--text-3); }
+
+/* ── Corners, resting shadows and label case: the skin's tokens (docs/SKINS.md). Every one is 0 / none / uppercase in
+   the built-in look, so this block changes nothing there. Keep it last. ── */
+.of-new-tile { border-radius: var(--radius-md); box-shadow: var(--shadow-1); }
+.of-pick-tile { border-radius: var(--radius-sm); }
+.of-pick-tile img { border-radius: var(--radius-sm-in); }

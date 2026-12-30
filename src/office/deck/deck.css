@@ -1,0 +1,221 @@
+/* The presentation editor (src/office/deck). Chrome in the OS's variables; the slides draw themselves (inline styles). */
+.deck { flex: 1; min-height: 0; display: flex; flex-direction: column;
+  /* PAPER: the slide is the document's own and looks the same in every skin. What stays fixed here: the white behind a
+     stock picture tile, the slide's drop shadow, the colour swatches' edge (a mid grey that shows on any colour), and the
+     full-screen show's black. Everything else in this file is chrome on the OS's tokens. */
+  --deck-paper: #fff; --deck-ink: #000; --deck-paper-shade: rgba(0, 0, 0, 0.3); --deck-swatch-edge: rgba(127, 127, 127, 0.45);
+  --deck-show: #000; --deck-show-ink: #fff; --deck-show-dim: rgba(255, 255, 255, 0.35); --deck-show-hover: rgba(255, 255, 255, 0.12);
+  --deck-show-veil: rgba(0, 0, 0, 0.6); --deck-show-notes: rgba(12, 14, 16, 0.92); --deck-show-notes-ink: #e8e4da; }
+.deck-busy { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.deck-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 184px minmax(0, 1fr) var(--side-panel-w); }
+.deck-grid.locked { grid-template-columns: 184px minmax(0, 1fr); }
+.deck-rail { overflow: auto; padding: 10px 10px 30px; border-right: var(--border-w) solid var(--line); background: var(--bg-2); display: flex; flex-direction: column; gap: 8px; }
+.deck-thumb { display: grid; grid-template-columns: 16px auto; gap: 6px; align-items: start; padding: 4px; border: 1px solid transparent; text-align: left; }
+.deck-thumb > span { font-size: 12px; color: var(--text-4); padding-top: 2px; }
+.deck-thumb:hover { background: var(--bg-3); }
+.deck-thumb.on { border-color: var(--signal); background: var(--bg-3); }
+.deck-thumb.on > span { color: var(--signal-text); }
+.deck-thumb.droppable { border-style: dashed; border-color: var(--line-2); }
+.deck-add { align-self: flex-start; margin-left: 26px; }
+.deck-stage { overflow: auto; padding: 18px 22px 40px; background: var(--bg-0); min-width: 0; }
+.deck-canvas { box-shadow: 0 8px 28px var(--deck-paper-shade); line-height: 0; cursor: default; max-width: 1200px; margin: 0 auto; }
+.deck-stage-acts { display: flex; align-items: center; gap: 4px; padding: 10px 0 0; max-width: 1200px; margin: 0 auto; flex-wrap: wrap; }
+.deck-stage-acts .dim { margin-left: 8px; }
+.deck-stage-acts .grow { flex: 1 1 12em; } /* on a narrow screen the words take a line of their own instead of a letter-wide column */
+.deck-notes-ro { max-width: 1200px; margin: 14px auto 0; padding: 12px 14px; border: var(--border-w) solid var(--line); background: var(--bg-2); }
+.deck-notes-ro p { margin: 8px 0 0; white-space: pre-wrap; color: var(--text-2); font-size: 13.5px; }
+.deck-inspector { overflow: auto; padding: 14px 14px 40px; border-left: var(--border-w) solid var(--line); background: var(--bg-2); }
+.deck-inspector .field { margin-bottom: 14px; }
+.deck-inspector textarea.input { resize: vertical; }
+.deck-item { display: grid; gap: 4px; margin-bottom: 8px; }
+.deck-item-row { display: flex; gap: 4px; align-items: center; }
+.deck-img { position: relative; border: var(--border-w) solid var(--line); background: var(--bg-1); margin-bottom: 6px; }
+.deck-img img { display: block; width: 100%; max-height: 150px; object-fit: contain; }
+.deck-img-x { position: absolute; top: 4px; right: 4px; display: flex; background: var(--bg-2); border: var(--border-w) solid var(--line-2); }
+.deck-img-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.deck-art { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.deck-art button { border: var(--border-w) solid var(--line); aspect-ratio: 1; overflow: hidden; background: var(--deck-paper); }
+.deck-art button.on { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.deck-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.deck-pos { display: grid; gap: 4px; margin-top: 8px; color: var(--text-3); }
+.deck-pos input { width: 100%; }
+
+.deck-preview { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: grid; gap: 10px; justify-items: center; align-content: start; background: var(--bg-0); }
+.deck-preview .banner { justify-self: stretch; }
+
+.deck-present { position: fixed; inset: 0; z-index: var(--z-viewer); background: var(--deck-show); display: grid; place-items: center; cursor: default; }
+.deck-present-hint { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 6px 12px; background: var(--deck-show-veil); color: var(--deck-show-ink); font: 500 12px/1 var(--label-font); letter-spacing: calc(1px * var(--label-spacing)); opacity: 0; transition: opacity 0.4s; pointer-events: none; white-space: nowrap; }
+.deck-present-hint.on { opacity: 1; }
+.deck-present-notes { position: absolute; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; padding: 16px 22px; background: var(--deck-show-notes); color: var(--deck-show-notes-ink); font: 400 18px/1.5 var(--ui); white-space: pre-wrap; border-top: 2px solid var(--signal); }
+.deck-present-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--deck-show-dim); }
+.deck-present-x:hover { color: var(--deck-show-ink); background: var(--deck-show-hover); }
+.pptx-presenter-body { margin: 0; background: var(--bg-1); color: var(--text); font: 400 13.5px/1.45 var(--ui); }
+.pptx-presenter { display: flex; flex-direction: column; height: 100vh; }
+.pptx-presenter.here { position: absolute; inset: 0; z-index: 2; height: auto; background: var(--bg-1); color: var(--text); font: 400 13.5px/1.45 var(--ui); cursor: default; }
+.pptx-presenter-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-2); }
+.pptx-presenter-time { font-size: 22px; color: var(--signal-text); min-width: 5ch; }
+.pptx-presenter-main { flex: 1; display: flex; gap: 24px; padding: 16px; overflow: hidden; align-items: flex-start; }
+.pptx-presenter-main .label { display: block; margin-bottom: 6px; }
+.pptx-presenter-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; height: 100%; }
+.pptx-presenter-side .label { margin-top: 8px; }
+.pptx-presenter-end { display: grid; place-items: center; background: var(--bg-3); color: var(--text-3); }
+.pptx-presenter-notes { flex: 1; overflow: auto; font-size: 22px; line-height: 1.45; white-space: pre-wrap; padding-bottom: 16px; }
+
+@media (max-width: 1100px) { .deck-grid { grid-template-columns: 150px minmax(0, 1fr) var(--side-panel-w); } .deck-grid.locked { grid-template-columns: 150px minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .deck-grid, .deck-grid.locked { display: flex; flex-direction: column; overflow: auto; }
+  .deck-rail { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: var(--border-w) solid var(--line); padding: 8px; flex: none; }
+  .deck-thumb { flex: none; grid-template-columns: auto; }
+  .deck-thumb > span { display: none; }
+  .deck-add { margin: 0; align-self: center; flex: none; }
+  .deck-stage { overflow: visible; padding: 10px; flex: none; }
+  .deck-inspector { overflow: visible; border-left: 0; border-top: var(--border-w) solid var(--line); flex: none; }
+  .deck-present-notes { font-size: 14px; }
+}
+.deck-preview .banner, .doc-preview-note { flex-wrap: nowrap; align-items: flex-start; }
+.deck-preview .banner svg, .doc-preview-note svg { flex: none; margin-top: 2px; }
+/* The PowerPoint editor (pptx/): the toolbar, the selection, the text being typed. Selection and handles are chrome
+   (skin colours); the slide under them is drawn as authored. */
+.pptx-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 5px 10px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-2); flex: none; }
+/* on a phone the toolbar is one row that scrolls sideways, as the other editors' */
+@media (max-width: 700px) { .pptx-toolbar { flex-wrap: nowrap; overflow-x: auto; padding: 4px 6px; scrollbar-width: none; } .pptx-toolbar::-webkit-scrollbar { display: none; } .pptx-toolbar > * { flex: none; } }
+.pptx-find { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 10px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-2); flex: none; }
+.pptx-find .input.sm { width: 180px; }
+.pptx-find-n { min-width: 8.5em; }
+::highlight(pptx-find) { background-color: color-mix(in srgb, var(--signal) 45%, transparent); }
+@media (max-width: 700px) { .pptx-find .input.sm { width: 120px; flex: 1 1 120px; } }
+.pptx-tb-sep { width: 1px; height: 18px; background: var(--line-2); margin: 0 5px; flex: none; }
+.pptx-tb-font { width: 132px; } .pptx-tb-size { width: 58px; }
+.pptx-tb-color { display: inline-flex; flex-direction: column; align-items: center; gap: 0; }
+.pptx-tb-color i { display: block; width: 15px; height: 3px; margin-top: 1px; border: 1px solid var(--line-2); }
+.pptx-palette { position: fixed; z-index: var(--z-menu); width: 236px; padding: 10px; background: var(--bg-2); border: var(--border-w) solid var(--line-2); box-shadow: var(--shadow-2, 0 8px 24px rgba(0, 0, 0, 0.35)); display: grid; gap: 6px; }
+.pptx-palette .label { font-size: 12px; }
+.pptx-swatches { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.pptx-swatches button { aspect-ratio: 1; border: 1px solid var(--deck-swatch-edge); padding: 0; background: var(--swatch); }
+.pptx-swatches button:hover { outline: 2px solid var(--signal); outline-offset: 1px; }
+.pptx-palette-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pptx-palette-more { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.pptx .deck-stage { display: flex; flex-direction: column; align-items: flex-start; }
+.pptx .deck-stage > * { margin-left: auto; margin-right: auto; flex: none; }
+.pptx .deck-stage > .pptx-measure { align-self: stretch; margin: 0; height: 0; }
+.pptx-canvas { line-height: normal; }
+.pptx-stage-slide { touch-action: none; cursor: default; }
+.deck.pptx:focus { outline: none; }
+.pptx-sel { border: 1px solid var(--signal); box-sizing: border-box; }
+.pptx-present [data-link] { pointer-events: auto; cursor: pointer; } /* the slide's text lets clicks through; links take them */
+.pptx-crop-frame { box-shadow: 0 0 0 1px var(--signal); }
+.pptx-crop-handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--deck-ink); border: 2px solid var(--deck-paper); box-sizing: border-box; pointer-events: auto; }
+.pptx-crop-handle.side { width: 6px; height: 20px; margin: -10px 0 0 -3px; }
+.pptx-crop-handle.end { width: 20px; height: 6px; margin: -3px 0 0 -10px; }
+.pptx-guides { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.pptx-guides line { stroke: var(--signal); stroke-width: 1; stroke-dasharray: 4 3; }
+.pptx-band { position: absolute; border: 1px dashed var(--signal); background: color-mix(in srgb, var(--signal) 10%, transparent); pointer-events: none; }
+.pptx-handle { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: var(--deck-paper); border: 1px solid var(--signal); box-sizing: border-box; pointer-events: auto; }
+.pptx-handle.end { border-radius: 50%; background: var(--signal); }
+.pptx-sel-line { stroke: var(--signal); stroke-width: 1; stroke-dasharray: 3 2; }
+.pptx-handle.rot { left: 50%; top: -24px; border-radius: 50%; cursor: grab; }
+.pptx-handle.rot::after { content: ""; position: absolute; left: 3px; top: 8px; width: 1px; height: 15px; background: var(--signal); }
+.pptx-text-edit { caret-color: color-mix(in srgb, var(--signal) 60%, var(--deck-ink)); } /* the accent, dark enough to see on a light or a dark slide */
+.pptx-text-edit ::selection { background: rgba(var(--signal-rgb), 0.38); }
+.pptx-text-edit div[data-bullet]::before { content: attr(data-bullet); display: inline-block; line-height: 0; min-width: var(--bu-w); text-indent: 0; font-family: var(--bu-font); color: var(--bu-color); font-size: var(--bu-size); font-weight: 400; font-style: normal; }
+.pptx-notes { width: 100%; margin-top: 12px; display: grid; gap: 4px; }
+.pptx-notes textarea { resize: vertical; line-height: 1.45; min-height: 70px; }
+/* the comments panel beside the slide (CommentPanel.tsx): threads in Documents' comment look */
+.deck-grid.locked.with-cm { grid-template-columns: 184px minmax(0, 1fr) var(--side-panel-w); }
+.pptx-cpanel { border-left: var(--border-w) solid var(--line); background: var(--bg-1); overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pptx-cpanel-head { display: flex; align-items: center; gap: 6px; font-size: 12px; position: sticky; top: -10px; z-index: 1; background: var(--bg-1); padding: 4px 0; }
+.pptx-cpanel-head .grow { flex: 1; }
+.pptx-cpanel-count { font-size: 12px; color: var(--text-3); }
+.pptx-cpanel-none { font-size: 12px; line-height: 1.45; padding: 6px 2px; }
+.pptx-cthread { background: var(--bg-2); border: var(--border-w) solid var(--line-2); box-shadow: var(--shadow-1, none); padding: 8px; display: grid; gap: 6px; font-size: 12px; color: var(--text); }
+.pptx-cthread.on { border-color: var(--signal); }
+.pptx-cthread.done { opacity: 0.7; }
+.pptx-cnote { font: 600 12px/1.2 var(--label-font); letter-spacing: calc(1px * var(--label-spacing)); text-transform: var(--label-case); color: var(--text-3); text-align: left; }
+button.pptx-con { background: none; border: 0; padding: 0; cursor: pointer; }
+button.pptx-con:hover { color: var(--text); text-decoration: underline; }
+.pptx-cbody.reply { border-top: var(--border-w) solid var(--line); padding-top: 6px; margin-left: 12px; }
+.pptx-chead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pptx-chead b { font-weight: 600; min-width: 0; }
+.pptx-chead .dim { font-size: 12px; white-space: nowrap; }
+.pptx-chead .grow { flex: 1; }
+.pptx-cwho { flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: var(--bg-4); color: var(--text-2); font: 600 12px/1 var(--label-font); }
+.pptx-ctext { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.pptx-cedit { display: grid; gap: 6px; }
+.pptx-cedit textarea { width: 100%; resize: vertical; min-height: 54px; font: inherit; }
+.pptx-cacts { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 1100px) { .deck-grid.locked.with-cm { grid-template-columns: 150px minmax(0, 1fr) var(--side-panel-w); } }
+@media (max-width: 700px) { .pptx-cpanel { border-left: 0; border-top: var(--border-w) solid var(--line); overflow: visible; flex: none; } .pptx-cpanel-head { position: static; } }
+/* the column beside the slide: Helper and Comments tabs (HelperPanel.tsx, CommentPanel.tsx) */
+.pptx-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: var(--border-w) solid var(--line); background: var(--bg-1); }
+.pptx-side > .pptx-cpanel { border-left: 0; flex: 1; min-height: 0; }
+.pptx-side-label { font: 600 12px/1.2 var(--label-font); letter-spacing: calc(1px * var(--label-spacing)); text-transform: var(--label-case); color: var(--text-3); }
+.pptx-helper { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--text); min-height: 0; flex: 1; }
+.pptx-helper-who { display: grid; gap: 4px; }
+.pptx-helper-who .helper-pick { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.pptx-helper-who .helper-pick .select { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.pptx-helper-keeps { color: var(--text-3); font-size: 12px; line-height: 1.35; }
+.pptx-helper-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.pptx-helper-turns { flex: 1; min-height: 60px; overflow: auto; display: grid; align-content: start; gap: 10px; }
+.pptx-helper-empty { margin: 0; line-height: 1.45; }
+.pptx-helper-turn { display: grid; gap: 6px; border-top: var(--border-w) solid var(--line); padding-top: 8px; }
+.pptx-helper-q { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pptx-helper-a, .pptx-helper-plan, .pptx-helper-change { display: grid; gap: 6px; }
+.pptx-helper-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; background: var(--bg-2); border: var(--border-w) solid var(--line); padding: 6px 8px; max-height: 320px; overflow: auto; }
+.pptx-helper-diff del { color: var(--alert-text); }
+.pptx-helper-diff ins { text-decoration: none; background: color-mix(in srgb, var(--signal) 28%, transparent); }
+.pptx-helper-note { color: var(--text-2); line-height: 1.4; }
+.pptx-helper-also { font-size: 12px; line-height: 1.35; }
+.pptx-helper-err { color: var(--alert-text); }
+.pptx-helper-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pptx-helper-ask { display: grid; gap: 4px; }
+.pptx-helper-ask textarea { width: 100%; resize: vertical; min-height: 44px; font: inherit; }
+.pptx-helper-askbtns { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+/* the mic's own look (Documents' doc.css has it too; it may not be loaded here) */
+.pptx-helper .dict { display: inline-flex; align-items: center; gap: 6px; }
+.pptx-helper .dict .rec { color: var(--alert-text); }
+.pptx-helper .dict-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.pptx-helper .dict-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--alert); }
+.pptx-helper .dict-meter { width: 44px; height: 5px; background: var(--bg-3); border-radius: var(--radius-pill); overflow: hidden; }
+.pptx-helper .dict-meter i { display: block; height: 100%; background: var(--signal); }
+@media (max-width: 700px) { .pptx-side { border-left: 0; border-top: var(--border-w) solid var(--line); flex: none; } .pptx-helper-turns { overflow: visible; } }
+.deck-thumb.pptx-hidden > div { opacity: 0.45; }
+.pptx-section { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: var(--border-w) solid var(--line); cursor: pointer; font-size: 12px; color: var(--text-3); text-transform: var(--label-case); letter-spacing: calc(0.6px * var(--label-spacing)); padding: 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pptx-section:hover { color: var(--text); }
+.deck-rail > .pptx-section:first-child { border-top: 0; padding-top: 0; }
+.deck-thumb > span svg { display: block; margin-top: 3px; }
+.pptx-preview-slide { display: grid; gap: 4px; justify-items: center; }
+.pptx-preview-slide.hidden > div { opacity: 0.55; }
+.pptx-trans.fade { animation: pptx-fade ease-out both; }
+.pptx-trans.push { animation: pptx-push ease-out both; }
+@keyframes pptx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pptx-push { from { transform: translateX(8%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pptx-trans.fade, .pptx-trans.push { animation: none; } }
+
+/* the chart panel: its settings beside its data, the grid scrolling inside it; on a phone, one above the other */
+.pptx-chart-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; max-height: 72vh; }
+.pptx-chart-opts { display: grid; gap: 10px; align-content: start; }
+.pptx-chart-opts label { display: grid; gap: 4px; font-size: 12px; }
+.pptx-chart-opts textarea { resize: vertical; font: inherit; min-height: 28px; }
+.pptx-chart-check { display: flex !important; align-items: center; gap: 6px; }
+.pptx-chart-data { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pptx-chart-grid { overflow: auto; max-height: 52vh; border: var(--border-w) solid var(--line); }
+.pptx-chart-grid table { border-collapse: collapse; }
+.pptx-chart-grid th, .pptx-chart-grid td { border: var(--border-w) solid var(--line); padding: 2px; text-align: left; vertical-align: middle; }
+.pptx-chart-grid th { background: var(--bg-3); position: sticky; top: 0; z-index: 1; }
+.pptx-chart-grid .input.sm { width: 110px; }
+.pptx-chart-grid .input.num { width: 84px; text-align: right; }
+.pptx-chart-grid { font-variant-numeric: tabular-nums; }
+.pptx-chart-head { display: flex; align-items: center; gap: 2px; }
+.pptx-chart-add { display: flex; gap: 6px; }
+.pptx-chart-err { color: var(--alert-text); font-size: 12px; }
+.pptx-chart-note { display: flex; gap: 6px; align-items: flex-start; color: var(--alert-text); }
+.pptx-chart-note svg { flex: none; margin-top: 2px; }
+@media (max-width: 700px) { .pptx-chart-body { grid-template-columns: 1fr; max-height: none; } }
+
+/* ── Corners, resting shadows and label case: the skin's tokens (docs/SKINS.md). Every one is 0 / none / uppercase in
+   the built-in look, so this block changes nothing there. A slide keeps square corners. ── */
+.deck-thumb, .deck-art button, .deck-present-x, .deck-img-x { border-radius: var(--radius-sm); }
+.deck-notes-ro, .deck-img, .pptx-cthread, .pptx-palette, .pptx-helper-text, .pptx-chart-grid { border-radius: var(--radius-md); }
+.deck-img img { border-radius: var(--radius-md-in); }
+.deck-present-hint { border-radius: var(--radius-pill); }
+.deck-inspector input[type="range"] { accent-color: var(--signal); }

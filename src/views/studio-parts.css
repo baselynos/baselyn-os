@@ -1,0 +1,35 @@
+/* Studio's own tools (src/views/studio*.tsx): only what the shared parts don't already do. The Skin Studio is src/studio/. */
+.stu-job-err { font-size: 12px; margin-top: 8px; color: var(--text-2); }
+.stu-job-state { margin-top: 16px; }
+.stu-job-time { font-size: 28px; margin-top: 4px; }
+.stu-job-prompt { font-size: 12px; margin-top: 8px; max-width: 220px; }
+.stu-refs { padding-top: 12px; }
+.bay-work-time { font-size: 24px; }
+.need-state + .stu-job-err { margin-top: 4px; }
+/* the box you write in on Video, Voice and Songs: the shared composer box, at the top of the page (Images and Motion
+   have it at the bottom, .composer) */
+.maker { background: var(--bg-2); border-radius: var(--radius-md); }
+.maker > textarea { display: block; width: 100%; min-height: 120px; padding: var(--s-4); border: 0; outline: none; resize: vertical; background: transparent; color: var(--text); font: 400 15px/1.55 var(--ui); }
+.maker > .songs-style { width: 100%; padding: var(--s-3) var(--s-4) 0; font-size: 15px; font-weight: 600; }
+.maker > .songs-style:is(:hover, :focus) { border-color: transparent; background: transparent; }
+.maker input[type="range"], .pop-form input[type="range"] { width: 100%; accent-color: var(--signal); }
+.studio-custom { display: flex; align-items: center; gap: var(--s-2); }
+.studio-custom .input { width: 96px; }
+/* a thing that was made: its row, and the clip or the takes under it */
+.made + .made { border-top: var(--border-w) solid var(--line); }
+.take-row > audio { flex: 0 1 320px; min-width: 0; height: 36px; }
+@media (max-width: 700px) { .take-row { flex-wrap: wrap; } .take-row > audio { flex: 1 1 100%; } }
+.composer-bar > .btn.primary { margin-left: auto; }
+.bar-note { margin: 0; padding: 0 12px 8px; text-align: right; } /* who a button in the bar sends to, under it */
+/* a finger in the Edit Bay: its drawing tools, and the marks on its timeline (taller rows, so a mark's tap area covers no other row) */
+@media (pointer: coarse) {
+  .bay-tool { width: 36px; height: 36px; }
+  .bay-lanes, .bay-lane-names { grid-auto-rows: 36px; }
+  .bay-ruler span { top: 12px; }
+  .bay-mark { top: 12px; }
+  .bay-mark::before { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 36px; transform: translateY(-50%); }
+}
+/* a phone: what it costs shares the button's line */
+@media (max-width: 700px) { .stu-top ~ :is(.composer, .motion) .composer-actions { width: auto; margin-left: auto; } }
+/* a phone: the title with its ⋯, then the places in one line that slides */
+@media (max-width: 700px) { .stu-top > .studio-mode { order: 1; flex: 1 0 100%; } .stu-top > .studio-mode button { flex: none; white-space: nowrap; } }

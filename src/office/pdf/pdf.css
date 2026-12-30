@@ -1,0 +1,289 @@
+/* The PDF viewer and editor (src/office/pdf/). The chrome uses the OS's variables only; fixed colours appear only where
+   the content needs them: white paper, the ink a user picks, and form fields that sit on that paper. */
+.pdf-root { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: var(--bg-0);
+  --pdf-mark: color-mix(in srgb, var(--signal) 86%, var(--pdf-ink)); /* the selection frame on the paper: the accent, dark enough for white */
+  /* PAPER: what is drawn on the PDF page itself (the white page, the form fields that sit on it, search hits, redaction
+     boxes, find-fields boxes, signature previews that become ink). It stands for the document, so it looks the same
+     whatever skin or theme the OS wears. Everything else in this file is chrome and uses the OS's tokens. */
+  --pdf-paper: #fff; --pdf-ink: #000; --pdf-ink-soft: #555; --pdf-paper-shade: rgba(0, 0, 0, 0.18); --pdf-paper-error: #8a4030;
+  --pdf-hit: #ffd24a; --pdf-hit-now: #ff9a3c; --pdf-hit-now-edge: #d96a00;
+  --pdf-field: #e9f0ff; --pdf-field-edge: rgba(40, 90, 200, 0.4); --pdf-field-edge-soft: rgba(40, 90, 200, 0.25); --pdf-field-ink: #111;
+  --pdf-field-focus: #1a56c4; --pdf-field-ring: rgba(26, 86, 196, 0.3); --pdf-field-tint: rgba(26, 86, 196, 0.1); --pdf-field-tint-on: rgba(26, 86, 196, 0.2); --pdf-field-tint-edge: rgba(26, 86, 196, 0.55);
+  --pdf-field-off: #f1f3f6; --pdf-field-off-ink: #333; --pdf-field-ro: #f6f7f9; --pdf-field-ro-ink: #222; --pdf-field-arrow: #345;
+  --pdf-field-calc: #eceef1; --pdf-field-calc-ink: #4a4f57; --pdf-field-calc-edge: rgba(60, 70, 90, 0.35);
+  --pdf-field-req: rgba(200, 40, 40, 0.75); --pdf-field-bad: #c62828; --pdf-field-bad-ring: rgba(198, 40, 40, 0.25);
+  --pdf-field-sign: rgba(255, 224, 140, 0.55); --pdf-field-sign-edge: #b26a00; --pdf-field-sign-ink: #6b3f00;
+  --pdf-redact: #c01e1e; --pdf-redact-fill: rgba(200, 30, 30, 0.18);
+  --pdf-pad-rule: #c9ccd3; --pdf-pad-hint: #9a9da5; --pdf-check: #eceef2; --pdf-typing: rgba(255, 255, 255, 0.88);
+  --pdf-any-colour: conic-gradient(#e2675a, #feb019, #8aa05f, #4a90d9, #9b6bd6, #e2675a); /* the "another colour" swatch: every ink at once */ }
+.pdf-row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.pdf-note { font-size: 12px; line-height: 1.45; margin: 0; }
+.pdf-callout { margin: 0; padding: 8px 10px; border: var(--border-w) solid var(--signal); border-radius: var(--radius-sm); background: var(--signal-soft); color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.pdf-mini { padding: 6px 9px; font-size: 12px; }
+
+/* ── bars ── */
+.pdf-bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 10px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; white-space: nowrap; }
+.pdf-bar::-webkit-scrollbar { display: none; }
+.pdf-bar > *, .pdf-tool > * { flex: none; }
+.pdf-bar label.icon-btn { cursor: pointer; }
+.pdf-bar label.icon-btn.disabled { opacity: 0.3; pointer-events: none; }
+.pdf-tool { display: inline-flex; align-items: center; flex: none; }
+.pdf-sep { flex: none; width: 1px; height: 18px; background: var(--line-2); margin: 0 5px; }
+.pdf-pager { display: inline-flex; align-items: center; gap: 5px; flex: none; margin: 0 2px; font-size: 12px; }
+.pdf-pager .input { width: 44px; text-align: center; }
+.pdf-zoom { min-width: 50px; justify-content: center; font-family: var(--label-font); flex: none; }
+.pdf-busy { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 12px; flex: none; }
+.pdf-opts { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 12px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); font-size: 12px; color: var(--text-2); min-height: 35px; }
+.pdf-opts .label { flex: none; }
+.pdf-hint { font-size: 12px; line-height: 1.35; white-space: normal; }
+.pdf-num { width: 56px !important; }
+.pdf-inline { display: inline-flex; align-items: center; gap: 5px; }
+.pdf-findbar .input { max-width: 340px; }
+.pdf-swatches { display: inline-flex; align-items: center; gap: 4px; }
+.pdf-swatch { width: 18px; height: 18px; flex: none; border: var(--border-w) solid var(--line-2); padding: 0; position: relative; cursor: pointer; background: var(--swatch, var(--pdf-paper)); }
+.pdf-swatch.on { outline: 2px solid var(--signal); outline-offset: 1px; }
+.pdf-swatch.any { background: var(--pdf-any-colour); overflow: hidden; }
+.pdf-swatch.any input { position: absolute; inset: -6px; width: 30px; height: 30px; opacity: 0; cursor: pointer; }
+
+/* ── the stage ── */
+.pdf-main { flex: 1; min-height: 0; display: flex; position: relative; }
+.pdf-scroll { flex: 1; min-width: 0; overflow: auto; background: var(--bg-0); touch-action: pan-x pan-y; outline: none; overscroll-behavior: contain; }
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; width: max-content; min-width: 100%; box-sizing: border-box; --scale-round-x: 1px; --scale-round-y: 1px; }
+.pdf-page { position: relative; flex: none; background: var(--pdf-paper); box-shadow: 0 0 0 1px var(--line-2), 0 2px 10px var(--pdf-paper-shade); isolation: isolate; }
+.pdf-canvas { position: absolute; inset: 0; overflow: hidden; }
+.pdf-canvas canvas { display: block; width: 100%; height: 100%; }
+.pdf-page-error { position: absolute; inset: 0; display: grid; place-items: center; color: var(--pdf-paper-error); font: 13px var(--ui); }
+.pdf-broken p { max-width: 520px; line-height: 1.5; }
+.pdf-password { margin: auto; display: grid; gap: 10px; justify-items: center; text-align: center; padding: 28px 22px; width: min(340px, calc(100% - 32px)); background: var(--bg-2); border: var(--border-w) solid var(--line); color: var(--text); }
+.pdf-password .pw-field { width: 100%; }
+
+/* the text layer (from pdf.js's own stylesheet, the part a selectable layer needs) */
+.pdf-page .textLayer { color-scheme: only light; position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; -webkit-text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; z-index: 1;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; -webkit-user-select: text; }
+.pdf-page .textLayer > :not(.markedContent), .pdf-page .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.pdf-page .textLayer .markedContent { display: contents; }
+.pdf-page .textLayer ::selection { background: rgba(var(--signal-rgb), 0.38); color: transparent; } /* the OS accent, as every selection */
+.pdf-page .textLayer br::selection { background: transparent; }
+.pdf-page .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; -webkit-user-select: none; }
+.pdf-page .textLayer .endOfContent.active { top: 0; }
+.pdf-page .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdf-page .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdf-page .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.pdf-scroll.inking .textLayer, .pdf-scroll.placing .textLayer { pointer-events: none; }
+.pdf-hits { position: absolute; inset: 0; z-index: 2; pointer-events: none; mix-blend-mode: multiply; }
+.pdf-hits i { position: absolute; background: var(--pdf-hit); }
+.pdf-hits i.on { background: var(--pdf-hit-now); outline: 1px solid var(--pdf-hit-now-edge); }
+
+/* ── what sits on a page ── */
+.pdf-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pdf-objs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pdf-objs.mul { mix-blend-mode: multiply; }
+.pdf-objs.mul .pdf-obj { opacity: 0.45; }
+.pdf-objs text { user-select: none; -webkit-user-select: none; white-space: pre; }
+.pdf-hit { fill: transparent; stroke: transparent; pointer-events: none; }
+.pdf-layer.sel .pdf-hit { pointer-events: all; cursor: move; }
+.pdf-frame { fill: none; stroke: var(--pdf-mark); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.pdf-handle { fill: var(--pdf-paper); stroke: var(--pdf-mark); stroke-width: 1.5; pointer-events: all; cursor: nwse-resize; touch-action: none; }
+.pdf-layer.sel .pdf-obj { touch-action: none; }
+.pdf-band { fill: rgba(var(--signal-rgb), 0.16); stroke: var(--pdf-mark); stroke-width: 1; stroke-dasharray: 4 3; }
+.pdf-cap { position: absolute; inset: 0; pointer-events: auto; cursor: crosshair; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pdf-cap.pen { touch-action: none; }
+.pdf-cap.pen.eraser { cursor: cell; }
+.pdf-scroll.marking .pdf-page { cursor: crosshair; }
+.pdf-typing { position: absolute; z-index: 5; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 1px dashed var(--pdf-mark); outline-offset: 2px; background: var(--pdf-typing); line-height: 1.2; caret-color: var(--pdf-mark); resize: none; overflow: hidden; white-space: pre; transform-origin: 0 0; pointer-events: auto; box-sizing: content-box; }
+
+/* form fields: real inputs on the paper */
+.pdf-fields { position: absolute; inset: 0; }
+.pdf-field { position: absolute; box-sizing: border-box; margin: 0; padding: 0 3px; border: 1px solid var(--pdf-field-edge); border-radius: 0; background: var(--pdf-field); color: var(--pdf-field-ink); font-family: Helvetica, Arial, sans-serif; line-height: 1.15; outline: none; pointer-events: auto; appearance: none; -webkit-appearance: none; min-width: 0; color-scheme: light; }
+.pdf-field:focus { border-color: var(--pdf-field-focus); box-shadow: 0 0 0 2px var(--pdf-field-ring); z-index: 1; }
+.pdf-field:disabled { opacity: 1; background: var(--pdf-field-off); color: var(--pdf-field-off-ink); }
+textarea.pdf-field { resize: none; padding: 2px 3px; line-height: 1.25; }
+select.pdf-field { padding-right: 14px; background-image: linear-gradient(45deg, transparent 50%, var(--pdf-field-arrow) 50%), linear-gradient(135deg, var(--pdf-field-arrow) 50%, transparent 50%); background-position: calc(100% - 8px) 50%, calc(100% - 4px) 50%; background-size: 4px 4px; background-repeat: no-repeat; }
+select.pdf-field[multiple], select.pdf-field[size] { background-image: none; padding: 0; }
+.pdf-check { padding: 0; cursor: pointer; }
+.pdf-check:checked { background: var(--pdf-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%23111' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 86% no-repeat; }
+.pdf-radio { border-radius: 50%; }
+.pdf-radio:checked { background: radial-gradient(circle, var(--pdf-field-ink) 0 38%, var(--pdf-field) 42%); }
+.pdf-field.req { border-color: var(--pdf-field-req); }
+.pdf-field.calc:disabled { background: var(--pdf-field-calc); color: var(--pdf-field-calc-ink); border-style: dashed; border-color: var(--pdf-field-calc-edge); cursor: not-allowed; }
+.pdf-field.bad, .pdf-field.bad:focus { border-color: var(--pdf-field-bad); box-shadow: 0 0 0 2px var(--pdf-field-bad-ring); }
+.pdf-field-msg { position: absolute; z-index: 2; max-width: 260px; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--pdf-field-bad); color: var(--pdf-paper); font: 11px/1.3 system-ui, sans-serif; pointer-events: none; white-space: normal; }
+.pdf-hitbox { position: absolute; pointer-events: auto; cursor: pointer; }
+.pdf-hitbox > .pdf-field { position: absolute; }
+/* Highlight fields off: the fields look like the page (their value only) until pointed at or typed in */
+.pdf-scroll.plain-fields .pdf-field:not(:focus):not(:hover):not(.pdf-field-sign) { background-color: transparent; border-color: transparent; }
+.pdf-scroll.plain-fields .pdf-check:not(:checked):not(:focus):not(:hover) { border-color: var(--pdf-field-edge-soft); }
+.pdf-scroll.plain-fields .pdf-field.bad:not(:focus):not(:hover):not(.pdf-field-sign) { border-color: var(--pdf-field-bad); }
+/* (round 22) a read-only field shows what the save draws in it, over what the page drew there before: never see-through */
+.pdf-field.ro:disabled:not(.calc) { background: var(--pdf-field-ro); color: var(--pdf-field-ro-ink); }
+.pdf-scroll.plain-fields .pdf-field.ro.ro:not(:focus):not(:hover):not(.pdf-check) { background-color: var(--pdf-paper); }
+.pdf-field-sign { display: grid; place-items: center; border-style: dashed; border-color: var(--pdf-field-sign-edge); background: var(--pdf-field-sign); color: var(--pdf-field-sign-ink); font: 600 12px var(--ui); letter-spacing: 0.3px; cursor: pointer; overflow: hidden; white-space: nowrap; }
+
+/* ── the side panels: pages, sign ── */
+.pdf-side { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--bg-1); border-right: var(--border-w) solid var(--line); }
+.pdf-side-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; color: var(--text-2); }
+.pdf-rail { width: 166px; }
+.pdf-rail-acts { flex: none; display: flex; flex-wrap: wrap; gap: 1px; padding: 4px 6px; border-bottom: var(--border-w) solid var(--line); }
+.pdf-thumbs { flex: 1; min-height: 0; overflow: auto; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pdf-thumb { flex: none; display: grid; gap: 3px; justify-items: center; padding: 5px; border: 1px solid transparent; color: var(--text-3); font-size: 12px; cursor: pointer; }
+.pdf-thumb:hover { background: var(--bg-3); }
+.pdf-thumb.picked { background: var(--signal-soft); }
+.pdf-thumb.now { border-color: var(--signal); color: var(--text); }
+.pdf-thumb.drop-before { box-shadow: 0 -3px 0 var(--signal); }
+.pdf-thumb.drop-after { box-shadow: 0 3px 0 var(--signal); }
+.pdf-thumb i { font-style: normal; color: var(--signal-text); }
+.pdf-thumb-img { background: var(--pdf-paper); box-shadow: 0 0 0 1px var(--line-2); overflow: hidden; pointer-events: none; }
+.pdf-thumb-img canvas { display: block; width: 100%; height: 100%; }
+.pdf-sign { width: var(--side-panel-w); border-right: 0; border-left: var(--border-w) solid var(--line); }
+.pdf-sigs { display: grid; gap: 8px; }
+.pdf-sig { border: var(--border-w) solid var(--line); background: var(--bg-2); }
+.pdf-sig-pic { display: grid; place-items: center; width: 100%; height: 66px; background: var(--pdf-paper); color: var(--pdf-ink-soft); cursor: pointer; padding: 6px; }
+.pdf-sig-pic:hover { box-shadow: inset 0 0 0 2px var(--signal); }
+.pdf-sig-pic img { max-width: 100%; max-height: 54px; object-fit: contain; }
+.pdf-sig-meta { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; font-size: 12px; }
+.pdf-sig-meta .ellipsis { flex: 1; min-width: 0; }
+.pdf-make { display: grid; gap: 9px; padding: 10px; border: var(--border-w) solid var(--line); background: var(--bg-2); }
+.pdf-make-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pdf-make-row .input { min-width: 130px; } /* a wider face (a skin's) wraps the name field under the switch instead of clipping it */
+.pdf-inks { display: flex; gap: 5px; }
+.pdf-pad { position: relative; }
+.pdf-pad > svg { display: block; width: 100%; height: 156px; background: var(--pdf-paper); border: var(--border-w) solid var(--line-2); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pdf-pad-rule { stroke: var(--pdf-pad-rule); stroke-width: 1; stroke-dasharray: 3 4; }
+.pdf-pad-hint { position: absolute; left: 0; right: 0; top: 56px; text-align: center; color: var(--pdf-pad-hint); font-size: 12px; pointer-events: none; padding: 0 12px; }
+.pdf-pad-acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.pdf-type { display: grid; gap: 8px; }
+.pdf-faces { display: grid; gap: 5px; }
+.pdf-face { background: var(--pdf-paper); color: var(--ink, var(--pdf-ink)); font-family: var(--face, inherit); border: var(--border-w) solid var(--line-2); padding: 6px 10px; font-size: 24px; line-height: 1.3; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; min-height: 44px; }
+.pdf-face.on { outline: 2px solid var(--signal); outline-offset: -1px; }
+.pdf-upload { display: grid; gap: 8px; justify-items: start; }
+.pdf-upload-view { width: 100%; display: grid; place-items: center; padding: 10px; border: var(--border-w) solid var(--line-2); background: repeating-conic-gradient(var(--pdf-paper) 0 25%, var(--pdf-check) 0 50%) 0 0 / 14px 14px; }
+.pdf-upload-view canvas { max-width: 100%; max-height: 120px; }
+.pdf-slider { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; }
+.pdf-slider input { width: 100%; accent-color: var(--signal); }
+.pdf-with { display: grid; gap: 6px; }
+.pdf-with label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.pdf-with input[type="checkbox"] { accent-color: var(--signal); }
+
+/* ── dialogs (the OS's Dialog) and the little bar over a text selection ── */
+.pdf-err { color: var(--alert-text); }
+.pdf-row.start { justify-content: flex-start; }
+.pdf-row.end { justify-content: flex-end; }
+.pdf-form { display: grid; gap: 12px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.pdf-form p { margin: 0; }
+.pdf-form label { display: grid; gap: 5px; }
+.pdf-form > .seg { justify-self: start; }
+.pdf-form .pdf-with label { display: flex; align-items: center; gap: 7px; }
+.pdf-cert { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: var(--border-w) solid var(--line); background: var(--bg-1); font-size: 12.5px; }
+.pdf-cert > div { flex: 1; min-width: 0; }
+.pdf-cert svg { flex: none; color: var(--signal-text); }
+.pdf-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.pdf-pick { height: 46px; min-width: 80px; max-width: 150px; padding: 4px 8px; background: var(--pdf-paper); color: var(--pdf-field-off-ink); border: var(--border-w) solid var(--line-2); font-size: 12px; cursor: pointer; display: grid; place-items: center; }
+.pdf-pick img { max-height: 36px; max-width: 130px; object-fit: contain; }
+.pdf-pick.on { outline: 2px solid var(--signal); outline-offset: -1px; }
+.pdf-selbar { position: fixed; z-index: var(--z-menu); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--bg-2); border: var(--border-w) solid var(--line-2); box-shadow: var(--shadow-2, 0 8px 24px rgba(0, 0, 0, 0.35)); }
+/* picking files (picker.tsx) and the Combine / Split dialogs (organise.tsx) */
+.pdf-pick-tabs { margin: 0 0 4px; }
+.pdf-pick-body { display: grid; gap: 8px; min-height: 220px; align-content: start; }
+.pdf-pick-bar { justify-content: flex-start; flex-wrap: nowrap; }
+.pdf-pick-list { display: grid; gap: 2px; max-height: 50vh; overflow: auto; }
+.pdf-pick-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: var(--border-w) solid transparent; background: none; color: var(--text); text-align: left; font-size: 12.5px; cursor: pointer; min-width: 0; }
+.pdf-pick-row:hover { background: var(--bg-3); }
+.pdf-pick-row.on { background: var(--signal-soft); border-color: var(--signal); }
+.pdf-pick-row img { width: 28px; height: 28px; object-fit: cover; flex: none; background: var(--bg-3); }
+.pdf-pick-row svg { flex: none; color: var(--text-3); }
+.pdf-pick-row input { accent-color: var(--signal); pointer-events: none; }
+.pdf-pick-device { display: grid; gap: 12px; justify-items: start; padding: 8px 0; }
+.pdf-parts { display: grid; gap: 4px; max-height: 40vh; overflow: auto; }
+.pdf-part { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border: var(--border-w) solid var(--line); background: var(--bg-1); color: var(--text); min-width: 0; }
+.pdf-part > svg { flex: none; color: var(--text-3); }
+.pdf-part .icon-btn { flex: none; }
+.pdf-range { width: 92px !important; flex: none; }
+.pdf-names { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+/* redaction marks (redactui.tsx): outlined, lightly filled, so what's under them shows until they're applied */
+.pdf-redacts { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; overflow: visible; }
+.pdf-redacts rect { fill: var(--pdf-redact-fill); stroke: var(--pdf-redact); stroke-width: 1.5; }
+.pdf-redact-list { display: grid; gap: 4px; }
+.pdf-redact-item { display: flex; align-items: center; gap: 6px; padding: 3px 3px 3px 8px; border: var(--border-w) solid var(--line); background: var(--bg-2); font-size: 12px; color: var(--text); min-width: 0; }
+.pdf-redact-item .icon-btn { flex: none; }
+/* page stamps (stampsui.tsx) */
+.pdf-stamps { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.pdf-stamp-edit { display: grid; gap: 10px; padding: 10px; border: var(--border-w) solid var(--line); background: var(--bg-1); }
+.pdf-stamp-edit .pdf-row label { display: grid; gap: 4px; }
+.pdf-part.on { border-color: var(--signal); }
+/* bookmarks (navui.tsx) */
+.pdf-bm-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pdf-bm-title { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 6px; border: 0; background: none; color: var(--text); text-align: left; font-size: 12.5px; cursor: pointer; }
+.pdf-bm-title:hover:not(:disabled) { background: var(--bg-3); }
+.pdf-bm-title:disabled { color: var(--text-3); cursor: default; }
+.pdf-bm-acts { display: none; flex: none; }
+.pdf-bm-row:hover .pdf-bm-acts, .pdf-bm-row:focus-within .pdf-bm-acts { display: flex; }
+@media (pointer: coarse) { .pdf-bm-acts { display: flex; } }
+/* comments (commentsui.tsx) */
+.pdf-comment { display: grid; gap: 4px; padding: 8px 8px 6px; border: var(--border-w) solid var(--line); background: var(--bg-2); color: var(--text); font-size: 12.5px; }
+.pdf-comment.reply { margin: 4px 0 0 10px; padding: 6px 0 0 10px; border: 0; border-left: 2px solid var(--line-2); background: none; }
+.pdf-comment-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; }
+.pdf-comment-text { margin: 0; white-space: pre-wrap; line-height: 1.4; overflow-wrap: anywhere; }
+.pdf-comment-edit { width: 100%; resize: vertical; min-height: 44px; }
+.pdf-comment-acts { display: flex; align-items: center; gap: 2px; }
+.pdf-reply { display: grid; gap: 6px; margin-top: 4px; }
+iframe.pdf-print-frame { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; border: 0; opacity: 0; pointer-events: none; }
+
+@media (max-width: 700px) {
+  .pdf-bar { padding: 4px 6px; }
+  .pdf-opts { flex-wrap: nowrap; overflow-x: auto; padding: 5px 8px; scrollbar-width: none; }
+  .pdf-opts::-webkit-scrollbar { display: none; }
+  .pdf-opts > * { flex: none; }
+  .pdf-opts .pdf-hint { white-space: nowrap; }
+  .pdf-findbar .input { min-width: 120px; flex: 1 1 auto; }
+  .pdf-pages { padding: 8px; gap: 8px; }
+  .pdf-side { position: absolute; inset: 0; z-index: 20; width: auto; border: 0; }
+  .pdf-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); align-content: start; justify-items: center; }
+}
+/* Find fields (findui.tsx): the places a flat PDF asks to be filled in, soft blue boxes over the page (paper colours, as the form fields are) */
+.pdf-found { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.pdf-sugg { position: absolute; pointer-events: none; }
+.pdf-sugg-hit { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 1px solid var(--pdf-field-tint-edge); border-radius: 0; background: var(--pdf-field-tint); cursor: text; pointer-events: auto; }
+.pdf-sugg.check .pdf-sugg-hit { cursor: pointer; }
+.pdf-sugg.check.ticked .pdf-sugg-hit { background: transparent; border-style: dashed; }
+.pdf-sugg-hit:hover, .pdf-sugg-hit:focus-visible { background: var(--pdf-field-tint-on); border-color: var(--pdf-field-focus); outline: none; box-shadow: 0 0 0 2px var(--pdf-field-ring); }
+.pdf-sugg-x { position: absolute; top: -7px; right: -7px; width: 14px; height: 14px; padding: 0; display: none; align-items: center; justify-content: center; border: 1px solid var(--pdf-field-focus); border-radius: 0; background: var(--pdf-paper); color: var(--pdf-field-focus); cursor: pointer; pointer-events: auto; }
+.pdf-sugg:hover .pdf-sugg-x, .pdf-sugg:focus-within .pdf-sugg-x { display: flex; }
+.pdf-foundbar { align-items: center; }
+@media (hover: none) { .pdf-sugg-x { display: flex; } }
+/* The side column's tabs (Helper, Comments) and the helper panel (helperui.tsx) */
+.pdf-side-body[hidden] { display: none; }
+.pdf-helper-body { padding: 0; }
+.pdf-helper { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; font-size: 12px; color: var(--text); }
+.pdf-helper-who { display: grid; gap: 4px; }
+.pdf-helper-who .helper-pick { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.pdf-helper-who .helper-pick .select { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.pdf-helper-keeps { font-size: 12px; line-height: 1.35; }
+.pdf-helper-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.pdf-helper-turns { flex: 1; min-height: 60px; overflow: auto; display: grid; align-content: start; gap: 10px; }
+.pdf-helper-turn { display: grid; gap: 6px; border-top: var(--border-w) solid var(--line); padding-top: 8px; }
+.pdf-helper-q { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pdf-helper-a { display: grid; gap: 6px; }
+.pdf-helper-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; background: var(--bg-2); border: var(--border-w) solid var(--line); padding: 6px 8px; max-height: 320px; overflow: auto; }
+.pdf-helper-err { color: var(--alert-text); }
+.pdf-helper-btns, .pdf-helper-askbtns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pdf-helper-askbtns { justify-content: flex-end; }
+.pdf-helper-ask { display: grid; gap: 4px; }
+.pdf-helper-fill table { border-collapse: collapse; width: 100%; }
+.pdf-helper-fill th { text-align: left; font-weight: 400; color: var(--text-2); padding: 4px 6px 4px 0; vertical-align: top; width: 40%; overflow-wrap: anywhere; }
+.pdf-helper-fill td { padding: 3px 0; vertical-align: top; }
+.pdf-helper-fill td .input, .pdf-helper-fill td .select { width: 100%; }
+.pdf-helper-fill tr.refused th { color: var(--alert-text); }
+.pdf-helper-diff del { color: var(--alert-text); }
+.pdf-helper-diff ins { text-decoration: underline; }
+.pdf-helper-redact { display: grid; gap: 4px; white-space: normal; }
+/* ── Corners, resting shadows and label case: the skin's tokens (docs/SKINS.md). Every one is 0 / none / uppercase in
+   the built-in look, so this block changes nothing there. A page, and a field on it, keep square corners. ── */
+.pdf-swatch, .pdf-thumb, .pdf-pad > svg, .pdf-face, .pdf-upload-view, .pdf-pick { border-radius: var(--radius-sm); }
+.pdf-password, .pdf-sig, .pdf-make, .pdf-cert, .pdf-selbar, .pdf-helper-text { border-radius: var(--radius-md); }
+.pdf-pick-row, .pdf-part, .pdf-redact-item { border-radius: var(--radius-sm); }
+.pdf-stamp-edit { border-radius: var(--radius-md); }
+.pdf-comment:not(.reply) { border-radius: var(--radius-md); }
+.pdf-pick-row img { border-radius: var(--radius-sm-in); }
+.pdf-password, .pdf-sig { box-shadow: var(--shadow-1); }
+.pdf-sig-pic { border-radius: var(--radius-md-in) var(--radius-md-in) 0 0; }

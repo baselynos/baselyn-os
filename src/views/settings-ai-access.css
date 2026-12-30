@@ -1,0 +1,4 @@
+/* Settings -> AI access (src/views/settings-ai-access.tsx) */
+.aia-url { font-size: 13px; overflow-wrap: anywhere; }
+.aia-how { display: grid; gap: var(--s-3); font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.aia-how p { margin: 0; }

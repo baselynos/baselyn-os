@@ -1,0 +1,284 @@
+/* Music (views/music.tsx): skin tokens only */
+.mu-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.mu-bar .grow { flex: 1; }
+.mu-search { flex: 0 1 260px; }
+.mu-search .input { width: 100%; }
+.mu-show { width: auto; max-width: 170px; }
+.mu-found { white-space: nowrap; }
+.mu-warn { color: var(--alert-text); font-size: inherit; }
+.mu-spin { flex: none; animation: mu-spin 1s linear infinite; }
+@keyframes mu-spin { to { transform: rotate(360deg); } }
+
+/* a song: its picture (Play on it), title and artist, one word when something's up, its length */
+.mu-song { gap: 12px; }
+.mu-cover { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-4); }
+.mu-cover > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-cover .mu-play { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; border-radius: inherit; background: none; }
+.mu-cover.pic .mu-play { background: var(--scrim); color: var(--on-scrim); opacity: 0; }
+.mu-cover.pic.on .mu-play { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .mu-song:hover .mu-play { color: var(--text); } .mu-song:is(:hover, :focus-within) .mu-cover.pic .mu-play { color: var(--on-scrim); opacity: 1; } }
+.mu-song .plays { cursor: pointer; }
+.mu-song .list-row-title, .mu-song .list-row-meta { display: block; }
+.mu-song .list-row-meta { font-size: 13px; line-height: 1.4; }
+.mu-state { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font: 500 13px/1.3 var(--ui); color: var(--text-3); }
+.mu-state:hover { color: var(--text); }
+.mu-state.alert { color: var(--alert-text); }
+.mu-state.signal { color: var(--signal-text); }
+.mu-len { flex: none; min-width: 36px; text-align: right; font-size: 13px; color: var(--text-3); }
+.mu-more-rows { margin-top: 12px; }
+/* a narrow list (a phone, a mini beside its side panel): a song's state takes its length's place, so the title keeps its room */
+.mu-songs { container: mu-songs / inline-size; }
+@container mu-songs (max-width: 420px) { .mu-song:has(.mu-state) .mu-len { display: none; } }
+@media (max-width: 700px) { .mu-song { padding-right: 4px; } }
+@media (pointer: coarse) { .mu-state { min-height: var(--ctl-touch-tablet); } }
+
+/* its Details, under the row: why, what Shazam heard, the album found, its tags */
+.mu-open { display: grid; gap: 12px; padding: 4px 16px 16px 68px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.mu-open p { margin: 0; max-width: 70ch; }
+.mu-why { color: var(--text); }
+.mu-evidence, .mu-det-list { white-space: pre-line; color: var(--text-3); }
+.mu-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mu-tags { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 12px; }
+.mu-tags .field { margin: 0; }
+.mu-det { display: grid; gap: 8px; }
+.mu-det b { color: var(--text); font-weight: 600; }
+@media (max-width: 700px) { .mu-open { padding-left: 16px; } }
+
+/* its dialogs */
+.mu-add, .mu-pick { display: grid; gap: 12px; }
+.mu-add .field, .mu-pick p, .mu-rights { margin: 0; }
+.mu-pick-path { color: var(--text-2); font-size: 13px; }
+.mu-pick-list { max-height: 260px; overflow: auto; border: var(--border-w) solid var(--line); border-radius: var(--radius-md); }
+
+/* ── Two-pane workspace + Now Playing card (Kira's Music Player Layout) ── */
+.mu-workspace { display: block; min-width: 0; }
+.mu-main-col { min-width: 0; }
+.mu-mini-slot { position: sticky; top: 0; z-index: 4; margin: 12px 0 8px; }
+
+/* the rail beside the songs, by the page's own room (music.tsx, useRoom: from 760, and 356 wide from 960). The card is
+   one element: .mu-player-rail here, .mu-sheet-backdrop with the mini bar, the same place in the tree */
+.mu-workspace.with-rail { display: grid; grid-template-columns: minmax(0, 1fr) 324px; gap: 16px; align-items: start; }
+.mu-workspace.with-rail.rail-wide { grid-template-columns: minmax(0, 1fr) 356px; gap: 20px; }
+.mu-player-rail { display: block; position: sticky; top: 12px; }
+
+/* The Now Playing card and the mini bar (the owner's family's layout; the phone app's player matches it). Its colours
+   are the OS's tokens, so a skin and the light theme reach it: in the stock dark look it is the same dark card. What the
+   player keeps on purpose sits in these few local properties, one place to change them:
+   - its rounded corners (a phone music player's), never squarer than the skin's own: max() with the --radius tokens;
+   - the depth under the floating card, the cover and the trim handles (shadows, not colours: they read on any skin);
+   - its round buttons' sizes (Previous / Play / Next big enough to hit without looking).
+   Everything else (panels, buttons, fields, the menu, focus rings) is the shared parts' own. */
+.mu-player-card, .mu-mini {
+  --mp-bg: var(--bg-1);
+  --mp-art: var(--bg-0);                                        /* the well behind the cover (seen only with no cover) */
+  --mp-fg: var(--text);
+  --mp-muted: var(--text-3);
+  --mp-line: var(--line);
+  --mp-track: color-mix(in srgb, var(--text) 20%, transparent);  /* the seek, volume and trim tracks */
+  --mp-wash: color-mix(in srgb, var(--text) 6%, transparent);    /* a quiet box inside the card (Song info, Restore) */
+  --mp-accent: var(--signal);
+  --mp-accent-text: var(--signal-text);
+  --mp-round-card: 26px;   /* the card */
+  --mp-round-art: 16px;    /* the cover */
+  --mp-round-box: 14px;    /* a box inside the card (the mini bar's cover 9, a trim handle 6) */
+  --mp-round-pill: 999px;  /* the seek, volume and trim tracks */
+  --mp-depth-card: 0 22px 48px rgba(0, 0, 0, 0.36);
+  --mp-depth-art: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --mp-depth-knob: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.mu-player-card {
+  background: var(--mp-bg);
+  color: var(--mp-fg);
+  border: var(--border-w) solid var(--mp-line);
+  border-radius: max(var(--radius-lg), var(--mp-round-card));
+  padding: 16px 20px 24px;
+  box-shadow: var(--mp-depth-card);
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.mu-player-card.is-sheet {
+  max-width: 390px;
+  margin: auto;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+}
+.mu-player-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: -4px; }
+.mu-player-head .grow { flex: 1; }
+.mu-player-kicker { color: var(--mp-muted); }
+
+/* the player's buttons: the shared IconButton, round (its own shape now); the sizes are the player's own steps
+   (--mp-btn: 32 a card button, 36 the mini player's, 40 the head's, 52 Previous / Next — the shared transport size,
+   xl —, 60 Play). A phone's 44 and an iPad's 36 floors still apply (styles.css). */
+:is(.mu-player-card, .mu-mini) .icon-btn { width: var(--mp-btn, 32px); height: var(--mp-btn, 32px); color: var(--mp-icon, var(--mp-fg)); }
+:is(.mu-player-card, .mu-mini) .on { --mp-icon: var(--signal-text); }
+.mu-player-icons { --mp-btn: 40px; }
+.mu-mini-acts { --mp-btn: 36px; }
+.mu-ctrl { --mp-btn: 52px; }
+.mu-ctrl.is-main { --mp-btn: 60px; }
+
+.mu-player-art {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: max(var(--radius-md), var(--mp-round-art)); overflow: hidden;
+  background: var(--mp-art); box-shadow: var(--mp-depth-art);
+  display: flex; align-items: center; justify-content: center;
+}
+.mu-player-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-player-art-empty { color: var(--text-4); display: flex; align-items: center; justify-content: center; }
+
+.mu-player-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; min-width: 0; }
+.mu-player-titles { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mu-player-title {
+  font-size: 20px; line-height: 1.25; font-weight: 800; font-style: italic; color: var(--mp-fg);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mu-player-artist {
+  font-size: 15px; line-height: 1.3; font-weight: 500; font-style: italic; color: var(--mp-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mu-player-icons { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+
+/* the song's 3-dots menu: the shared menu's look (.ctx-menu, .ctx-item), opened under its button */
+
+/* Edit song details: the shared fields */
+.mu-song-edit { display: grid; gap: 8px; }
+.mu-song-edit .field { margin: 0; gap: 4px; min-width: 0; }
+.mu-song-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Song info */
+.mu-song-info { display: grid; gap: 12px; }
+.mu-info-grid {
+  margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px;
+  padding: 12px; border-radius: max(var(--radius-md), var(--mp-round-box)); background: var(--mp-wash);
+  border: var(--border-w) solid var(--mp-line); font-size: 13px; line-height: 1.35;
+}
+.mu-info-grid dt { font: 600 12px/1.6 var(--label-font); letter-spacing: calc(0.6px * var(--label-spacing)); text-transform: var(--label-case); color: var(--mp-muted); white-space: nowrap; }
+.mu-info-grid dd { margin: 0; color: var(--mp-fg); min-width: 0; word-break: break-word; }
+.mu-info-sub { font-size: 12px; color: var(--mp-muted); margin-top: 2px; }
+.mu-info-path { font-size: 12px; color: var(--mp-muted); }
+.mu-info-link { color: var(--mp-accent-text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.mu-info-link:hover { text-decoration: underline; }
+
+/* the seek bar (a thin track; the input over it takes the taps) */
+.mu-seek-wrap { position: relative; height: 22px; display: flex; align-items: center; }
+.mu-seek-track { position: relative; width: 100%; height: 4px; border-radius: max(var(--radius-pill), var(--mp-round-pill)); background: var(--mp-track); overflow: hidden; }
+.mu-seek-fill { position: absolute; inset: 0 auto 0 0; background: var(--mp-fg); }
+.mu-seek-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.mu-seek-wrap:hover .mu-seek-track, .mu-seek-wrap:focus-within .mu-seek-track { height: 6px; }
+.mu-seek-wrap:focus-within { outline: 1px solid var(--signal); outline-offset: 2px; } /* (the input is see-through: its focus shows on the bar) */
+.mu-player-times { display: flex; justify-content: space-between; font-size: 12px; color: var(--mp-muted); margin-top: -10px; font-variant-numeric: tabular-nums; }
+
+.mu-trimmed-pill { justify-self: start; cursor: pointer; }
+
+/* Previous / Play / Next */
+.mu-player-controls { display: flex; align-items: center; justify-content: center; gap: 32px; padding: 4px 0; }
+.mu-ctrl:active:not(:disabled) { transform: scale(0.93); }
+
+/* the volume (a thin track, a round knob in the text colour) */
+.mu-vol-row { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; }
+.mu-vol-ic { color: var(--mp-muted); flex: none; }
+.mu-vol-wrap { position: relative; flex: 1; height: 26px; display: flex; align-items: center; }
+.mu-vol-track { position: relative; width: 100%; height: 4px; border-radius: max(var(--radius-pill), var(--mp-round-pill)); background: var(--mp-track); overflow: hidden; pointer-events: none; }
+.mu-vol-fill { position: absolute; inset: 0 auto 0 0; background: var(--mp-fg); }
+.mu-vol-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.mu-vol-input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--mp-fg);
+  box-shadow: var(--mp-depth-knob); border: 0;
+}
+.mu-vol-input::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--mp-fg);
+  box-shadow: var(--mp-depth-knob); border: 0;
+}
+
+/* the trim bar: two handles on a track, the part kept in the accent */
+.mu-trim-panel { display: grid; gap: 12px; }
+.mu-trim-bar-wrap { position: relative; height: 40px; margin: 0 8px; display: flex; align-items: center; touch-action: none; user-select: none; }
+.mu-trim-bar-bg { position: relative; width: 100%; height: 10px; border-radius: max(var(--radius-pill), var(--mp-round-pill)); background: var(--mp-track); overflow: hidden; }
+.mu-trim-bar-keep { position: absolute; top: 0; bottom: 0; background: var(--mp-accent); }
+.mu-trim-playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--mp-fg); transform: translateX(-50%); pointer-events: none; }
+.mu-trim-handle {
+  position: absolute; top: 50%; width: 18px; height: 32px;
+  transform: translate(-50%, -50%);
+  border-radius: max(var(--radius-sm), 6px); border: 2px solid var(--mp-bg);
+  background: var(--mp-accent);
+  box-shadow: var(--mp-depth-knob);
+  cursor: ew-resize; padding: 0; touch-action: none;
+}
+.mu-trim-handle::after {
+  content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; width: 2px;
+  transform: translateX(-50%); background: var(--signal-ink); opacity: 0.65;
+}
+.mu-trim-handle.is-dragging, .mu-trim-handle:focus-visible {
+  outline: 2px solid var(--mp-fg); outline-offset: 2px; transform: translate(-50%, -50%) scale(1.08);
+}
+.mu-trim-times { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--mp-muted); margin-top: -6px; font-variant-numeric: tabular-nums; }
+.mu-trim-len { color: var(--mp-accent-text); font-weight: 700; }
+
+/* Set start here / Preview / Set end here, and each panel's [Cancel] [Save] pair: shared buttons, laid out here */
+.mu-trim-nudge { display: flex; gap: 6px; justify-content: space-between; }
+.mu-trim-nudge > * { flex: 1; justify-content: center; }
+.mu-trim-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 2px; }
+.mu-trim-buttons > * { justify-content: center; }
+.mu-trim-hint { margin: -4px 0 0; font-size: 12px; color: var(--mp-muted); text-align: center; }
+
+.mu-restore-box { display: grid; gap: 8px; padding: 12px; border-radius: max(var(--radius-md), var(--mp-round-box)); background: var(--mp-wash); border: var(--border-w) solid rgba(var(--signal-rgb), 0.24); }
+.mu-restore-text { font-size: 13px; font-weight: 600; color: var(--mp-accent-text); }
+.mu-restore-sub { font-size: 12px; line-height: 1.4; color: var(--mp-muted); }
+
+/* a player error: the shared alert banner, a little tighter inside the card */
+.banner.mu-player-err { align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.4; padding: 8px 12px; }
+.mu-player-err > svg { flex: none; margin-top: 1px; }
+
+/* The mini bar under the list (an upright iPad, a phone): taps open the whole card */
+.mu-mini {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--mp-bg); color: var(--mp-fg);
+  border: var(--border-w) solid var(--mp-line); border-radius: max(var(--radius-lg), var(--mp-round-art));
+  box-shadow: var(--mp-depth-card);
+}
+.mu-mini-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer;
+}
+.mu-mini-art {
+  width: 38px; height: 38px; border-radius: max(var(--radius-sm), 9px); overflow: hidden; flex: none;
+  background: var(--mp-art); color: var(--text-4);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.mu-mini-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-mini-meta { min-width: 0; display: grid; gap: 1px; }
+.mu-mini-title { font-size: 14px; font-weight: 800; font-style: italic; color: var(--mp-fg); }
+.mu-mini-artist { font-size: 12px; font-style: italic; color: var(--mp-muted); }
+.mu-mini-acts { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+
+/* the whole card over the page on an upright iPad and a phone */
+.mu-sheet-backdrop {
+  position: fixed; inset: 0; z-index: var(--z-drawer);
+  background: var(--scrim); backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+/* (closed, the sheet is hidden, not gone: the card in it keeps what was typed) */
+.mu-sheet-backdrop[hidden] { display: none; }
+.mu-sheet { width: 100%; max-width: 390px; }
+/* The Now Playing card and the mini bar with a finger on an iPad (AGENTS.md "A finger's size on an iPad"): every control
+   36 tall. The head's Close and Minimize, the trim chips and the Trimmed pill grow to it; the thin sliders keep their
+   look and their input is 36 tall over the same centre (the seek's spills into the gap above and over the times under
+   it, which are words, not controls); the trim handles and the pill and Song info's link borrow a 36-tall hit area
+   drawn by nothing, inside the card. A phone and a mouse keep the sizes above. */
+@media (pointer: coarse) and (min-width: 701px) {
+  .mu-player-head { min-height: 36px; }
+  .mu-player-head { --mp-btn: 36px; }
+  .mu-seek-input { inset: auto 0; top: calc(50% - 18px); height: 36px; }
+  .mu-vol-input { inset: auto 0; top: calc(50% - 18px); height: 36px; }
+  .mu-trim-handle::before { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 36px; transform: translateY(-50%); }
+  .mu-info-link { position: relative; }
+  .mu-info-link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 36px; transform: translateY(-50%); }
+}

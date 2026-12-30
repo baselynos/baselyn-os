@@ -1,0 +1,56 @@
+{
+  "_note": "A starting config for your own OS (docs/INSTALL.md). install.sh copies it to ~/.config/<name>/config.json once and never overwrites it. Secrets don't go here: they live in the env file next to it.",
+
+  "host": "0.0.0.0",
+  "port": 4100,
+  "callDesk": { "url": "" },
+  "appLine": { "adminSocket": "", "osSocket": "", "uploadSpool": "", "maxUploadBytes": 0, "routes": [], "transcript": "", "audioHosts": [], "summarizeRecordings": false },
+  "allowedHosts": ["CHANGE-ME.local:4100"],
+  "auth": { "token": "" },
+
+  "instance": { "product": "Baselyn OS", "brand": "Baselyn", "owner": "Me", "pronoun": "they" },
+  "onboarding": { "auto": true },
+
+  "features": {
+    "finance": true,
+    "content": true,
+    "schedules": true,
+    "school": false
+  },
+  "featuresLocked": [],
+
+  "skin": "",
+
+  "terminals": true,
+  "workspaces": [
+    { "name": "Home", "path": "~/" }
+  ],
+
+  "library": {
+    "root": "~/os-library",
+    "inboxes": ["Studio", "Me"],
+    "sources": []
+  },
+
+  "projects": {
+    "roots": [
+      { "path": "~/os-projects", "kind": "mine" }
+    ]
+  },
+
+  "hermes": {
+    "api": "",
+    "profiles": []
+  },
+
+  "studio": {
+    "model": "", "maxConcurrent": 2, "saveTo": "Inbox/Studio",
+    "motion": { "skills": "", "remotion": "", "hyperframes": "" }
+  },
+
+  "jot": { "timezone": "America/Los_Angeles", "remind": { "via": "off" } },
+
+  "school": { "root": "" },
+
+  "links": []
+}

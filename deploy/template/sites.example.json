@@ -1,0 +1,31 @@
+{
+  "_about": "The Web view's sites directory for one OS (docs/NEW-OS.md, step 6). Copy it to ~/.config/<name>/sites.json, put that path in the config as \"sites\", and list this person's own machines and sites. One group per machine (plus one for what's on the internet). Every url is checked about once a minute from the OS's machine; any HTTP answer counts as up. No passwords, tokens or secret paths here: the file is shown to anyone signed in, and agents read it.",
+  "groups": [
+    {
+      "id": "os-host",
+      "name": "This machine",
+      "host": "192.168.1.20",
+      "note": "Where the OS and its agent run.",
+      "services": [
+        { "name": "My OS", "desc": "This command center", "url": "http://192.168.1.20:4100" }
+      ]
+    },
+    {
+      "id": "nas",
+      "name": "NAS",
+      "host": "192.168.1.10",
+      "note": "Files, the Library and projects.",
+      "services": [
+        { "name": "NAS admin", "desc": "The NAS's own web page", "url": "http://192.168.1.10", "tags": ["admin"] }
+      ]
+    },
+    {
+      "id": "public",
+      "name": "Public · HTTPS",
+      "note": "What's on the internet.",
+      "services": [
+        { "name": "Website", "desc": "The public site", "url": "https://example.com", "public": "https://example.com" }
+      ]
+    }
+  ]
+}

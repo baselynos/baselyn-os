@@ -1,0 +1,63 @@
+/* Help (views/help.tsx): the questions, one open answer with numbered steps, and its how-to video beside it.
+   The OS's own variables only, so a skin (Kira's rounded Midnight Plush) and the light theme come along. */
+.help-view { max-width: 1080px; container: help / inline-size; }
+.help-search { max-width: 480px; }
+.help-search .input { flex: 1; }
+
+.help-group { scroll-margin-top: 12px; }
+.help-none { color: var(--text-2); margin: 4px 0 0; }
+.help-foot { margin-top: 12px; font-size: 13px; }
+
+.help-q { scroll-margin-top: 12px; }
+.help-q + .help-q { border-top: var(--border-w) solid var(--line); }
+.help-q-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--row-min); padding: 8px 16px; text-align: left; color: var(--text); font: 500 15px/1.35 var(--ui); }
+.help-q-head:hover { background: var(--bg-3); }
+.help-q.open .help-q-head { font-weight: 600; }
+.help-chev { flex: none; color: var(--text-3); transition: transform 0.12s; }
+.help-q.open .help-chev { transform: rotate(90deg); }
+.help-q-text { flex: 1; min-width: 0; }
+.help-has-video { flex: none; color: var(--text-3); }
+
+.help-a { display: grid; gap: 24px; padding: 4px 16px 16px; }
+.help-a.with-video { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: start; }
+.help-intro { margin: 0 0 12px; color: var(--text-2); font-size: 15px; }
+.help-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: none; }
+.help-steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+.help-n { font: 600 15px/1.6 var(--ui); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.help-step { font-size: 15px; line-height: 1.6; color: var(--text); }
+.help-btn { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; margin: 0 1px; border-radius: var(--radius-sm); background: var(--bg-4); color: var(--text); font: 600 14px/1.4 var(--ui); white-space: nowrap; }
+/* <Name>: a button that's an icon on screen, drawn as its icon (the name is there for a screen reader) */
+.help-icon { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 0 4px; margin: 0 1px; vertical-align: middle; border-radius: var(--radius-sm); background: var(--bg-4); color: var(--text); }
+.help-icon.named { padding: 0 8px 0 8px; }
+.help-icon-name { font: 600 14px/1 var(--ui); }
+.help-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.help-step kbd { font-size: 12px; padding: 2px 4px; }
+.help-tip { margin: 16px 0 0; color: var(--text-2); font-size: 14px; }
+.help-go { margin-top: 16px; }
+
+.help-video { margin: 0; display: grid; gap: 8px; }
+.help-video video, .help-video-demo, .help-video-start { width: 100%; aspect-ratio: 16 / 9; background: var(--scrim-strong); border: var(--border-w) solid var(--line); border-radius: var(--radius-md); display: block; }
+.help-video.tall video, .help-video.tall .help-video-demo, .help-video.tall .help-video-start { aspect-ratio: 9 / 16; max-height: 70vh; max-width: 360px; justify-self: center; }
+/* the picture before it's tapped (views/help.tsx Video): a play button on the dark circle reads in either theme */
+.help-video-start { position: relative; overflow: hidden; padding: 0; cursor: pointer; }
+.help-video-start img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.help-video-play { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; padding-left: 4px; background: var(--scrim); color: var(--on-scrim); } /* light on the dark circle in either theme */
+.help-video-start:hover .help-video-play, .help-video-start:focus-visible .help-video-play { background: var(--scrim-strong); }
+.help-video-demo { position: relative; overflow: hidden; }
+.help-video-demo img { width: 100%; height: 100%; object-fit: cover; opacity: 0.55; }
+.help-video-demo span { position: absolute; inset: auto 0 0 0; padding: 8px 12px; font: 500 13px/1.3 var(--ui); color: var(--on-scrim); background: var(--scrim); } /* on the dark strip in either theme */
+.help-video figcaption { display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
+/* Settings → Training (views/settings-training.tsx): every video, each with Steps and Take me there */
+.training > .help-group:first-child > .sec { margin-top: 0; }
+.training-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; }
+.training-card { display: grid; gap: 12px; align-content: start; }
+.training-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.help-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+
+/* the video goes under the steps when the page itself is narrow (was the window under 900) */
+@container help (max-width: 760px) { .help-a.with-video { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .help-q-head { font-size: 16px; min-height: 52px; }
+  .help-step { font-size: 17px; }
+  .help-go { width: 100%; justify-content: center; height: 46px; }
+}

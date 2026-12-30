@@ -1,0 +1,25 @@
+/* "Where We Left Off" (src/views/left-off.tsx): the note on a project's page, its editor, and the clash of two versions.
+   The chat header's window over it (.lo-pop, .lo-open) is in styles.css. */
+.lo-card .panel-body { display: grid; gap: var(--s-3); }
+.lo-meta { margin: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.lo-text { font-size: 14px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.lo-text .md { max-width: 72ch; font-size: 14px; }
+.lo-text .md > :first-child { margin-top: 0; }
+.lo-text .md > :last-child { margin-bottom: 0; }
+.lo-text .md h2 { font: 600 14px/1.4 var(--ui); margin: 1em 0 0.25em; }
+.lo-text .md h3 { font: 600 14px/1.4 var(--ui); margin: 0.9em 0 0.25em; }
+.lo-text .md :is(ul, ol) { padding-left: 1.3em; margin: 0.25em 0; }
+.lo-text .md p { margin: 0.25em 0; }
+.lo-clamped { max-height: 260px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent); mask-image: linear-gradient(to bottom, #000 76%, transparent); }
+.lo-more { justify-self: start; }
+.lo-empty { max-width: 64ch; color: var(--text-2); }
+.lo-edit { width: 100%; min-height: 220px; font: 400 14px/1.55 var(--ui); resize: vertical; }
+.lo-actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.lo-hint { margin: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.lo-clash-banner { padding: var(--s-3); background: var(--signal-soft); border-radius: var(--radius-sm); color: var(--text); font-size: 13px; line-height: 1.45; }
+.lo-clash { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s-3); }
+.lo-side { min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.lo-side .label { font: 600 13px/1.4 var(--ui); color: var(--text-2); }
+.lo-side .lo-text { border: var(--border-w) solid var(--line); border-radius: var(--radius-sm); padding: var(--s-2) var(--s-3); max-height: 340px; overflow: auto; background: var(--bg-1); }
+.lo-side .lo-edit { min-height: 200px; flex: 1; }
+@media (max-width: 700px) { .lo-side .lo-theirs { max-height: 180px; } .lo-side .lo-edit { min-height: 150px; } }

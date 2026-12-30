@@ -1,0 +1,60 @@
+{
+  "note": "Messages known-answer vectors (docs/MESSAGES.md). TEST-ONLY keys: never use these seeds for anything real. Strings are base64url without padding unless named *_hex.",
+  "a": {
+    "sign_seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "sign_pub": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc",
+    "fingerprint": "Cmyz-pGxRrH2JAZdvLf1o-u1YA8Pf9KiaKTda9LFTSc",
+    "card": {
+      "v": 1,
+      "name": "Robin",
+      "sign": "0EqyMnQrtKs6E2i9RhXk5tAiSrcaAWuvhSCjMsl3hzc"
+    }
+  },
+  "b": {
+    "sign_seed_hex": "2222222222222222222222222222222222222222222222222222222222222222",
+    "sign_pub": "oJql9HpnWYAv-VX43C0qFKXJnSO-l_hkEn_5ODRVpPA",
+    "fingerprint": "onyXaJgk5pnlPkJXmlN7sQoPVzrcL9bKaW_1H3KlzfI",
+    "box_seed_hex": "3333333333333333333333333333333333333333333333333333333333333333",
+    "box": {
+      "id": "Qm94S2V5MDAwMDAx",
+      "pub": "ew1H2TQn-DERYHgcfHM_2J-IlwrvSQ2KoO4ZpMuKGxQ",
+      "createdAt": 1765300000000,
+      "sig": "xU657gsrH2Mx2xFEPiJKZv8qgZVuhjH6vrrWCW05PorlrWjgT2k-dYfgnT95VHRquLnJ4Bawje_zSoozjhKiBg"
+    }
+  },
+  "box_signed_text": "bwbox1|Qm94S2V5MDAwMDAx|ew1H2TQn-DERYHgcfHM_2J-IlwrvSQ2KoO4ZpMuKGxQ|1765300000000",
+  "check_words": [
+    "omit",
+    "carp",
+    "tend",
+    "clause",
+    "made",
+    "cool",
+    "bland",
+    "team",
+    "razor",
+    "stale",
+    "maxim",
+    "syntax"
+  ],
+  "message": {
+    "body_utf8": "{\"v\":1,\"id\":\"TXNnSWQwMDAwMDAwMDAwMDAx\",\"link\":\"TGlua0lkMDAwMDAwMDAwMDAw\",\"from\":\"Cmyz-pGxRrH2JAZdvLf1o-u1YA8Pf9KiaKTda9LFTSc\",\"to\":\"onyXaJgk5pnlPkJXmlN7sQoPVzrcL9bKaW_1H3KlzfI\",\"n\":1,\"at\":1765300100000,\"kind\":\"text\",\"text\":\"Hi Sam. Héllo ✓\"}",
+    "signed_prefix": "bwmsg1\n",
+    "signature": "AV742qyw0YE7VwH7CUh8M1HGQElqQmUvzFMRcj8UOmc2lSbwq8y6c2g-UtIPXoeK8uUQstdsdZhvZSHtvxiQBA",
+    "eph_seed_hex": "4444444444444444444444444444444444444444444444444444444444444444",
+    "eph_pub": "_y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB__Pms",
+    "nonce_hex": "555555555555555555555555",
+    "shared_secret_hex": "3c528e9fd39731b15d10de8feb5f71d3f65b73c993581dedb03315a9ed177730",
+    "key_hex": "b22f9a8a5befd351bb4ab0e847d5a4240bae6b12d1217306c6acb08e9bd0ff87",
+    "aad": "bwmsg1|TGlua0lkMDAwMDAwMDAwMDAw|Qm94S2V5MDAwMDAx|TXNnSWQwMDAwMDAwMDAwMDAx",
+    "envelope": {
+      "v": 1,
+      "id": "TXNnSWQwMDAwMDAwMDAwMDAx",
+      "link": "TGlua0lkMDAwMDAwMDAwMDAw",
+      "box": "Qm94S2V5MDAwMDAx",
+      "eph": "_y7kVgHsG2cxDHeQQEWFrmlzMe7hwfjPJBlzHB__Pms",
+      "nonce": "VVVVVVVVVVVVVVVV",
+      "ct": "-ruY1ih0z9XgOAMrXp2YDaguQNHeBqXRL6UgkqDLYrdZ4b5AK2Ekzz94SFcRgbq07ggi4ekNJ4zFprD2Tfj4YYO9SpmI8qoFf5lbg5YNfxhQHc3LbZAjSjtuRANMzxA9-PJSUe0YJitL4EDVJ4ZqZ1WHtrH-6o5jbbpieAf4u1C-SLedV6zy_h6d4Nin1bZXkKBqhuIqe90poJggehzaWXZUjrLa4Xk43tToJosQFRulwC6WFgbX0pcCFC-m5yh7vlreHc4UzwQU078IOWIA2r3PuokzW84zYoKMSFrGUjLEOwC1DDFkwuwfuXbJd1-Ssj8mEJ9iESWYJkMRAZFYEauRo6eH0YUCb4GMnQmfM1zcH2gaYKVfyD57m8OkEIFquUf5ReBT_w8nytzAeVAPORrvRv80YqPzE-8xaSgcrAI6N1sI"
+    }
+  }
+}

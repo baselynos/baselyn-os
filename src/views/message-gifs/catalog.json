@@ -1,0 +1,218 @@
+[
+  {
+    "name": "smile",
+    "title": "Smile",
+    "category": "Faces",
+    "keywords": "happy grin hello"
+  },
+  {
+    "name": "wow",
+    "title": "Wow",
+    "category": "Faces",
+    "keywords": "surprise omg amazing"
+  },
+  {
+    "name": "lol",
+    "title": "LOL",
+    "category": "Faces",
+    "keywords": "laugh tears funny haha"
+  },
+  {
+    "name": "thinking",
+    "title": "Thinking",
+    "category": "Faces",
+    "keywords": "hmm curious question"
+  },
+  {
+    "name": "sleepy",
+    "title": "Sleepy",
+    "category": "Faces",
+    "keywords": "tired night zzz"
+  },
+  {
+    "name": "cool",
+    "title": "Cool",
+    "category": "Faces",
+    "keywords": "shades sunglasses chill"
+  },
+  {
+    "name": "yes",
+    "title": "Yes",
+    "category": "Cheers",
+    "keywords": "okay agree check"
+  },
+  {
+    "name": "applause",
+    "title": "Applause",
+    "category": "Cheers",
+    "keywords": "clap bravo hands"
+  },
+  {
+    "name": "party",
+    "title": "Party",
+    "category": "Cheers",
+    "keywords": "confetti celebrate birthday"
+  },
+  {
+    "name": "fire",
+    "title": "Fire",
+    "category": "Cheers",
+    "keywords": "hot flame lit"
+  },
+  {
+    "name": "trophy",
+    "title": "Winner",
+    "category": "Cheers",
+    "keywords": "gold win champion cup"
+  },
+  {
+    "name": "rocket",
+    "title": "Lift off",
+    "category": "Cheers",
+    "keywords": "launch go space"
+  },
+  {
+    "name": "love",
+    "title": "Love",
+    "category": "Love",
+    "keywords": "heart like red"
+  },
+  {
+    "name": "hug",
+    "title": "Hug",
+    "category": "Love",
+    "keywords": "care cuddle embrace"
+  },
+  {
+    "name": "kiss",
+    "title": "Kiss",
+    "category": "Love",
+    "keywords": "lips mwah xoxo"
+  },
+  {
+    "name": "flowers",
+    "title": "Flowers",
+    "category": "Love",
+    "keywords": "thanks bloom gift bouquet"
+  },
+  {
+    "name": "hearts",
+    "title": "Heart shower",
+    "category": "Love",
+    "keywords": "love rain pink"
+  },
+  {
+    "name": "letter",
+    "title": "Love letter",
+    "category": "Love",
+    "keywords": "envelope mail note"
+  },
+  {
+    "name": "music",
+    "title": "Music",
+    "category": "Vibes",
+    "keywords": "song notes listen"
+  },
+  {
+    "name": "listening",
+    "title": "Listening",
+    "category": "Vibes",
+    "keywords": "headphones audio music"
+  },
+  {
+    "name": "dance",
+    "title": "Dance",
+    "category": "Vibes",
+    "keywords": "dancing disco ball party"
+  },
+  {
+    "name": "equalizer",
+    "title": "Beat",
+    "category": "Vibes",
+    "keywords": "music bars sound rhythm"
+  },
+  {
+    "name": "vinyl",
+    "title": "On repeat",
+    "category": "Vibes",
+    "keywords": "record music spin dj"
+  },
+  {
+    "name": "mic",
+    "title": "Mic drop",
+    "category": "Vibes",
+    "keywords": "microphone sing karaoke"
+  },
+  {
+    "name": "sun",
+    "title": "Sun",
+    "category": "Nature",
+    "keywords": "sunny bright day"
+  },
+  {
+    "name": "rainbow",
+    "title": "Rainbow",
+    "category": "Nature",
+    "keywords": "color pride sky"
+  },
+  {
+    "name": "rain",
+    "title": "Rain",
+    "category": "Nature",
+    "keywords": "storm cloud sad"
+  },
+  {
+    "name": "moon",
+    "title": "Good night",
+    "category": "Nature",
+    "keywords": "sleep stars dream"
+  },
+  {
+    "name": "wave",
+    "title": "Ocean wave",
+    "category": "Nature",
+    "keywords": "surf water sea"
+  },
+  {
+    "name": "sprout",
+    "title": "Growing",
+    "category": "Nature",
+    "keywords": "plant leaf growth green"
+  },
+  {
+    "name": "hello",
+    "title": "Hello",
+    "category": "Chat",
+    "keywords": "hi wave hand bye"
+  },
+  {
+    "name": "coffee",
+    "title": "Coffee",
+    "category": "Chat",
+    "keywords": "morning cup break"
+  },
+  {
+    "name": "busy",
+    "title": "Busy",
+    "category": "Chat",
+    "keywords": "typing wait dots loading"
+  },
+  {
+    "name": "idea",
+    "title": "Idea",
+    "category": "Chat",
+    "keywords": "light bulb aha bright"
+  },
+  {
+    "name": "oops",
+    "title": "Oops",
+    "category": "Chat",
+    "keywords": "sorry mistake error yikes"
+  },
+  {
+    "name": "thanks",
+    "title": "Thanks",
+    "category": "Chat",
+    "keywords": "thank you gratitude thx"
+  }
+]

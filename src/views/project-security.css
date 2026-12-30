@@ -1,0 +1,23 @@
+/* The Security Check on a project's page: laid out here, drawn by the shared parts. */
+.psc { container: psc / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); }
+.psc-run { display: grid; grid-template-columns: minmax(0, 340px) auto; justify-content: start; align-items: end; gap: var(--s-2) var(--s-3); }
+.psc-run .field { margin: 0; min-width: 0; }
+.psc-run .input { width: 100%; }
+@container psc (max-width: 420px) { .psc-run { grid-template-columns: minmax(0, 1fr); } }
+.psc-say, .psc-failed { margin: 0; font: 400 13px/1.45 var(--ui); color: var(--text-3); overflow-wrap: anywhere; max-width: 68ch; }
+.psc-failed { color: var(--alert); }
+.psc-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding-top: var(--s-3); border-top: var(--border-w) solid var(--line); }
+.psc-score > strong { font: 700 34px/1 var(--display, var(--ui)); color: var(--text); }
+.psc-score > .list-row-main { flex: 1 1 200px; }
+.psc-list { list-style: none; margin: 0; padding: 0; }
+.psc-fix { padding: var(--s-2) 0; border-top: var(--border-w) solid var(--line); }
+.psc-fix-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); width: 100%; }
+.psc-fix-name { flex: 1 1 200px; min-width: 0; display: grid; justify-items: start; }
+/* under the words of the row, not under its arrow */
+.psc-fix-name > .list-row-meta, .psc-fix-more { padding-left: 20px; white-space: normal; }
+.psc-fix-more { display: grid; gap: var(--s-2); padding-block: var(--s-2); }
+.psc-made { font: 500 13px/1.4 var(--ui); color: var(--text-3); }
+.psc-tech { display: block; font-size: 12px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.psc-all { display: grid; gap: var(--s-3); padding-top: var(--s-2); }
+.psc-group { margin: 0; font: 600 13px/1.4 var(--ui); color: var(--text-2); }
+.psc-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; font: 400 13px/1.45 var(--ui); color: var(--text-2); }

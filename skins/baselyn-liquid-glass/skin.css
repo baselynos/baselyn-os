@@ -1,0 +1,206 @@
+/* Baselyn Liquid Glass.
+   Glass is for what floats: the bar, the rail, the side panel, menus, dialogs, a chat's box. It sits over a wallpaper
+   and bends it at the rim. What you read sits on a calm, solid sheet. Nothing with words on it lets other words through. */
+
+:root {
+  --title-font: var(--ui); --display: var(--ui); --cond: var(--ui);
+  --display-case: none; --display-spacing: 0; --label-case: none; --label-spacing: 0;
+  --title-size: 28px;
+  --tool-title-size: 20px;
+  --pane: 8px;                 /* the gap around a pane of glass */
+  --pane-r: 20px;
+  --glass-refraction: 130px;   /* how far a pane bends the wallpaper at its rim (the OS draws it: src/lib/glass.ts) */
+  --glass-frost: 18px;
+
+  --bg-0: rgba(20, 25, 34, 0.72);
+  --bg-1: #11151c;
+  --bg-2: #181d26;
+  --bg-3: rgba(255, 255, 255, 0.07);
+  --bg-4: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.13);
+  --text: #f1f4f8;
+  --text-2: #c3cad4;
+  --text-3: #929baa;
+  --text-4: #6f7888;
+
+  --signal: #feb019; --signal-rgb: 254, 176, 25; --signal-ink: #12151b; --signal-text: #ffc04a;
+  --signal-soft: rgba(254, 176, 25, 0.16);
+
+  --bubble-me: #ffb427; --bubble-me-ink: #1b1303; --bubble-them: #242b37; --thread-ground: #11151c;
+  --sheet: #11151c;
+  --field: rgba(255, 255, 255, 0.06);
+  --seg-on: rgba(255, 255, 255, 0.16);
+  --seg-lift: 0 1px 3px rgba(0, 0, 0, 0.35);
+
+  --float-ground: rgba(29, 35, 46, 0.96);
+  --float-blur: blur(30px) saturate(190%);
+  --float-line: transparent;
+  --float-fill: var(--float-ground); --float-edge: transparent; --float-shadow: var(--shadow-2);
+  --jump-fill: var(--float-ground); --jump-edge: transparent;
+
+  /* the wallpaper: three slow curves, so an edge of glass has something to bend */
+  --wall-0: #0b0f16;
+  --wall-a: rgba(254, 160, 20, 0.30); --wall-a2: rgba(254, 160, 20, 0.03);
+  --wall-b: rgba(84, 124, 214, 0.40); --wall-b2: rgba(84, 124, 214, 0.05);
+  --wall-c: rgba(140, 164, 204, 0.24); --wall-c2: rgba(140, 164, 204, 0.03);
+
+  --wall:
+    radial-gradient(30vmax 17vmax at 4% 108%, var(--wall-a2) 0, var(--wall-a) 88%, transparent 88.6%),
+    radial-gradient(76vmax 76vmax at -34% 46%, transparent 62%, var(--fold) 62.2%, transparent 80%),
+    radial-gradient(120vmax 120vmax at 78% -58%, transparent 66%, var(--fold) 66.2%, transparent 80%),
+    radial-gradient(84vmax 58vmax at -4% -22%, var(--wall-b2) 0, var(--wall-b) 84%, transparent 84.3%),
+    radial-gradient(120vmax 70vmax at 60% 130%, var(--wall-c) 0, var(--wall-c2) 100%);
+  --fold: rgba(150, 178, 226, 0.20);
+  --pane-ground: rgba(26, 33, 45, 0.60); --glass-tint: rgba(26, 33, 45, 0.64);
+  --rim: rgba(255, 255, 255, 0.42);
+  --rim-2: rgba(255, 255, 255, 0.16);
+  --rim-glow: rgba(255, 255, 255, 0.07);
+  --rim-warm: rgba(255, 178, 60, 0.42);
+  --rim-cool: rgba(110, 165, 255, 0.46);
+  --drop: 0 10px 30px rgba(0, 0, 0, 0.34);
+  --glass-edge: inset 0 0 0 0.5px var(--rim-2),
+    inset 1.5px 1.5px 0.5px -1px var(--rim), inset -1.5px -1.5px 0.5px -1px var(--rim-2),
+    inset 5px 5px 8px -6px var(--rim-warm), inset -5px -5px 8px -6px var(--rim-cool),
+    inset 0 0 16px var(--rim-glow);
+
+  --shadow-1: 0 0 #0000;
+  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.3), var(--glass-edge);
+}
+
+:root[data-theme="light"] {
+  --bg-0: rgba(255, 255, 255, 0.72);
+  --bg-1: #f7f8fa;
+  --bg-2: #ffffff;
+  --bg-3: rgba(24, 34, 54, 0.05);
+  --bg-4: rgba(24, 34, 54, 0.085);
+  --line: rgba(24, 34, 54, 0.07);
+  --line-2: rgba(24, 34, 54, 0.13);
+  --text: #14181f;
+  --text-2: #3f4856;
+  --text-3: #687181;
+  --text-4: #8b94a4;
+
+  --signal: #e08e00; --signal-rgb: 224, 142, 0; --signal-ink: #14181f; --signal-text: #a86700;
+  --signal-soft: rgba(224, 142, 0, 0.13);
+
+  --bubble-me: #ffb636; --bubble-me-ink: #211603; --bubble-them: #e8ebf0; --thread-ground: #f7f8fa;
+  --sheet: #f7f8fa;
+  --field: rgba(24, 34, 54, 0.05);
+  --seg-on: #ffffff;
+  --seg-lift: 0 1px 3px rgba(18, 28, 46, 0.16), 0 0 0 0.5px rgba(18, 28, 46, 0.05);
+
+  --float-ground: rgba(253, 254, 255, 0.965);
+
+  --wall-0: #dde4ee;
+  --wall-a: rgba(255, 186, 84, 0.46); --wall-a2: rgba(255, 210, 140, 0.04);
+  --wall-b: rgba(126, 160, 216, 0.55); --wall-b2: rgba(150, 180, 226, 0.08);
+  --wall-c: rgba(255, 255, 255, 0.95); --wall-c2: rgba(255, 255, 255, 0.10);
+
+  --fold: rgba(255, 255, 255, 0.80);
+  --pane-ground: rgba(255, 255, 255, 0.60); --glass-tint: rgba(255, 255, 255, 0.66);
+  --rim: #ffffff;
+  --rim-2: rgba(255, 255, 255, 0.85);
+  --rim-glow: rgba(255, 255, 255, 0.75);
+  --rim-warm: rgba(255, 160, 30, 0.50);
+  --rim-cool: rgba(50, 120, 255, 0.46);
+  --drop: 0 8px 24px rgba(34, 52, 86, 0.14), 0 1px 3px rgba(34, 52, 86, 0.08);
+
+  --shadow-2: 0 24px 60px rgba(28, 42, 70, 0.22), 0 2px 8px rgba(28, 42, 70, 0.10), 0 0 0 0.5px rgba(28, 42, 70, 0.10), var(--glass-edge);
+}
+
+/* A look made in Skin Studio colors the glass too: the wallpaper, the panes and the sheet are drawn from its own colors. */
+:root[data-studio] {
+  --sheet: var(--bg-1); --thread-ground: var(--bg-1); --field: var(--bg-3); --seg-on: var(--bg-4);
+  --float-ground: color-mix(in srgb, var(--bg-2) 97%, transparent);
+  --wall-0: var(--bg-0);
+  --wall-a: color-mix(in srgb, var(--signal) 34%, transparent); --wall-a2: color-mix(in srgb, var(--signal) 4%, transparent);
+  --wall-b: color-mix(in srgb, var(--signal) 24%, transparent); --wall-b2: color-mix(in srgb, var(--signal) 3%, transparent);
+  --wall-c: color-mix(in srgb, var(--text) 9%, transparent); --wall-c2: color-mix(in srgb, var(--text) 2%, transparent);
+  --fold: color-mix(in srgb, var(--signal) 16%, transparent);
+  --pane-ground: color-mix(in srgb, var(--bg-0) 66%, transparent); --glass-tint: color-mix(in srgb, var(--bg-0) 70%, transparent);
+  --rim-warm: color-mix(in srgb, var(--signal) 46%, transparent); --rim-cool: color-mix(in srgb, var(--signal) 30%, transparent);
+}
+
+/* ── the wallpaper ── */
+body { background: var(--wall-0); background-image: var(--wall); background-size: 100vw 100dvh; background-position: 0 0; background-repeat: no-repeat; }
+.app { background: transparent; }
+
+/* ── panes: the rail and the side panel float over it, the page is a sheet beside them ── */
+.titlebar { background: transparent; border-bottom: 0; }
+@media (min-width: 701px) {
+  .main { padding: 0 var(--pane) var(--pane); gap: var(--pane); grid-template-columns: 52px var(--side-w) minmax(0, 1fr); }
+  .main.side-hidden { grid-template-columns: 52px minmax(0, 1fr); }
+  .activity, .side { background: none; border: 0; border-radius: var(--pane-r); position: relative; isolation: isolate; box-shadow: var(--drop); }
+  /* its own copy of the wallpaper, lined up with the real one, then bent at the rim */
+  .activity::before, .side::before, .search-trigger::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; clip-path: inset(0 round var(--pane-r));
+    background: var(--wall-0); background-image: var(--wall); background-size: 100vw 100dvh; background-repeat: no-repeat;
+    background-position: calc(-1 * var(--pane-x, 0px)) calc(-1 * var(--pane-y, 0px));
+    filter: var(--glass-lens, blur(14px));
+  }
+  .activity::after, .side::after, .search-trigger::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background: var(--pane-ground); box-shadow: var(--glass-edge);
+  }
+  .activity[data-lens]::after, .side[data-lens]::after, .search-trigger[data-lens]::after { background: none; }
+  .activity { padding: 6px 0; }
+  .act-btn { width: 52px; color: var(--text-2); }
+  .act-btn.active::before { display: none; }
+  .act-btn.active { color: var(--signal-text); }
+  .act-btn > svg { position: relative; }
+  .center { border-radius: var(--pane-r); overflow: hidden; background: var(--sheet); box-shadow: var(--drop), 0 0 0 0.5px var(--line-2); }
+  .statusbar { background: transparent; border-top: 0; }
+  .search-trigger { position: relative; isolation: isolate; background: none; border: 0; box-shadow: var(--drop); }
+}
+@media (max-width: 700px) {
+  .titlebar { background: var(--sheet); }
+  .center { background: var(--sheet); }
+  .activity { border-top: 0; background: var(--float-ground); -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); box-shadow: 0 -0.5px 0 var(--line-2), inset 0 1px 0 var(--rim-2); }
+  .act-btn.active::before { display: none; }
+  .act-btn.active { color: var(--signal-text); }
+  .main > .side { border-radius: 0 var(--pane-r) var(--pane-r) 0; }
+}
+
+/* ── the sheet: one layer of white, no box in a box ── */
+.area-tabs, .open-bar { background: transparent; }
+.panel, .card, .cat-card, .stat, .tile { background: var(--bg-2); border-color: var(--line); box-shadow: var(--shadow-1); }
+.page-title { font-weight: 700; letter-spacing: -0.4px; }
+.tool-title { font-weight: 700; letter-spacing: -0.2px; }
+
+/* ── what floats: solid enough to read, glass at the rim ── */
+.popover, .ctx-menu, .cal-pop, .nb-pop, .pj-pop, .sp-pop, .mention-menu, .board-save-pop, .nb-banner, .palette, .modal, .dlg, .toast, .set-find-list, .crew-model-pop, .help-pop, .bulk-bar, .viz-tip,
+.chat-float > .composer-box, .chat-float > .banner, .msg-composer > .composer-box {
+  border-color: transparent; border-radius: var(--radius-lg); box-shadow: var(--shadow-2);
+}
+.toast.alert { border-color: var(--alert); }
+.popover.sheet { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.chat-float > .composer-box { -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); }
+.msg-box { border-radius: 26px; }
+.chat-float > .composer-box:focus-within { border-color: transparent; }
+
+/* ── controls ── */
+.btn, .input, .select, .seg, kbd, .tb-clock, .demo-toggle, .who-chip { border-radius: var(--radius-sm); }
+.btn:not(.primary):not(.ghost):not(.danger):not(.on-solid):not(.on-ok) { background: var(--field); border-color: transparent; }
+.btn:not(.primary):not(.ghost):not(.danger):not(.on-solid):not(.on-ok):hover { background: var(--bg-4); }
+.input, .select { border-color: transparent; }
+.input:focus, .select:focus { border-color: var(--signal); }
+.seg { background: var(--field); border-color: transparent; }
+.seg button { border-radius: calc(var(--radius-sm) - 2px); }
+:root[data-theme="light"] .switch.on > span { background: #ffffff; }
+.search-trigger { border-radius: var(--radius-pill); }
+.chip { font-weight: 600; }
+
+.side-body .row, .set-group { width: calc(100% - 16px); margin: 1px 8px; padding-left: 10px; border-radius: var(--radius-sm); }
+.side-body .row.sub { padding-left: 28px; }
+.side-body .row.selected, .side-body .row.selected:hover { background: var(--bg-3); }
+.row.selected, .palette-item.on, .cs-res.on, .sc-row.on, .motion-ver.on { background: var(--bg-4); box-shadow: none; }
+
+.tab.active::before { left: 10px; right: 10px; height: 2px; border-radius: 0 0 999px 999px; }
+::-webkit-scrollbar-thumb, :root[data-theme="light"] ::-webkit-scrollbar-thumb { background: var(--line-2); background-clip: content-box; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover, :root[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: content-box; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --float-ground: #1d232e; --float-blur: none; --pane-ground: #171c25; }
+  :root[data-theme="light"] { --float-ground: #ffffff; --pane-ground: #f7f9fc; }
+}

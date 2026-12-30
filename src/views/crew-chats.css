@@ -1,0 +1,65 @@
+/* The Crew list's rows (src/views/crew-chats.tsx). Only the OS's own tokens: no new colours. */
+.chat-row .ellipsis { min-width: 0; }
+/* the right-hand slot: at most one word (a state), in the type of the panel's other counts ("2 waiting", "1 failing"),
+   then the icon for where the chat lives, at the same right edge on every row */
+.chat-row .chat-side { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; padding-left: 8px;
+  font: 500 12px/1 var(--label-font); letter-spacing: calc(0.4px * var(--label-spacing)); text-transform: var(--label-case); color: var(--text-4); }
+.chat-row .chat-side:empty { display: none; }
+.chat-row .chat-pin { color: var(--text-3); flex: none; }
+/* where the chat lives: a fixed box so the icons line up whatever their shape, and quieter than the status words
+   beside it. Two strengths: a chat from somewhere else (Discord, the phone app, email, an agent's own run) is the one
+   worth seeing; the OS's own mark, on most rows, sits back like a watermark. A filled brand mark is eased so it weighs
+   what the outlined ones do. The open row keeps the same strength (the row's own highlight says it's open); a row under
+   the pointer brings its icon up. */
+.chat-row .chat-src { flex: none; width: 14px; height: 14px; display: inline-grid; place-items: center; color: var(--text-3); opacity: 0.78; }
+.chat-row .chat-src svg { display: block; }
+.chat-row .chat-src[data-source-kind="os"] { opacity: 0.42; }
+.chat-row .chat-src:is([data-source-kind="discord"], [data-source-kind="apple"], [data-source-kind="telegram"], [data-source-kind="slack"], [data-source-kind="whatsapp"], [data-source-kind="signal"]) { opacity: 0.66; }
+.chat-row.done .chat-src:not([data-source-kind="os"]) { opacity: 0.6; }
+.chat-row:hover .chat-src { color: var(--text-2); opacity: 1; }
+/* a skin's own logo as the OS's mark: a picture, so held to the box and taken down to grey */
+.chat-row .chat-src img { max-width: 14px; max-height: 12px; object-fit: contain; filter: grayscale(1); }
+.chat-mark { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* "Needs OK" is the one amber word on the list; "Working" is quiet words beside its own dot */
+.chat-mark.cm-needs { color: var(--signal-text); }
+.chat-mark.cm-working { color: var(--text-3); }
+.chat-mark.cm-working .dot { width: 6px; height: 6px; }
+.chat-mark.cm-new { color: var(--text-2); }
+.chat-mark .cm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); flex: none; }
+.chat-mark.cm-done { color: var(--text-3); }
+/* light theme: Signal Yellow on paper is too faint for a dot this small */
+:root[data-theme="light"] .chat-mark .cm-dot, :root[data-theme="light"] .chat-mark.cm-working .dot { background: var(--signal-text); }
+
+/* a new reply: the title in bold, as a mail list does; an OK asked for: the title stands out too */
+.chat-row.unread, .chat-row.asks { color: var(--text); }
+.chat-row.unread .ellipsis, .chat-row.asks .ellipsis { font-weight: 600; }
+/* done: put away, still there, still readable */
+.chat-row.done { color: var(--text-3); }
+.chat-row.done:hover, .chat-row.done.selected { color: var(--text); }
+
+.chat-row.chat-rename { padding-top: 1px; padding-bottom: 1px; }
+.chat-rename { width: 100%; min-width: 0; height: 22px; font-size: 13px; padding: 0 8px; }
+
+/* an agent's row: "N new" beside the status word (the row's own gap between them, nothing added) */
+.row .count.chat-new-count { color: var(--text-2); }
+.row .count.chat-new-count + .count { margin-left: 0; }
+/* the Crew header's Read all: a labelled button, apart from the agent count */
+.crew-read-all { margin-right: 8px; padding: 0 8px; gap: 4px; flex: none; }
+/* beside Read all, the section's name stays on one line (it gives way first, with an ellipsis) */
+.side-section:has(> .crew-read-all) .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* Crew (agents.tsx): everyone in one list, and one agent's own page */
+.crew-down { margin-bottom: var(--s-4); }
+.crew-person { padding-top: var(--s-3); padding-bottom: var(--s-3); gap: var(--s-4); cursor: pointer; }
+.crew-person:hover { background: var(--bg-3); }
+.crew-person .portrait { width: 44px; height: 44px; flex: none; }
+.crew-person-name { display: flex; align-items: center; gap: var(--s-2); font: 600 16px/1.3 var(--ui); color: var(--text); }
+.crew-person-line { font: 400 13px/1.4 var(--ui); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.crew-about { display: flex; gap: var(--s-5); align-items: flex-start; }
+.crew-about-words { flex: 1; min-width: 0; }
+.crew-about .page-head { margin-bottom: var(--s-2); }
+.crew-launch { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; margin-top: var(--s-3); }
+.crew-about-words > .crew-launch { margin-bottom: var(--s-2); }
+.crew-launch .select { width: 260px; max-width: 100%; }
+.crew-kv { margin-top: var(--s-2); }
+@media (max-width: 700px) { .crew-about { gap: var(--s-4); } .crew-about .portrait.lg { width: 64px; height: 64px; } .crew-person-line { -webkit-line-clamp: 2; } }

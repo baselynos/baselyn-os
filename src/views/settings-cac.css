@@ -1,0 +1,5 @@
+/* Settings → Signing (settings-cac.tsx): the pairing code, the paired Macs and their cards. */
+.cac-code { font: 700 28px/1.2 var(--ui); font-variant-numeric: tabular-nums; user-select: all; }
+.cac-mac { border-bottom: var(--border-w) solid var(--line); }
+.cac-mac:last-child { border-bottom: 0; }
+.cac-card { padding-left: var(--s-4); }

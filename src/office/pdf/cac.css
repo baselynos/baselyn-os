@@ -1,0 +1,17 @@
+/* Signing with a CAC: the card as a choice in "Sign digitally", and the status line while the Mac and the card sign.
+   Skin tokens only (docs/SKINS.md); the corners block is last. */
+.cac-choice { width: 100%; text-align: left; color: var(--text-2); cursor: pointer; font: inherit; font-size: 12.5px; }
+.cac-choice b { color: var(--text); font-weight: 600; word-break: break-all; }
+.cac-choice:hover:not(:disabled) { border-color: var(--line-2); }
+.cac-choice.on { outline: 2px solid var(--signal); outline-offset: -1px; }
+.cac-choice:disabled { cursor: default; opacity: 0.7; }
+.cac-choice .chip { flex: none; }
+.cac-choice.twice { border-color: rgba(var(--alert-rgb), 0.6); }
+.cac-twice { color: var(--alert-text); font-weight: 600; }
+.cac-choices { display: grid; gap: 6px; }
+.cac-status { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+.cac-status > svg { flex: none; margin-top: 2px; color: var(--signal-text); }
+.cac-status.alert > svg { color: var(--alert-text); }
+.cac-status b { font-weight: 600; }
+
+.cac-choice { border-radius: var(--radius-md); }

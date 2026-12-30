@@ -1,0 +1,60 @@
+.ms-card, .ms-preview {
+  display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 410px);
+  overflow: hidden; border: var(--border-w) solid var(--line-2); border-radius: var(--radius-lg);
+  background: var(--bg-2); color: var(--text); overflow-wrap: anywhere;
+}
+.ms-print { display: block; width: 100%; }
+.ms-body, .ms-preview > div { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); padding: 16px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.ms-body > strong { font-size: 22px; color: var(--text); letter-spacing: -.025em; line-height: 1.1; }
+:is(.ms-body, .ms-files > .ms-actions) > :is(audio, video), .ms-view > img { width: 100%; max-height: 48vh; object-fit: contain; border-radius: var(--radius-md); }
+.ms-view { display: block; cursor: zoom-in; }
+.ms-source, .ms-access { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.ms-source { color: var(--signal-text); font-weight: 600; }
+.ms-access { align-items: flex-start; border-top: 1px solid var(--line); padding-top: 12px; color: var(--text-2); line-height: 1.45; }
+.ms-access svg, .ms-source svg { flex: none; }
+.ms-note { color: var(--text); white-space: pre-wrap; font-size: 14px; }
+.ms-actions, .ms-pick, .ms-inline .composer-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.ms-actions .btn.primary { flex: 1; }
+.ms-pick > * { flex: 1 1 160px; min-width: 0; }
+.ms-preview { width: 100%; border-radius: var(--radius-md); }
+.ms-preview > div { padding: 12px; gap: 2px; }
+.ms-preview .ms-print { max-height: 140px; background: var(--bg-1); }
+.ms-inline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ms-inline .msg-form-body { padding: 0; }
+.ms-inline .composer-bar { margin: 0; }
+.ms-inline .composer-bar .ellipsis, .msg-form .composer-bar .ellipsis { flex: 1; min-width: 0; }
+.ms-inline .msg-form-body, .msg-form[aria-label="Share in Messages"] .msg-form-body { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.ms-inline .textarea { width: 100%; }
+.ms-inline .select, .msg-form .select { min-width: 0; max-width: 100%; }
+.ms-unchecked { color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.ms-vinyl { display: flex; align-items: center; gap: 4px; min-height: 68px; padding: 12px 16px; background: var(--bg-1); border-radius: var(--radius-md); color: var(--signal-text); }
+.ms-vinyl > svg { margin-right: 8px; }
+.ms-vinyl i { flex: 1; border-radius: var(--radius-pill); background: currentColor; }
+
+.ms-tile-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ms-tile-name svg { flex: none; }
+.ms-save { text-decoration: none; }
+.ms-filename { overflow-wrap: anywhere; }
+.composer-file.ms-tray-item { flex-wrap: nowrap; }
+/* room for the tails of g, p and y under the chip's tight line */
+.ms-tray-item .ellipsis { line-height: 1.3; }
+
+/* Pictures are pictures: no card round them. One keeps its own shape; more make a tight collage. */
+.ms-photos { display: flex; flex-direction: column; align-items: inherit; gap: 2px; max-width: 100%; border-radius: var(--radius-bubble); }
+.me .ms-photos { align-items: flex-end; }
+.ms-grid { overflow: hidden; border-radius: inherit; display: grid; gap: 2px; width: min(360px, 100%); }
+.ms-grid[data-count="1"] { width: auto; max-width: min(320px, 100%); }
+.ms-grid[data-count="2"], .ms-grid[data-count="3"], .ms-grid[data-count="4"] { grid-template-columns: 1fr 1fr; }
+.ms-grid[data-count="3"] > :first-child { grid-row: span 2; }
+.ms-grid[data-count="5"] { grid-template-columns: repeat(6, 1fr); }
+.ms-grid[data-count="5"] > * { grid-column: span 2; }
+.ms-grid[data-count="5"] > :nth-child(-n+2) { grid-column: span 3; }
+.ms-shot { position: relative; display: block; min-width: 0; padding: 0; overflow: hidden; aspect-ratio: 1; background: var(--bg-3); cursor: zoom-in; }
+.ms-grid[data-count="3"] > .ms-shot:first-child { aspect-ratio: auto; }
+.ms-shot > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ms-grid[data-count="1"] > .ms-shot { aspect-ratio: auto; }
+.ms-grid[data-count="1"] > .ms-shot > img { width: auto; height: auto; max-width: 100%; max-height: 400px; }
+.ms-grid[data-count="1"] > .ms-shot.loading { width: 280px; aspect-ratio: 4 / 3; }
+.ms-shot:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.ms-gif { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: var(--radius-pill); font: 600 12px/1 var(--ui); color: var(--on-scrim); background: var(--scrim); }
+.ms-grid > .ms-actions { padding: 12px 16px; background: var(--bg-3); }

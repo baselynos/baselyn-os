@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Example Soft">
+  <!-- the mark for light surfaces: the blob's face, flat -->
+  <path d="M32 9c15 0 25 9 25 23 0 15-9 24-25 24S7 47 7 32C7 18 17 9 32 9z" fill="#7561e6"/>
+  <ellipse cx="24" cy="31" rx="3.4" ry="4.6" fill="#fff"/>
+  <ellipse cx="40" cy="31" rx="3.4" ry="4.6" fill="#fff"/>
+  <path d="M27.5 40c2.6 3 6.4 3 9 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

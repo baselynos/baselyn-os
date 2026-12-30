@@ -1,0 +1,22 @@
+/* The space picker (shell/SpacePicker.tsx): the title-bar button, and above its project list, the three spaces. */
+.sp-dot { display: inline-block; flex: none; vertical-align: middle; }
+.sp-pick { max-width: 300px; color: var(--text); }
+.sp-pick-space { flex: none; font: 600 14px/1 var(--ui); letter-spacing: calc(0.04em * var(--label-spacing)); text-transform: var(--label-case); }
+.sp-pick-sep { flex: none; color: var(--text-4); }
+.sp-pick-proj { color: var(--text-2); font-weight: 500; }
+.sp-pop { width: 380px; max-height: min(700px, calc(100dvh - 80px)); }
+.sp-pop .pj-pop-list { min-height: 120px; }
+.sp-spaces { padding: 12px 12px 8px; }
+.sp-spaces .seg { display: flex; }
+.sp-spaces .seg > button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 700px) {
+  .sp-pick-sep, .sp-pick-proj { display: none; }
+  /* the chip keeps its dot and space name inside its box: it doesn't shrink with the title bar (the Spotify bar gives
+     way first), and it clips rather than draw outside its border */
+  .titlebar .sp-pick-wrap { flex-shrink: 0; }
+  .sp-pick { max-width: none; overflow: hidden; }
+  .sp-pop { position: fixed; left: 8px; right: 8px; width: auto; top: calc(48px + var(--safe-top, 0px)); }
+}
+
+/* the narrowest phones (320 px): the chip is the space's dot alone, so the icons on the right keep their room */
+@media (max-width: 340px) { .sp-pick-space { display: none; } }

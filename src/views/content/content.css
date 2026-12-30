@@ -1,0 +1,143 @@
+/* Content (views/content/*): layout only for the parts the Content screens share. Looks are the shared parts' and
+   the tokens (AGENTS.md "UI rules"); the post previews' own look is in social.css. */
+/* a list's search with its Filter button beside it */
+.find-bar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
+.find-bar > .search-field { flex: 1 1 0; max-width: 480px; }
+.find-bar > .search-field > .input { width: 100%; }
+/* the controls in a small box behind a button (PopButton): one above the other */
+.pop-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); max-width: 100%; box-sizing: border-box; padding: var(--s-3); }
+/* its name at the left, its control beside it: a box of options stays short enough to see whole */
+.popover .pop-form > .field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--s-1) var(--s-3); margin: 0; }
+.popover .pop-form > .field > :not(.label) { grid-column: 2; margin: 0; }
+.popover .pop-form > .field > .seg { justify-self: start; }
+.popover .pop-form > .field:has(> .helper-pick) { align-items: start; }
+.popover .pop-form > .field:has(> .helper-pick) > .label { padding-top: 9px; }
+.popover .pop-form > .pop-check, .popover .pop-form > .field-hint, .popover .pop-form > .studio-custom, .popover .pop-form > .songs-two { margin: 0 0 0 calc(96px + var(--s-3)); }
+.popover .pop-form > .slides-pos { margin: 0; }
+.popover.sheet .pop-form { width: auto !important; }
+.drop-chev { flex: none; margin-left: 2px; opacity: 0.7; }
+.pop-form .helper-pick { display: grid; gap: var(--s-2); }
+.pop-form .helper-pick > .select { width: 100%; max-width: none; }
+.pop-check { display: flex; align-items: center; gap: var(--s-2); min-height: 28px; font-size: 14px; }
+/* a video in a list: its picture before its name */
+.vid-thumb { flex: none; width: 72px; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; background: var(--bg-3); border-radius: var(--radius-sm); color: var(--text-4); }
+.vid-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a link in one line (linkcard.tsx LinkLine) */
+.lc-line { display: flex; align-items: center; gap: var(--s-3); min-width: 0; color: inherit; text-decoration: none; }
+.lc-line > .lc-thumb { flex: none; width: 72px; }
+.lc-line:hover .list-row-title { text-decoration: underline; }
+/* a link as a picture card (LinkCard, a digest pick): the picture fills the top, its name and one line below */
+.lc-card { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--bg-2); border: var(--border-w) solid var(--line); }
+.lc-card .lc-thumb { border-radius: 0; }
+a.list-row-main { color: inherit; text-decoration: none; }
+a.list-row-main:hover > .list-row-title { text-decoration: underline; }
+.lc-card a { color: inherit; text-decoration: none; }
+.lc-body { display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-3); }
+.lc-body > .list-row-main { min-height: 38px; align-content: start; }
+.lc-card .list-row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-card a:hover .list-row-title, .lc-open:hover .list-row-title { text-decoration: underline; }
+.lc-card > .lc-note { padding: 0 var(--s-3) var(--s-3); }
+/* a clip to film (film.tsx): its card is one button; opened, its pictures are side by side while there's room */
+.film-card { padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.film-card:hover .list-row-title { text-decoration: underline; }
+.film-clip { display: grid; gap: var(--s-4); }
+.film-clip p { margin: 0; }
+.film-pics { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-3); } /* small, so the words show without scrolling; a click has them full screen */
+.film-pics .lc-thumb { width: min(180px, calc((100% - var(--s-3)) / 2)); padding: 0; border: 0; cursor: zoom-in; aspect-ratio: auto; }
+.film-pics img { height: auto; }
+.film-words { font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.note-card { padding: var(--s-3); gap: var(--s-2); }
+.note-card > .lc-body, .note-card > .lc-note { padding: 0; }
+.lc-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lc-words { display: grid; gap: 2px; padding: var(--s-3); }
+.lc-words > .list-row-meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
+/* (a mark or the save button on the picture's corner, so the words keep the card's whole width) */
+.lc-mark { position: absolute; top: var(--s-2); right: var(--s-2); display: grid; place-items: center; min-width: 28px; min-height: 28px; background: var(--bg-2); border-radius: var(--radius-sm); color: var(--text-2); }
+.dg-pick { display: grid; gap: var(--s-3); justify-items: start; line-height: 1.5; }
+.dg-pick > .lc-thumb { width: 100%; }
+.dg-pick p { margin: 0; }
+/* Watch Later: the picture big enough to know the video by */
+.wl-row > a > .lc-thumb { width: 128px; }
+.wl-row .list-row-title a { color: inherit; text-decoration: none; }
+.wl-row .list-row-title a:hover { text-decoration: underline; }
+.wl-row.skipped { opacity: 0.6; }
+.wl-row .need-state { white-space: nowrap; }
+.wl-row .lc-note { margin-top: var(--s-2); }
+@media (max-width: 700px) {
+  .wl-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .wl-row > a > .lc-thumb { width: 96px; }
+  .wl-row > a:first-child { grid-row: span 2; }
+  .wl-row > .list-row-main { grid-column: 2 / -1; }
+  .wl-row > .need-state { grid-column: 2; text-align: left; }
+  .wl-row > .row-acts { grid-column: 3; }
+}
+.vid-row > .list-row-main { text-align: left; color: inherit; font: inherit; }
+button.asset-img { width: 100%; padding: 0; border: 0; cursor: zoom-in; } /* (a picture that opens in the viewer) */
+/* a video project's name is its title, typed in place (project.tsx) */
+.p-head .page-name { flex: 1 1 240px; min-width: 0; }
+.page-title > .p-name { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: var(--s-1) var(--s-2); resize: none; overflow: hidden; field-sizing: content; border: 0; outline: 0; background: none; color: inherit; font: inherit; border-radius: var(--radius-sm); }
+.page-title > .p-name:hover { background: var(--bg-3); }
+.page-title > .p-name:focus-visible { background: var(--bg-3); box-shadow: 0 0 0 2px var(--signal); }
+.p-head > .page-head { margin-bottom: 4px; }
+.p-head .page-actions > .select { width: auto; }
+.p-next { display: flex; flex-wrap: wrap; gap: 0 var(--s-3); max-width: 100%; margin-bottom: var(--s-4); padding: 0; border: 0; background: none; color: var(--text-3); font: 400 14px/1.5 var(--ui); text-align: left; cursor: pointer; }
+.p-next:hover { color: var(--text); }
+.p-head > .banner { margin: 0 0 var(--s-4); }
+.p-head > .banner > span:first-child { flex: 1 1 240px; }
+.p-url { flex: 1 1 240px; }
+.banner-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.banner-acts > .select { width: auto; }
+.script-area > .needs { margin-bottom: var(--s-4); }
+.script-area > .banner { margin-bottom: var(--s-4); }
+.notes-empty { padding-top: var(--s-4); }
+/* a field with its button (Details), one row under a list */
+.add-line { display: flex; gap: var(--s-2); margin-top: var(--s-2); }
+.add-line > .input { flex: 1 1 0; min-width: 0; }
+.field-row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.field-row > .field { flex: 1 1 140px; min-width: 0; }
+.vid-plan > .field:first-child { flex: 3 1 240px; }
+.title-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); min-height: 32px; cursor: pointer; }
+.title-pick > .list-row-title { white-space: normal; }
+/* who may see what an editor link shows: said in full, always (handoff.tsx) */
+.handoff .share-files + .field { margin-top: var(--s-4); }
+.handoff-safe { margin: 0 0 var(--s-3); font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.folder-list { max-height: 280px; overflow-y: auto; }
+/* Ideas: the paste box and its Save, and what Watch Later adds up to */
+.paste-box { display: flex; align-items: flex-start; gap: var(--s-2); margin-bottom: var(--s-4); }
+.paste-box > .textarea { flex: 1; min-width: 0; }
+/* a finger: a video's name is its link, so its tap area is 36 tall however short the name; so is the line under a video's title */
+@media (pointer: coarse) {
+  .p-next { min-height: 36px; align-content: center; margin-bottom: var(--s-2); }
+  .note-file :is(img, .thumb-ph) { height: 32px; }
+  .wl-row .list-row-title > a { position: relative; display: inline-block; }
+  .wl-row .list-row-title > a::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 36px; transform: translateY(-50%); }
+}
+.wl-total { margin: 0 0 var(--s-2); font-size: 13px; color: var(--text-3); }
+.pick-one > .list-row { cursor: pointer; }
+.pick-one input { accent-color: var(--signal); }
+.title-pick input { accent-color: var(--signal); }
+.fb .fb-open { min-width: 0; flex: 0 1 auto; }
+.board-pick-bar > .search-field { flex: 1; }
+.board-pick-bar > .search-field > .input { width: 100%; }
+.tools-pick-empty { grid-column: 1 / -1; }
+.dlg > .modal-body.modal-split { padding: 0; }
+.dlg > .modal-body.draft-body { padding: 0; }
+.ig-export-thumb { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.slides-inspector.ig-inspector { max-height: none; }
+.ig-split-n { width: 64px; }
+.picker-head > .picker-q { flex: 1; min-width: 140px; }
+.picker-q > .input { width: 100%; }
+.igg-empty-grid { padding: var(--s-5); }
+.explain .helper-pick { display: grid; gap: var(--s-2); }
+.explain .helper-pick > .select { width: 100%; max-width: none; }
+a.btn { text-decoration: none; }
+.dropzone > .grow { flex: 1 1 180px; }
+@media (max-width: 700px) {
+  .p-head .page-actions { margin-left: 0; }
+  .needs-tab .find-bar { flex-wrap: wrap; }
+  .needs-tab .find-bar > .input { flex: 1 1 100%; }
+  .need-row { flex-wrap: wrap; justify-content: flex-end; }
+  .need-row > .list-row-main { flex: 1 1 100%; }
+  .slides-title { flex-basis: 100%; }
+}
+.take-draft .banner { margin-bottom: var(--s-2); }

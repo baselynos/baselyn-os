@@ -1,0 +1,83 @@
+/* Crew → Schedules (schedules.tsx) */
+.sc-find { display: flex; align-items: center; gap: var(--s-2); }
+.sc-search { flex: 1 1 240px; max-width: 420px; }
+.sc-quiet { margin: 0; font-size: 13px; color: var(--text-3); }
+.sc-face { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg-3); color: var(--text-3); }
+
+/* the next day or week: one row per agent, a mark per run */
+.sc-timeline-panel { padding: var(--s-3); position: relative; }
+.sc-timeline svg { touch-action: manipulation; cursor: pointer; }
+.sc-past { fill: var(--bg-1); opacity: 0.7; }
+.sc-major { stroke: var(--line-2); }
+.sc-row-label { fill: var(--text-2); font: 400 13px var(--ui); }
+.sc-now { stroke: var(--signal); stroke-width: 1.5; }
+.sc-now-label { fill: var(--text-2); font: 600 12px var(--ui); }
+.sc-mark { fill: var(--text-3); }
+.sc-mark.past { opacity: 0.45; }
+.sc-band { stroke: var(--text-3); stroke-width: 2; stroke-dasharray: 2 3; }
+.sc-mark.failing { fill: var(--alert); }
+.sc-band.failing { stroke: var(--alert); }
+.sc-tip { width: 260px; pointer-events: auto; gap: 2px; }
+.sc-tip:not(.pinned) { pointer-events: none; }
+.sc-tip-row { display: grid; gap: 2px; width: 100%; padding: var(--s-1) var(--s-1); text-align: left; color: var(--text); font-size: 13px; }
+.sc-tip-row:hover { background: var(--bg-4); }
+.sc-tip-row small { color: var(--text-3); font-size: 12px; }
+.sc-tip-x { position: absolute; top: 4px; right: 4px; }
+
+/* who runs it, then their jobs */
+.sc-who { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.sc-row.on { background: var(--bg-3); }
+.sc-row.off .list-row-title { color: var(--text-3); }
+.sc-next { flex: none; max-width: 45%; font-size: 13px; color: var(--text-3); text-align: right; }
+.sc-about { margin-top: var(--sec-gap); }
+.sc-about ul { margin: var(--s-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s-1); }
+
+/* a day (src/views/schedules-day.tsx): the time, whose it is, what it is */
+.sc-page.desk { margin-inline: auto; padding-top: var(--s-7, 48px); width: 100%; }
+.sc-page.desk.wide { max-width: 1200px; }
+.sc-day-row { position: relative; display: flex; align-items: center; border-radius: var(--radius-md); }
+.sc-day-row:is(:hover, :focus-within) { background: var(--bg-3); }
+.sc-day-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-4); min-height: 64px; padding: var(--s-2) var(--s-3); text-align: left; color: inherit; border-radius: inherit; }
+.sc-day-at { flex: none; width: 76px; text-align: right; font-size: 15px; color: var(--text-2); }
+.sc-day-words, .sc-wrong-open { min-width: 0; display: grid; gap: 3px; }
+.sc-day-name { font: 500 15px/1.3 var(--ui); color: var(--text); }
+.sc-day-meta { font: 400 13px/1.35 var(--ui); color: var(--text-3); }
+.sc-day-row > .row-acts { padding-right: var(--s-3); }
+.sc-day-fold { margin-top: var(--s-4); }
+.sc-day-fold > .fold-btn { margin-left: var(--s-3); }
+.sc-day-more { margin: var(--s-1) 0 0 var(--s-3); }
+.sc-day-machine { margin: var(--s-5) 0 0 var(--s-3); }
+.sc-wrong { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-4); padding: var(--s-4); border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal) 9%, transparent); }
+.sc-wrong > svg { flex: none; color: var(--signal-text); }
+.sc-wrong-open { flex: 1; text-align: left; color: inherit; }
+
+/* when a job runs (src/views/when-pick.tsx) */
+.when-pick { display: grid; gap: var(--s-4); justify-items: start; }
+.when-days { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.when-every { display: flex; gap: var(--s-3); }
+.when-time { width: 150px; }
+.sc-time-now { margin: 0; display: grid; gap: 3px; font-size: 14px; color: var(--text-3); }
+.sc-time-now b { font-weight: 600; color: var(--text); }
+
+/* one job */
+.sc-body { display: grid; align-content: start; gap: var(--s-4); }
+.sc-line { margin: 0; font-size: 13px; color: var(--text-3); }
+.sc-err { align-items: flex-start; }
+.sc-err pre { margin: var(--s-1) 0 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 var(--mono); color: var(--text); }
+.sc-kv { grid-template-columns: 88px minmax(0, 1fr); }
+.sc-body .sec { margin: 0 0 var(--s-2); min-height: 0; }
+.sc-prompt { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+.sc-job-acts { display: flex; gap: var(--s-2); }
+.sc-folds { display: grid; justify-items: start; gap: var(--s-2); }
+.sc-folds > :not(.fold-btn) { justify-self: stretch; }
+.sc-next-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-1); font-size: 13px; color: var(--text-2); }
+.sc-run-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.sc-run-when { font: 600 14px/1.3 var(--ui); color: var(--text); margin-right: auto; }
+.sc-new { display: grid; gap: var(--s-4); }
+.sc-new .field { margin: 0; }
+@media (max-width: 700px) {
+  .sc-search { max-width: none; }
+  .sc-timeline-panel { padding: var(--s-2); }
+  .sc-tip { width: min(260px, calc(100vw - 48px)); }
+}
+.sc-wrong-more { margin-bottom: var(--s-4); }

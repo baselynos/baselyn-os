@@ -1,0 +1,331 @@
+/* Messages (src/views/messages.tsx). The OS skin sets the palette except for avatar art and the online light.
+   The composer borrows Crew's (styles.css .composer, .composer-box, .composer-bar, .room-tag). */
+
+/* ── side panel ── */
+.msg-row-text { flex: 1; min-width: 0; display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
+.msg-row-top, .msg-row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.msg-row-name { font: 600 14px/1.25 var(--ui); color: var(--text); min-width: 0; }
+.msg-row-line { color: var(--text-2); min-height: 21px; font: 400 13px/1.35 var(--ui); }
+.msg-row-line > svg { flex: none; }
+.msg-row-line .ellipsis { min-width: 0; }
+.msg-row.quiet .msg-row-name { color: var(--text-3); font-weight: 500; }
+.msg-row.unread .msg-row-line { color: var(--text); font-weight: 600; }
+.msg-row.unread .msg-row-name { font-weight: 700; }
+.msg-row .msg-row-line.alert { color: var(--alert-text); }
+.msg-checked-mark { flex: none; color: var(--signal-text); }
+.msg-online-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.msg-away-mark { flex: none; color: var(--text-3); margin-left: auto; }
+.row .count.msg-unread { text-align: center; min-width: 19px; border-radius: var(--radius-pill); padding: 0 4px; color: var(--signal-ink); background: var(--signal); font: 700 12px/19px var(--ui); }
+.row .count.msg-badge { color: var(--signal-text); font: 600 12px/1 var(--ui); }
+.msg-mini-cover { display: block; flex: none; width: 34px; height: 20px; border-radius: var(--radius-sm); overflow: hidden; }
+.msg-mini-cover .ms-print { height: 100%; }
+.msg-avatar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: var(--border-w) solid var(--line-2); background: var(--bg-3);
+  color: var(--text); font: 700 13px/1 var(--cond); border-radius: var(--radius-pill); }
+.msg-avatar.big { width: 36px; height: 36px; font-size: 16px; }
+.msg-note { font-size: 12px; cursor: default; }
+.msg-invite { gap: 6px; color: var(--text-3); }
+.msg-invite .ellipsis { flex: 1; min-width: 0; }
+.msg-me { display: grid; gap: 2px; align-items: start; }
+.msg-me .label { flex: none; }
+.msg-me-name { font-weight: 600; font-size: 13px; color: var(--text-2); }
+.msg-me-hint { font-size: 12px; color: var(--text-4); }
+
+/* ── pages: the start page, Add a person ── */
+.msg-page { max-width: 880px; }
+.msg-add { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); justify-items: start; } /* one column no wider than the page: an auto one grew to fit the 460px address field and pushed the page sideways on a phone */
+.msg-add > .sec { width: 100%; margin-bottom: 0; }
+.msg-add > :is(.msg-search, .msg-matches) { width: 100%; }
+.msg-p.quiet { color: var(--text-3); font-size: 13px; }
+.page-head + .msg-add > .sec { margin-top: 0; }
+.msg-intro { display: grid; justify-items: center; gap: var(--s-2); max-width: none; }
+.msg-add > * { max-width: 100%; }
+.msg-p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; max-width: 70ch; overflow-wrap: anywhere; }
+.msg-p.ok { display: flex; align-items: center; gap: 6px; color: var(--signal-text); }
+.msg-wide { width: 460px; max-width: 100%; }
+.msg-add .field { margin: 0; width: 100%; grid-template-columns: minmax(0, 1fr); } /* .field is a grid too: its column stays the box's width */
+.msg-code { width: 100%; min-height: 70px; font-size: 12px; word-break: break-all; }
+/* the paste box while it's locked (being tried, or the question about it is out): no caret, no focus ring */
+.msg-code:read-only { caret-color: transparent; }
+.msg-code:read-only:focus, .msg-code:read-only:focus-visible { border-color: var(--line-2); outline: none; box-shadow: none; }
+.msg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msg-banner { gap: 8px; }
+.msg-banner > svg { flex: none; }
+.msg-banner .grow { flex: 1; }
+.msg-confirm { border-color: rgba(var(--signal-rgb), 0.55); }
+.msg-phone-list { padding-bottom: 12px; --tool-title-size: var(--title-size); }
+.msg-phone-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px var(--gutter) 12px; }
+.msg-phone-head .tool-title { margin-top: 0; }
+.msg-page-back { margin: 0 0 12px -6px; }
+/* a question's two buttons stay together, at the end of the line or on one of their own (never split across corners) */
+.msg-confirm-acts { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+
+/* ── a thread: the header over it, the box floating at its end ── */
+.msg-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; container: msg-view / inline-size; }
+.msg-top { flex: none; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; border-bottom: var(--border-w) solid var(--line); min-width: 0; }
+.msg-back { margin-left: -8px; }
+.msg-head { flex: 1; min-width: 0; }
+.msg-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.msg-name { margin: 0; font: 600 16px/1.3 var(--ui); color: var(--text); min-width: 0; }
+.msg-checked { flex: none; display: grid; color: var(--ok); }
+.msg-sub { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.3; color: var(--text-3); min-width: 0; }
+.msg-sub:empty { display: none; }
+.msg-unverified { padding: 0; font: inherit; color: var(--text-3); }
+.msg-unverified:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.msg-chip { flex: none; }
+.msg-tools { display: flex; align-items: center; gap: 4px; flex: none; }
+.msg-view > .msg-banner { flex: none; margin: 12px 16px 0; }
+.msg-view > .msg-banner:not(.alert):not(.msg-ask-in) { background: var(--bg-3); border-color: transparent; } /* its own solid ground over the thread's */
+.msg-ask-in { border-color: transparent; background: var(--signal-soft); color: var(--text); }
+.msg-scroll { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px calc(var(--msg-box-h, 0px) + 16px); }
+.msg-scroll[hidden] { display: none; }
+.msg-log { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; }
+.msg-earlier { align-self: center; margin-bottom: 8px; }
+.msg-time { margin: 24px 0 12px; text-align: center; font: 400 12px/1.3 var(--ui); color: var(--text-3); }
+.msg-time > b { font-weight: 600; }
+.msg-log > .msg-time:first-child { margin-top: 0; }
+.msg-newline { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; color: var(--signal-text); font: 600 12px/1 var(--ui); }
+.msg-newline::before, .msg-newline::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+.msg-gap { overflow-wrap: anywhere; align-self: center; display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--text-3); font-size: 13px; }
+
+/* One message: theirs at the left, yours at the right. What one side writes in a row sits close and reads as one. */
+.msg-item { --bubble: var(--bubble-them); --ink: var(--text); --radius-here: var(--radius-bubble); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; min-width: 0; margin-top: 12px; }
+.msg-item.me { --bubble: var(--bubble-me); --ink: var(--bubble-me-ink); align-items: flex-end; }
+.msg-item.joins { margin-top: 2px; }
+.msg-time + .msg-item, .msg-newline + .msg-item { margin-top: 0; }
+.msg-main { position: relative; max-width: min(78%, 560px, 100% - 184px); min-width: 0; } /* (184: its time, how far it got and its two buttons, beside it) */
+.msg-content { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.me .msg-content { align-items: flex-end; }
+.msg-bubble { display: grid; gap: 4px; min-width: 0; max-width: 100%; padding: 8px 16px; background: var(--bubble); border-radius: var(--radius-here); color: var(--ink); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+/* the corners on its own side close up where the next message from the same side joins it; the last one keeps a small one */
+.them.goes-on .msg-content > :is(.msg-bubble, .msg-card, .ms-photos):last-child, .them:not(.goes-on) .msg-content > .msg-bubble:last-child { border-bottom-left-radius: var(--radius-bubble-near); }
+.me.goes-on .msg-content > :is(.msg-bubble, .msg-card, .ms-photos):last-child, .me:not(.goes-on) .msg-content > .msg-bubble:last-child { border-bottom-right-radius: var(--radius-bubble-near); }
+.them.joins .msg-content > .msg-bubble:first-child { border-top-left-radius: var(--radius-bubble-near); }
+.me.joins .msg-content > .msg-bubble:first-child { border-top-right-radius: var(--radius-bubble-near); }
+.msg-item.failed .msg-bubble { opacity: 0.7; }
+.msg-text { display: block; white-space: pre-wrap; } /* text and its links in one run (a grid would stack each link on a row of its own) */
+.msg-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* everything in your own bubble is in the bubble's ink, a chip or a button too: a quiet grey or the accent can't be read on it */
+.msg-item.me .msg-bubble {
+  --text: var(--ink); --text-2: var(--ink); --text-3: var(--ink); --text-4: var(--ink); --signal-text: var(--ink); --alert-text: var(--ink); --ok: var(--ink);
+  --bg-3: color-mix(in srgb, var(--ink) 10%, transparent); --bg-4: color-mix(in srgb, var(--ink) 18%, transparent); --field: var(--bg-3);
+}
+.msg-item.me .msg-bubble :is(.msg-kind, .msg-hint, .msg-quote, .msg-line, .msg-locked-sub, .msg-ask-who, .msg-ask-detail) { opacity: 1; }
+.msg-item.me .msg-bubble :focus-visible { outline-color: currentColor; }
+.msg-text.msg-emoji { padding: 0; background: none; font-size: 44px; line-height: 1.15; }
+
+/* Its time and its two actions, beside it: up for a pointer over the row, the keyboard, or a finger held on it. */
+.msg-acts { position: absolute; top: 50%; left: calc(100% + 8px); display: flex; align-items: center; gap: 4px; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.me .msg-acts { left: auto; right: calc(100% + 8px); flex-direction: row-reverse; }
+.msg-acts-when { display: grid; gap: 4px; padding: 0 4px; font: 400 12px/1 var(--ui); color: var(--text-3); white-space: nowrap; }
+.me .msg-acts-when { justify-items: end; }
+.msg-acts:focus-within, .msg-item[data-held] .msg-acts, .msg-acts:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) { .msg-item:hover .msg-acts { opacity: 1; pointer-events: auto; } }
+:root:is([data-input="touch"], [data-input="pen"]) .msg-main { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+:root:is([data-input="touch"], [data-input="pen"]) .msg-main a { -webkit-touch-callout: default; }
+.msg-item[data-held] .msg-content { transform: scale(1.02); transition: transform 0.16s; }
+
+.msg-meta { padding: 0 4px; font: 500 12px/1.3 var(--ui); color: var(--text-3); }
+.msg-out { color: var(--text-3); }
+.msg-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; font-size: 13px; color: var(--alert-text); }
+.me .msg-failed { justify-content: flex-end; text-align: right; }
+.msg-failed span { overflow-wrap: anywhere; flex: 1 1 200px; min-width: 0; max-width: max-content; } /* (its button stays beside the words on a phone) */
+.msg-kind { display: flex; align-items: center; gap: 4px; font: 500 13px/1.3 var(--ui); opacity: 0.72; }
+.msg-hint { margin: 0; font-size: 13px; color: var(--text-3); }
+.msg-bubble .msg-hint:not(.msg-field-bad) { color: inherit; opacity: 0.72; }
+.msg-item.me > .msg-hint { text-align: right; }
+
+/* a link: one slim line, or its picture and title once a preview was asked for */
+.msg-card { width: 320px; max-width: 100%; overflow: hidden; background: var(--bubble-them); border-radius: var(--radius-here, var(--radius-bubble)); }
+.msg-card > a { display: block; color: var(--text); text-decoration: none; }
+.msg-card-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.msg-card-text { display: grid; gap: 2px; padding: 12px 16px; min-width: 0; }
+.msg-card-title { font: 600 15px/1.3 var(--ui); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-card-desc { font-size: 13px; line-height: 1.4; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.msg-card-site { font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+.msg-card > .btn, .msg-card > .msg-card-done { margin: 0 12px 12px; }
+.msg-card-done { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-3); }
+.msg-card.slim { width: auto; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 16px; }
+.msg-card.slim > a { flex: 1; min-width: 0; min-height: 32px; display: flex; align-items: center; gap: 8px; padding-right: 8px; font-size: 14px; }
+.msg-card.slim > a > svg { flex: none; color: var(--text-3); }
+.msg-card.slim > .btn, .msg-card.slim > .msg-card-done { flex: none; margin: 0; }
+
+/* locked notes */
+.msg-locked { min-width: min(100%, 280px); }
+.msg-locked-label { font-size: 15px; }
+.msg-locked-sub { font-size: 12px; color: var(--text-2); }
+.msg-confirm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: var(--border-w) solid rgba(var(--signal-rgb), 0.5); background: var(--signal-soft); border-radius: var(--radius-sm); font-size: 13px; }
+.msg-confirm-row > span:first-child { flex: 1 1 180px; }
+.msg-opened { display: grid; gap: 8px; padding: 12px; margin-top: 4px; border: var(--border-w) solid var(--line-2); background: var(--bg-1); border-radius: var(--radius-sm); }
+/* an opened note's field: its label, the value, its buttons; on a narrow screen the label and buttons on one row, the
+   value full width under them (every value, the note's too, starts where the others do at either width) */
+.msg-field { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; min-width: 0; }
+.msg-field > .label { grid-column: 1; grid-row: 1; color: var(--text-3); }
+.msg-field > .msg-val { grid-column: 2; grid-row: 1; }
+.msg-kept { max-height: min(96px, 16vh); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; color: var(--text); } /* a message that hasn't gone, over the box: a long one scrolls in place, so what to do about it stays on screen */
+.msg-field-acts { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.msg-field-note { align-items: start; } /* (not .note: that's the OS's own callout) */
+.msg-field-note > .label { padding-top: 4px; } /* level with the first line of its words */
+.msg-val { min-width: 0; font-size: 14px; overflow-wrap: anywhere; color: var(--text); }
+.msg-val.hidden { letter-spacing: 2px; color: var(--text-2); }
+.msg-field-note .msg-val { white-space: pre-wrap; font-family: var(--ui); }
+.msg-vault { display: grid; gap: 8px; padding-top: 8px; border-top: var(--border-w) solid var(--line); }
+.msg-vault-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.msg-vault-row .input { width: 200px; max-width: 100%; }
+
+/* asks */
+.msg-ask-title { font-size: 15px; }
+.msg-ask-detail { font-size: 13px; color: var(--text-2); white-space: pre-wrap; }
+.msg-ask-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.msg-ask-line { width: 100%; margin-top: 4px; }
+.msg-ask-answer { display: grid; justify-items: start; gap: 2px; margin-top: 4px; font-size: 14px; }
+.msg-ask-who { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-2); }
+.msg-ask-answer .msg-line { color: var(--text-2); }
+
+/* The box floats over the end of the chat, and the chat fades out under it: words never run under the box's own.
+   A form in it (a locked note, an ask) scrolls inside rather than push the header off a short screen. */
+.msg-composer { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; max-height: 78%; padding: 24px 24px 16px; border: 0; background: linear-gradient(to top, var(--thread-ground, var(--bg-1)) 60%, transparent); pointer-events: none; }
+.msg-composer > * { pointer-events: auto; }
+.msg-composer > .composer-box { max-width: 760px; margin-inline: auto; }
+.msg-box { display: grid; border-radius: var(--radius-composer); border: var(--border-w) solid var(--float-line); background: var(--float-ground); -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); }
+.msg-box:focus-within { border-color: var(--float-line); }
+.msg-box-row { display: flex; align-items: flex-end; gap: 4px; padding: 8px; }
+.msg-box textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 200px; padding: 7px 4px; font: 400 16px/22px var(--ui); resize: none; overflow-y: auto; }
+.msg-plus { width: 36px; height: 36px; flex: none; border-radius: 50%; }
+.msg-box .icon-btn { flex: none; }
+.msg-send, .msg-send:hover { color: var(--signal-ink); background: var(--signal); }
+.msg-send:disabled { opacity: 0.4; }
+.msg-goes { max-width: 760px; margin: 0 auto 8px; text-align: center; font-size: 13px; color: var(--text-3); }
+.msg-composer .composer-bar > .btn.primary { margin-left: auto; }
+/* while a thread is open a toast shows just under its header, never over the composer or the newest message's line */
+:root[data-msg-composer] .toast { top: var(--msg-toast-top, 110px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+@media (max-width: 700px) { :root[data-msg-composer] .toast { left: 12px; right: 12px; transform: none; } }
+/* a form in the composer (a locked note, an ask) is a column: its head (with Close) and its Send stay put, and the
+   fields between them scroll on a short screen, never under either */
+/* it may shrink (Crew's .composer never does): the thread's header stays on a short screen, a phone's keyboard up too */
+.msg-composer:has(> .msg-form) { display: flex; flex-direction: column; overflow: hidden; }
+.msg-composer:has(> .msg-form) > .msg-form { width: 100%; }
+.msg-form { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0; padding: 0; margin: 0; overflow: hidden; }
+.msg-form > .msg-form-head { flex: none; margin: 0; padding: 12px 12px 8px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); }
+.msg-form-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 12px; padding: 12px 12px; }
+.msg-form > .composer-bar { flex: none; margin: 0; padding: 8px 12px 12px; border-top: var(--border-w) solid var(--line); background: var(--bg-1); }
+.msg-form-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.msg-form-head .grow { flex: 1; }
+.msg-form-head .dim { color: var(--text-3); font-size: 12px; }
+.msg-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 12px; align-items: start; }
+.msg-form-grid .field { margin: 0; min-width: 0; }
+.msg-form-grid .field.wide { grid-column: 1 / -1; }
+.msg-form-grid .input, .msg-form-grid .textarea { width: 100%; }
+.msg-secret-row { display: flex; align-items: flex-start; gap: 6px; }
+.msg-secret { flex: 1; min-width: 0; min-height: 34px; resize: vertical; }
+.msg-secret.masked { -webkit-text-security: disc; }
+.msg-form-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.msg-opt { display: inline-flex; align-items: center; gap: 8px; }
+.msg-opt > .label { min-width: 44px; }
+.msg-form-opts .label { color: var(--text-3); }
+.msg-nudge { border-color: rgba(var(--signal-rgb), 0.55); background: var(--signal-soft); color: var(--text); }
+.msg-form-body > .msg-banner { margin: 0; }
+.msg-https { border-color: rgba(var(--signal-rgb), 0.55); background: var(--signal-soft); color: var(--text); line-height: 1.4; }
+.msg-https > span:not(.grow) { flex: 1 1 220px; min-width: 0; }
+.msg-locked .msg-https { margin-top: 8px; padding: 8px 12px; }
+.msg-https a.btn { text-decoration: none; }
+.msg-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msg-choices .label { color: var(--text-3); width: 100%; }
+.msg-choice { display: inline-flex; align-items: center; gap: 2px; }
+.msg-choice .input { width: 140px; }
+
+/* a pane over the thread: check words, remove */
+.msg-pane { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--bg-2); }
+.msg-pane-in { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
+.msg-words { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 12px; }
+.msg-words-row > ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.msg-words-row li { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px; border: var(--border-w) solid var(--line-2); background: var(--bg-1); border-radius: var(--radius-sm); min-width: 0; }
+.msg-word-n { flex: none; font: 600 12px/1 var(--label-font); color: var(--text-4); }
+.msg-word { font: 700 22px/1.1 var(--cond); color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.msg-list { margin: 0; padding-left: 16px; display: grid; gap: 8px; color: var(--text-2); font-size: 14px; line-height: 1.5; max-width: 70ch; }
+.msg-list b { color: var(--text); }
+.msg-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+
+/* No room beside a wide bubble: its time and buttons go under it. A finger or the keyboard makes room for them; a mouse
+   passing over lays them on top, so the messages below don't jump as it goes. */
+@container msg-view (max-width: 719px) {
+  .msg-main { max-width: min(78%, 560px); }
+  .msg-acts { top: calc(100% - 4px); left: 0; z-index: 1; transform: none; padding: 0 4px; border: var(--border-w) solid var(--float-line); border-radius: var(--radius-pill); background: var(--float-ground); }
+  .me .msg-acts { left: auto; right: 0; }
+  .msg-acts-when { display: flex; gap: 8px; }
+  .msg-item[data-held] .msg-acts, .msg-acts:has(:focus-visible) { position: static; margin-top: 4px; padding: 0; border: 0; background: none; } /* (a mouse press gives focus too: nothing may move under it) */
+}
+/* a narrow pane (a phone, a narrow window): words two to a row, the header's tools tighter */
+@container msg-view (max-width: 560px) {
+  .msg-words-row > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msg-word { font-size: 20px; }
+  .msg-top { min-height: 56px; padding: 8px 16px; gap: 8px; }
+  .msg-scroll { padding: 16px 12px calc(var(--msg-box-h, 0px) + 12px); }
+  .msg-composer { padding: 16px 12px 12px; }
+  .msg-main { max-width: 84%; }
+  .msg-view > .msg-banner { margin: 8px 12px 8px; }
+  .msg-pane { padding: 16px 12px; }
+}
+@container msg-view (max-width: 599px) {
+  .msg-composer:has(> .msg-form) { display: flex; flex-direction: column; overflow: hidden; }
+  .msg-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .msg-field > .msg-val { grid-column: 1 / -1; grid-row: 2; }
+  .msg-field-acts { grid-column: 2; }
+}
+/* a finger: a person's row at least 52 tall (the buttons' floors are the shared ones in styles.css) */
+@media (pointer: coarse) { .msg-row { min-height: 52px; } }
+/* what keeps a field from going (too long, a paste the box would have changed): said beside it, in the alert colour */
+.msg-field-bad { color: var(--alert-text); }
+
+/* The conversation rail uses the same controls on small screens. */
+.msg-search { display: flex; align-items: center; gap: var(--s-2); max-width: 460px; }
+.msg-search > .search-field { flex: 1; }
+.msg-recents { container: recents / inline-size; }
+/* the search field and the tabs are the shared ones (.search-field, Tabs); here only where they sit */
+.msg-find { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px 16px; }
+.msg-filter { flex: 1; min-width: 0; margin: 0; }
+.msg-filter > .input { flex: 1; min-width: 0; }
+.msg-tabs { margin: 0 16px 8px; }
+.msg-recents .row.msg-row { height: auto; min-height: 64px; gap: 12px; padding: 8px 12px 8px 8px; position: relative; }
+.msg-stamp { flex: none; margin-left: auto; color: var(--text-3); font: 400 12px/1 var(--ui); }
+.msg-row.unread .msg-stamp { color: var(--signal-text); font-weight: 600; }
+@container recents (max-width: 260px) { .msg-tabs { gap: 12px; } }
+.msg-recents .msg-avatar, .msg-view .msg-avatar { border-radius: 50%; position: relative; display: grid; place-items: center; width: 40px; height: 40px; font: 600 16px/1 var(--ui); border: 0; }
+.msg-avatar i { width: 12px; height: 12px; border: 2px solid var(--bg-1); border-radius: 50%; background: var(--ok); position: absolute; right: 0; bottom: 0; }
+.msg-phone-list .msg-find { padding: 8px 16px; }
+.msg-phone-list .msg-tabs { margin-inline: 16px; }
+.msg-phone-list .msg-recents .row.msg-row { min-height: 82px; gap: 12px; padding-inline: 16px; }
+.msg-phone-list .msg-avatar { width: 54px; height: 54px; font-size: 20px; }
+.msg-phone-list .msg-row-name { font-size: 18px; }
+.msg-phone-list .msg-row-line { font-size: 16px; }
+.msg-recents .msg-privacy-row { margin-top: var(--s-4); }
+.msg-saved { margin-right: auto; align-self: center; font-size: 13px; color: var(--text-2); }
+.msg-prefs { display: grid; }
+.msg-privacy .msg-preference { font-size: 14px; }
+.msg-stack { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s-4); line-height: 1.45; }
+.msg-stack :is(input,select), .msg-search input { min-width: 0; max-width: 100%; }
+
+
+.msg-avatar > img { width: 100%; height: 100%; min-width: 0; min-height: 0; border-radius: inherit; object-fit: cover; }
+.msg-photo-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; border-top: 1px solid var(--line); padding: var(--s-1) 0; }
+.msg-pane-acts { justify-content: flex-end; }
+
+.msg-safety-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.msg-covered { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; padding-block: 0; font-size: 14px; }
+.msg-evidence { max-height: min(30vh, 240px); overflow-y: auto; }
+.msg-evidence label { cursor: pointer; }
+.msg-evidence input { flex: none; }
+.msg-safety .field { min-width: 0; grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
+.msg-safety :is(.textarea,.select,.input) { min-width: 0; max-width: 100%; }
+.msg-safety .msg-preference { min-height: 44px; }
+/* Leave room for the switch's extended touch area. */
+@media (pointer: coarse) {
+  :is(.msg-safety,.msg-privacy) .msg-preference { padding-right: 4px; }
+}
+.msg-ask-in { flex-wrap: wrap; }
+.msg-ask-in > span:first-of-type { min-width: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
+.msg-ask-in .grow { display: none; }
+@media (max-width: 700px) {
+  .msg-ask-in { justify-content: center; }
+  .msg-ask-in > span:first-of-type { flex-basis: calc(100% - 28px); }
+}
+.msg-safety .msg-p, .msg-privacy .msg-p { overflow-wrap: anywhere; }

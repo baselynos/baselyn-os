@@ -1,0 +1,22 @@
+node_modules
+dist/
+dist.next/
+dist.prev/
+data/
+*.log
+.DS_Store
+public/excalidraw-assets/
+public/pdfjs/
+.artifacts/
+.vite-flip-cache/
+test/flip-evidence/
+# the add-ons installed from the catalog (each one's folder ignores itself), the lock and pending marker for changes to
+# the OS's code, and what a switch puts aside until it's settled (server/catalog-txn.ts)
+/addons/.catalog.json
+/.bwos-change.lock
+/.bwos-change.lock-journal
+/.bwos-catalog-pending
+.catalog-swap-*
+
+# Python bytecode (scripts/ai_spend_own.py is imported by scripts/ai-spend.py)
+__pycache__

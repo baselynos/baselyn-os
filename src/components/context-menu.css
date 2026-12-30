@@ -1,0 +1,6 @@
+/* Behind a menu (src/components/ContextMenu.tsx). Only on a phone, where every menu is a sheet from the bottom
+   (styles.css, max-width 700px): the page dims, as it does behind the side panel (.side-scrim). */
+.ctx-scrim { display: none; }
+@media (max-width: 700px) {
+  .ctx-scrim { display: block; position: fixed; inset: 0; z-index: 119; background: rgba(9, 10, 12, 0.55); }
+}

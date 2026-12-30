@@ -1,0 +1,186 @@
+/* The steps of a Crew reply, T3 Code's way (src/views/chat-steps.tsx): a quiet head line, then what the agent said on the
+   way and, when shown, a row per step between hairlines. Sentence case, the app's own tokens.
+   Brightness, quietest first: what a step was about and its time (--text-3), a step's title (a little over it), her notes
+   on the way (between the steps and her answer), her answer (the reply's own --text-2, larger). */
+.chat-steps {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0;
+  --cs-in: calc(14px + 8px); /* where a step's words start: its icon and the gap after it (what opens under it starts there too) */
+  --cs-title: color-mix(in srgb, var(--text-2) 30%, var(--text-3));
+  --cs-note: color-mix(in srgb, var(--text-2) 65%, var(--text-3));
+}
+
+.cs-head {
+  justify-self: start;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 2px 8px 2px 0; margin: 0;
+  border: 0; background: none; cursor: pointer;
+  font: 400 13px/1.35 var(--ui); letter-spacing: 0; text-transform: none; color: var(--text-3);
+}
+.cs-head:hover { color: var(--text-2); }
+.cs-head:focus-visible, .cs-row:focus-visible, .cs-copy:focus-visible, .cs-tile:focus-visible,
+.cs-card:has(.cs-card-open:focus-visible) { outline: 1px solid var(--text-3); outline-offset: 1px; }
+.cs-chev { flex: none; color: var(--text-3); transition: transform 0.12s; }
+[aria-expanded="true"] > .cs-chev, [aria-expanded="true"] > .cs-end > .cs-chev { transform: rotate(90deg); }
+
+.cs-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.cs-list.open { border-top: var(--border-w) solid var(--line); border-bottom: var(--border-w) solid var(--line); padding: 8px 0; }
+.cs-list > .cs-note { padding: 2px 0; }
+.cs-list.open > .cs-note { padding: 8px 0; }
+/* folded with her notes showing: one hairline under the last of them, so it's plain where her answer begins */
+.cs-list.folded { border-bottom: var(--border-w) solid var(--line); padding-bottom: 12px; margin-bottom: 8px; }
+.cs-list.folded > .cs-note:first-child { padding-top: 0; }
+.crew-thread .chat-steps .cs-note, .crew-thread .chat-steps .cs-note .md { color: var(--cs-note); }
+/* a reply being written: no line closes the list, and what the agent says is in the answer's own letters. Its words are
+   often on screen as the answer first and find their place between the steps a moment later: they mustn't move or dim. */
+.chat-steps[data-live] > .cs-list.open { border-bottom: 0; padding-bottom: 0; }
+.crew-thread .chat-steps[data-live] .cs-note, .crew-thread .chat-steps[data-live] .cs-note .md { font-size: 15px; line-height: 1.65; color: var(--text); }
+
+.cs-row {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-width: 0; min-height: 30px; margin: 0; padding: 4px 4px 4px 0;
+  border: 0; background: none; text-align: left;
+  font: 400 14px/1.35 var(--ui); letter-spacing: 0; text-transform: none; color: var(--text-3);
+}
+button.cs-row { cursor: pointer; }
+button.cs-row:hover { color: var(--text-2); }
+button.cs-row:hover .cs-title { color: var(--text-2); }
+button.cs-row:disabled { cursor: default; }
+.cs-ico { flex: none; color: var(--text-3); }
+.cs-text { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.cs-title { flex: none; color: var(--cs-title); white-space: nowrap; }
+.cs-runline .cs-title { white-space: normal; flex: 1 1 auto; min-width: 0; }
+.cs-about { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+.cs-about.mono { font-family: var(--mono); font-size: 12px; }
+/* the row's end: [mark] [time] [chevron]; the time right-aligned in a box of its own, so times line up down a list */
+.cs-end { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+.cs-time { min-width: 3.5ch; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cs-chev-none { flex: none; width: 13px; }
+.cs-bad { flex: none; color: var(--alert-text); }
+.cs-going { flex: none; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--signal); animation: cs-breathe 1.6s ease-in-out infinite; }
+@keyframes cs-breathe { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .cs-going { animation: none; } .cs-chev { transition: none; } }
+.cs-thinking .cs-title { color: var(--text-3); }
+
+/* a long run opened: its steps under the summary, on a hairline */
+.cs-sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 2px 0 4px 8px; padding-left: 16px; border-left: var(--border-w) solid var(--line); min-width: 0; }
+
+/* one more click: what went in, what came back; the tool's own name small and quiet at the right of the first line */
+.cs-detail { margin: 2px 0 8px var(--cs-in); border: var(--border-w) solid var(--line); background: var(--bg-0); min-width: 0; border-radius: var(--radius-md); overflow: hidden; }
+.cs-block + .cs-block { border-top: var(--border-w) solid var(--line); }
+.cs-block-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px 4px 12px; font: 500 12px/1.3 var(--ui); color: var(--text-3); }
+.cs-block-label { flex: 1 1 auto; min-width: 0; }
+.cs-detail-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--text-4); }
+.cs-copy {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; margin: 0;
+  border: var(--border-w) solid var(--line); background: none; color: var(--text-3); cursor: pointer;
+  font: 500 12px/1 var(--ui); border-radius: var(--radius-sm);
+}
+.cs-copy:hover { color: var(--text); border-color: var(--line-2); }
+.cs-pre { margin: 0; padding: 4px 12px 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; color: var(--text); }
+.cs-empty { padding: 2px 12px 12px; font-size: 13px; color: var(--text-3); }
+
+/* the owner's files under his words: a picture as a thumbnail, anything else as a tile of the same height (its icon top
+   left, its name and size bottom left); with no picture beside it, a compact card */
+.cs-files { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; --cs-tile-h: 114px; }
+.cs-tile { border: var(--border-w) solid var(--line-2); background: var(--bg-2); border-radius: var(--radius-md); }
+.cs-pic { display: block; width: 152px; height: var(--cs-tile-h); overflow: hidden; }
+.cs-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cs-card {
+  position: relative; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  width: 168px; max-width: 100%; min-width: 0; height: var(--cs-tile-h); padding: 12px;
+  color: var(--text-2); text-align: left;
+}
+.cs-card:hover { border-color: var(--text-3); }
+.cs-card-open { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+.cs-card-ico, .cs-card-text { position: relative; pointer-events: none; }
+.cs-card-ico { flex: none; color: var(--text-3); }
+.cs-card-text { display: grid; min-width: 0; max-width: 100%; }
+.cs-card-name { font: 600 13px/1.3 var(--ui); color: var(--text); }
+.cs-card-text small { font: 400 12px/1.3 var(--ui); color: var(--text-3); }
+.cs-files.compact .cs-card { flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; width: auto; max-width: min(100%, 320px); height: auto; min-height: 44px; padding: 8px 12px 8px 12px; }
+
+/* the pictures a step looked at or made. While the steps are hidden (and under a long run's folded line): a row of small
+   tiles, three and then "+N", which opens the steps. Under a step once it shows: larger, as they are (never cropped), its
+   room held by its size before it's drawn. A picture it can't draw is a quiet dashed box saying why. Every tile and
+   picture has one hairline, drawn over its edge so nothing moves when it lands. */
+/* about 6 under the line's words and 12 to 14 below, under the reply's line (the list's 4 between rows counted) and under
+   a "Looked at N images" line alike. With a mouse the strip comes up into the line's own room (it's measured from the
+   words); with a finger it starts under the line's whole tap box, so a tile's tap and the line's never overlap. Logical
+   sides, so a right-to-left page mirrors it. */
+.cs-strip { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin-block: -3px 12px; margin-inline: 0; --cs-strip: 60px; }
+.cs-runline + .cs-strip { margin-block: 0 12px; margin-inline: var(--cs-in) 0; }
+/* while a reply is being written: two across */
+.cs-strip.wide, .cs-runline + .cs-strip.wide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; margin-block: 4px 12px; margin-inline: 0; }
+.cs-strip.wide > * { width: auto; height: auto; aspect-ratio: 16 / 10; }
+.cs-shot {
+  position: relative; box-sizing: border-box; display: block; flex: none; overflow: hidden;
+  width: var(--cs-strip, 60px); height: var(--cs-strip, 60px);
+  background: var(--bg-2); border-radius: 0;
+}
+.cs-shot::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 var(--border-w) var(--line); pointer-events: none; }
+a.cs-shot:hover::after { box-shadow: inset 0 0 0 var(--border-w) var(--text-3); }
+.cs-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cs-shot:focus-visible, .cs-strip-more:focus-visible, .cs-weblink a:focus-visible { outline: 1px solid var(--text-3); outline-offset: 1px; }
+/* one it can't draw: a dashed edge about 3:1 against the page, the faintest fill, its mark a step quieter than its words */
+.cs-shot.none { display: grid; place-items: center; color: var(--text-3); background: color-mix(in srgb, var(--text-4) 7%, transparent); border: var(--border-w) dashed var(--text-4); }
+.cs-shot.none::after { content: none; }
+.cs-none-ico { flex: none; color: var(--text-4); }
+.cs-strip-more {
+  flex: none; box-sizing: border-box; width: var(--cs-strip); height: var(--cs-strip); margin: 0; padding: 0;
+  border: var(--border-w) solid var(--line); background: var(--bg-3); border-radius: 0; cursor: pointer;
+  font: 500 13px/1 var(--label-font); font-variant-numeric: tabular-nums; color: var(--text-2);
+}
+.cs-strip-more:hover { color: var(--text); border-color: var(--text-3); }
+.cs-shots { display: grid; justify-items: start; gap: 8px; margin-block: 8px 12px; margin-inline: var(--cs-in) 0; min-width: 0; }
+/* each picture's place: the column's whole width, so a picture can be as wide as the column and no wider */
+.cs-shot-wrap { justify-self: stretch; display: grid; justify-items: start; min-width: 0; }
+/* under a step: up to 560 wide and 360 tall (320 in a narrow column), its own shape, and never wider than it is */
+.cs-shot.big { --cs-max-h: 360px; width: fit-content; height: auto; max-width: min(100%, 560px); }
+.cs-shot.big img { width: auto; height: auto; max-width: 100%; max-height: var(--cs-max-h); object-fit: contain; }
+.cs-shot.big.sized { width: min(100%, 560px, var(--cs-w, 560px), calc(var(--cs-max-h) * var(--cs-ar))); aspect-ratio: var(--cs-ar); }
+.cs-shot.big.sized img { width: 100%; height: 100%; max-height: none; }
+.cs-shot.big.loading:not(.sized) { width: min(100%, 240px); height: 60px; }
+.cs-shot.big.none { display: flex; align-items: center; gap: 8px; width: auto; max-width: 100%; min-height: 44px; padding: 8px 12px; font: 400 13px/1.35 var(--ui); }
+.cs-weblink { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font: 400 13px/1.35 var(--ui); color: var(--text-3); }
+.cs-weblink-label { flex: none; }
+.cs-weblink a { flex: 0 1 auto; min-width: 0; color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 2px; }
+.cs-weblink a:hover { color: var(--text); }
+/* a narrow column: what a step was about goes under its words */
+@container crew-thread (max-width: 520px) {
+  .cs-text { flex-direction: column; align-items: stretch; gap: 0; }
+  .cs-title { white-space: normal; }
+  .chat-steps[data-live] :is(.cs-run > .cs-row, .cs-run > .cs-step > .cs-row, .cs-thinking) { min-height: 46px; } /* two lines' room, whatever the step has to say */
+  .cs-detail { margin-left: 0; }
+  .cs-files { --cs-tile-h: 96px; }
+  .cs-pic { width: 128px; }
+  .cs-shot.big { --cs-max-h: 320px; }
+}
+
+/* a finger. The head line keeps a whole finger's tap and gives back its look: negative margins pull the words to where
+   they'd sit for a mouse, and what's around it isn't a control, so its tap takes nobody's. Rows: a finger's height.
+   iPad (701 and wider) 36, phone 44. A detail's Copy keeps the look of a small button: on an iPad it's 36 tall; on a phone
+   28, with a 44 tap drawn by nothing (the section's line is tall enough to hold it, so it covers no other control). */
+@media (pointer: coarse) and (min-width: 701px) {
+  .cs-head { min-height: 36px; margin: -6px 0 -2px; }
+  .cs-strip, .cs-runline + .cs-strip { margin-block-start: 0; }
+  .cs-row { min-height: 36px; }
+  .cs-copy { height: 36px; padding: 0 12px; }
+  .cs-block-head { min-height: 44px; padding-block: 4px; }
+  .cs-weblink { min-height: 36px; }
+  .cs-weblink a { display: block; line-height: 36px; }
+}
+@media (pointer: coarse) and (max-width: 700px) {
+  .chat-steps { row-gap: 6px; }
+  .cs-head { min-height: 44px; margin: -8px 0 -6px; }
+  .cs-strip, .cs-runline + .cs-strip { margin-block-start: 0; }
+  .cs-row { min-height: 44px; }
+  .cs-copy { height: 28px; padding: 0 12px; }
+  .cs-copy::before { content: ""; position: absolute; left: -4px; right: -4px; top: -8px; bottom: -8px; }
+  .cs-block-head { min-height: 48px; padding-block: 2px; }
+  .cs-weblink { min-height: 44px; }
+  .cs-weblink a { display: block; line-height: 44px; }
+}
+@media (pointer: coarse) { .cs-pic, .cs-files.compact .cs-card { min-height: 44px; } }
+@media (hover: none) { button.cs-row:hover .cs-title { color: var(--cs-title); } }

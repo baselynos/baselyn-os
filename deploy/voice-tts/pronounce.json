@@ -1,0 +1,15 @@
+{
+ "_note": "Words an engine says wrong, with the phonemes it should use (Kokoro/misaki's inline form: [word](/phonemes/)). Only the spoken audio changes; text on screen never does. Edits apply on the next request, no restart. Baselyn ends like \"line\", and NAS is one word. Names of a house's own go in its live file, not here. The \"chatterbox-turbo\" list is for Heart With Feeling, which takes no phonemes: each word is spelled the way it sounds.",
+ "kokoro": {
+  "Mira's": "/mˈɪɹəz/",
+  "Mira": "/mˈɪɹə/",
+  "Mira’s": "/mˈɪɹəz/",
+  "Baselyn's": "/bˈAslˌInz/",
+  "Baselyn’s": "/bˈAslˌInz/",
+  "Baselyn": "/bˈAslˌIn/",
+  "NAS": "/nˈæs/"
+ },
+ "chatterbox-turbo": {
+  "Baselyn": "Base Line"
+ }
+}

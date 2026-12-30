@@ -1,0 +1,43 @@
+/* A project's Checks tab (src/views/checks.tsx): which checklist, how far it is, and its checks in a panel. */
+.build-checks { --check-pass: var(--ok); --check-fail: var(--alert); overflow-wrap: anywhere; }
+.checks-heading { display: flex; align-items: center; gap: var(--s-2); }
+.checks-heading > .sec { flex: 1; margin: 0; }
+.checks-heading > .select { flex: 0 1 440px; min-width: 0; margin-right: auto; }
+.checks-context { margin: var(--s-1) 0 0; }
+.checks-context > .fold-btn { flex: none; margin-left: calc(-1 * var(--s-1)); }
+.checks-context > div { display: grid; gap: var(--s-2); padding: var(--s-2) 0; font: 400 14px/1.5 var(--ui); color: var(--text-2); max-width: 72ch; }
+.checks-context :is(p, ul) { margin: 0; white-space: pre-line; }
+.checks-context ul { padding-inline-start: 1.3em; }
+/* sticks over a long list: the filter, how many passed, and the thin line of it */
+.checks-tools { position: sticky; top: 0; z-index: 2; margin-bottom: var(--s-3); background: var(--bg-1); }
+.checks-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3) 0; }
+.checks-count { font: 400 13px/1.4 var(--ui); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.checks-count .alert-text { color: var(--alert-text); }
+.checks-progress { height: 4px; border-radius: var(--radius-pill); background: linear-gradient(to right, var(--check-pass) 0 calc(var(--passed) * 100%), var(--check-fail) 0 calc((var(--passed) + var(--failed)) * 100%), var(--line-2) 0); }
+.checks-group > .sec { margin: var(--s-5) 0 var(--s-2); }
+.checks-group:first-of-type > .sec { margin-top: var(--s-4); }
+.checks-group ul { margin: 0; padding: 0; list-style: none; }
+.check-row { padding: 0 var(--s-4); }
+.check-row + .check-row { border-top: var(--border-w) solid var(--line); }
+.check-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; }
+.check-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: 1; align-items: center; min-width: 0; min-height: 44px; gap: var(--s-2); text-align: left; }
+.check-title-text { display: grid; gap: 2px; min-width: 0; }
+.check-name { font: 500 14px/1.4 var(--ui); color: var(--text); }
+.check-chev { flex: none; color: var(--text-3); transition: transform 120ms ease; }
+.check-title[aria-expanded="true"] .check-chev { transform: rotate(180deg); }
+.check-tag { font: 400 12px/1.3 var(--ui); color: var(--text-3); }
+.check-actions { flex: none; display: flex; align-items: center; gap: var(--s-1); }
+.check-tick { min-height: 32px; min-width: 48px; padding: 0 var(--s-3); border: var(--border-w) solid var(--line-2); border-radius: var(--radius-sm); color: var(--text-2); font: 600 13px/1 var(--ui); }
+.check-tick:hover { background: var(--bg-3); }
+.check-tick.pass[aria-pressed="true"] { --result: var(--check-pass); }
+.check-tick.fail[aria-pressed="true"] { --result: var(--check-fail); }
+.check-tick[aria-pressed="true"] { color: var(--text); border-color: var(--result); background: color-mix(in srgb, var(--result) 24%, var(--bg-1)); }
+.check-said { margin: 0; padding-bottom: var(--s-3); font: 400 13px/1.45 var(--ui); color: var(--text-2); white-space: pre-line; }
+.check-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-1) var(--s-3); margin: 0; padding-bottom: var(--s-3); font: 400 13px/1.45 var(--ui); }
+.check-details dt { color: var(--text-3); }
+.check-details dd { margin: 0; color: var(--text-2); white-space: pre-line; }
+.check-note { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); flex-wrap: wrap; padding-bottom: var(--s-3); }
+.check-note textarea { width: 100%; resize: vertical; }
+/* (a check's result, read only: CheckMark and its .check-mark look are shared: components/ui.tsx, styles.css) */
+@media (pointer: coarse) { .check-tick { min-height: 44px; } }
+@media (max-width: 480px) { .check-line { gap: var(--s-2); } .check-tick { min-width: 44px; padding: 0 var(--s-2); } }

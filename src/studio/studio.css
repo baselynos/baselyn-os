@@ -1,0 +1,558 @@
+/* Skin Studio (src/studio/). Two parts: the skin in use worn across the OS (the [data-studio] rules), and the Studio
+   itself, built on the shared Dialog, Sec, Seg, Button and .list-row. Every colour is a token. The preview and the
+   "Aa" tiles set the tokens to a skin's own values on themselves alone (vars(), appearance.ts), so they paint the
+   draft and nothing around it; a swatch is its own colour (--swatch, set on it). The one value of the Studio's own: */
+.bs,
+.set-panel {
+  /* An app icon's corner, as a share of its size: the shape of the icon itself (the phone app's ICON_CORNER), which a
+     skin's corners never change. */
+  --radius-app-icon: 22.5%;
+}
+
+/* ── The skin in use, across the OS (appearance.ts paints its values on :root[data-studio]) ───────────────────── */
+[data-studio] .portrait {
+  border-radius: var(--radius-portrait);
+  outline: var(--studio-frame);
+  overflow: hidden;
+}
+[data-studio] .msg-item.me .msg-text,
+[data-studio] .crew-thread .crew-turn-user .crew-bubble {
+  background: var(--studio-bubble);
+  color: var(--studio-ink);
+  border: var(--studio-outline);
+}
+[data-studio] .lucide {
+  stroke-width: var(--studio-line);
+}
+[data-studio] .act-bar,
+[data-studio] .activity-bar {
+  background: var(--bg-0);
+}
+
+/* ── The Studio: a wide Dialog, the preview in a column of its own beside the controls ─────────────────────────── */
+.bs-host {
+  display: contents;
+}
+dialog.dlg.bs {
+  width: min(1220px, calc(100% - 24px));
+  height: min(900px, calc(100dvh - 24px));
+  max-height: none;
+}
+.bs .modal-head > .bs-acts {
+  order: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bs .modal-head > .dlg-close {
+  order: 2;
+}
+.dlg.bs > .bs-body {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(480px, 46%);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* the preview: the sample, scaled down to fit (Preview.tsx), with its switches under it */
+.bs-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+  background: var(--bg-1);
+  border-right: var(--border-w) solid var(--line);
+}
+.bs-holder {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.bs-holder > .bs-device {
+  transform: scale(var(--bs-fit, 1));
+}
+.seg.bs-wide {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+.seg.bs-wide > button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.bs-modes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bs-modes > .seg {
+  flex: 1 1 auto;
+}
+/* the sample: a made-up screen of the app, drawn only in the draft's tokens */
+.bs-device {
+  display: flex;
+  width: 100%;
+  max-width: 430px;
+  overflow: hidden;
+  font: 400 15px/1.3 var(--ui);
+  text-align: left;
+  color: var(--text);
+  background: var(--bg-1);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-md);
+}
+.bs-device.Tablet {
+  max-width: 540px;
+}
+.bs-device.Desktop {
+  max-width: 700px;
+}
+.bs-device svg.lucide {
+  stroke-width: var(--studio-line);
+}
+.bs-rail {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  background: var(--bg-0);
+  border-right: var(--border-w) solid var(--line);
+}
+.bs-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bs-rail .bs-nav {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.bs-nav > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px/1 var(--ui);
+  color: var(--text-2);
+}
+.bs-nav > span.on {
+  color: var(--signal-text);
+}
+.bs-nav b {
+  display: none;
+  font-weight: inherit;
+}
+.bs-device.Desktop .bs-nav b {
+  display: inline;
+}
+.bs-screen {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-0);
+}
+.bs-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 22px/1.15 var(--display);
+  text-transform: var(--display-case);
+}
+.bs-chat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.bs-cover {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border-radius: var(--radius-sm);
+}
+.bs-talk {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.bs-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bs-who strong {
+  display: block;
+  font-weight: 700;
+  color: var(--signal-text);
+}
+.bs-who > span:last-child > span {
+  display: block;
+  font-weight: 500;
+}
+.bs-face {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--signal-text);
+  background: var(--bg-4);
+  border-radius: var(--radius-portrait);
+  outline: var(--studio-frame);
+  outline-offset: -2px;
+}
+.bs-out {
+  justify-self: end;
+  padding: 8px 16px;
+  font-weight: 600;
+  color: var(--studio-ink);
+  background: var(--studio-bubble);
+  border: var(--studio-outline);
+  border-radius: var(--radius-md);
+}
+.bs-compose {
+  align-self: stretch;
+  padding: 16px;
+  color: var(--text-3);
+  background: var(--bg-2);
+  border-radius: var(--radius-md);
+}
+.bs-device.large {
+  font-size: 17px;
+}
+.bs-device.large .bs-name {
+  font-size: 28px;
+}
+.bs-device.large .bs-chat {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  padding: 24px;
+}
+.bs-device.large .bs-cover {
+  align-self: center;
+  width: 170px;
+  height: 170px;
+}
+.bs-device.large .bs-face {
+  width: 42px;
+  height: 42px;
+}
+.bs-mark {
+  display: block;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-app-icon);
+}
+.bs-mark.md {
+  width: 38px;
+  height: 38px;
+}
+.bs-mark.lg {
+  width: 52px;
+  height: 52px;
+}
+.bs-device.large .bs-mark {
+  width: 36px;
+  height: 36px;
+}
+/* narrow: a tablet's or a computer's sample stacks, without the picture; a phone's picture gets smaller */
+@container (max-width: 449px) {
+  .bs-device:not(.Phone) .bs-chat {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bs-device:not(.Phone):not(.large) .bs-cover {
+    display: none;
+  }
+}
+@container (max-width: 379px) {
+  .bs-device.Phone .bs-cover {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+/* the controls */
+.bs-side {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bs-tools {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 32px;
+  container-type: inline-size;
+}
+.bs-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.bs-look {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-w) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+.bs-look.on {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+.bs-look-face {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  color: var(--text);
+  background: var(--bg-1);
+}
+.bs-look:hover .bs-look-face {
+  background: var(--bg-3);
+}
+.bs-aa {
+  font: 700 34px/1 var(--display);
+  text-transform: var(--display-case);
+  color: var(--signal-text);
+}
+.bs-look-name {
+  max-width: 95%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 15px/1.25 var(--ui);
+}
+.bs-look-tick {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+.bs-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.bs-swatches.of6 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* every swatch at least 44 wide, as the phone keeps them */
+/* on a phone the three stay side by side: a little less room round each so a long name in a wide type still fits */
+@container (max-width: 379px) {
+  .bs-examples {
+    gap: 8px;
+  }
+  .bs-look-face {
+    padding-inline: 4px;
+  }
+  .bs-look-name {
+    max-width: 100%;
+    font-size: 14px;
+  }
+}
+@container (min-width: 380px) {
+  .bs-swatches.of8 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@container (min-width: 284px) {
+  .bs-swatches.of6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.bs-swatch {
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--swatch-ink);
+  background: var(--swatch);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.bs-swatch.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.bs-swatch:hover {
+  opacity: 0.85;
+}
+.bs-hexes {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+}
+.field.bs-hex {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.field-hint.bs-bad {
+  color: var(--alert-text);
+}
+.bs-sub {
+  display: block;
+  margin: 4px 0 8px;
+}
+.bs-name-input {
+  width: 100%;
+}
+.list-row.bs-choice {
+  display: grid;
+  gap: 8px;
+  align-items: stretch;
+}
+.bs-icon-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bs-describe {
+  display: grid;
+  gap: 12px;
+}
+.bs-describe > .btn {
+  justify-self: start;
+}
+.bs-row[aria-current] {
+  background: var(--bg-3);
+}
+@container (max-width: 300px) {
+  .bs-hexes {
+    flex-direction: column;
+  }
+}
+@container (max-width: 274px) {
+  .bs-examples {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* what just happened: over the foot of the list, never moving it; gone by itself (Studio.tsx) */
+.bs-notice {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 12px 16px;
+  pointer-events: none;
+  text-align: center;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg-3);
+  border: var(--border-w) solid var(--line-2);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2, none);
+}
+.bs-notice:empty {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* the More menu (Manage.tsx) sits in the Studio, on the menu layer */
+.ctx-menu.bs-more {
+  min-width: 260px;
+}
+
+/* the people to share with (Manage.tsx) */
+.bs-people {
+  margin-top: 12px;
+}
+.bs-people > .list-row[aria-pressed='true'] {
+  background: var(--bg-3);
+}
+
+@media (forced-colors: active) {
+  .bs-swatch {
+    forced-color-adjust: none;
+  }
+  .bs-swatch.on,
+  .bs-look.on {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* A phone (the OS's one breakpoint): the whole screen; the preview over the list, Save and Save & apply at the foot. */
+@media (max-width: 700px) {
+  :root dialog.dlg.bs {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-width: 0;
+    border-radius: 0;
+    padding-top: var(--safe-top);
+  }
+  .dlg.bs > .bs-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .bs-modes {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bs-modes > .seg {
+    flex: 1 1 100%;
+  }
+  .bs-stage {
+    flex: none;
+    overflow: visible;
+    padding: 8px 16px 16px;
+    border-right: 0;
+    border-bottom: var(--border-w) solid var(--line);
+  }
+  .bs-holder {
+    flex: none;
+  }
+  .bs-side {
+    flex: 1 1 auto;
+  }
+  .bs-tools {
+    padding: 16px 16px 32px;
+  }
+}
+/* a short one (or a phone on its side): the preview scrolls away with the list, as the phone app's does */
+@media (max-width: 700px) and (max-height: 729px) {
+  .dlg.bs > .bs-body {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .bs-stage {
+    border-bottom: 0;
+  }
+  .bs-side {
+    display: block;
+  }
+  .bs-tools {
+    overflow: visible;
+  }
+  .bs-notice {
+    position: sticky;
+  }
+}

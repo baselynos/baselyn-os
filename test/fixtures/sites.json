@@ -1,0 +1,14 @@
+{
+  "_about": "The test OS's sites directory (test/helpers.ts sandbox): made-up machines in the shape of Bruce's own (sites/bruce.json on his branch). Closed ports only, so the reachability check never reaches anything.",
+  "groups": [
+    { "id": "mira", "name": "Mira Core", "host": "VM 1007", "note": "Agent host.", "services": [
+      { "name": "Bruce Works OS", "desc": "This command center", "url": "http://127.0.0.1:9" }
+    ] },
+    { "id": "helios", "name": "Helios", "note": "GPU box.", "services": [
+      { "name": "ComfyUI", "desc": "Image and video models", "url": "http://127.0.0.1:9/comfy" }
+    ] },
+    { "id": "public", "name": "Public · HTTPS", "services": [
+      { "name": "Website", "desc": "The public site", "url": "https://example.com", "public": "https://example.com" }
+    ] }
+  ]
+}

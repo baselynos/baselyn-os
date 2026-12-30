@@ -1,0 +1,20 @@
+/* A family sign-in's screen (src/views/family-screen.tsx): the Family month and nothing else, under a plain top bar.
+   */
+.app.fam-screen { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg-1); }
+.fam-screen .grow { flex: 1; }
+.fs-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; height: calc(52px + var(--safe-top)); padding: var(--safe-top) 16px 0; background: var(--bg-0); border-bottom: var(--border-w) solid var(--line); }
+.fs-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; font: 600 15px/1 var(--ui); color: var(--text); }
+.fs-tag { font: 400 14px/1 var(--ui); color: var(--text-3); border-left: var(--border-w) solid var(--line-2); padding-left: 8px; }
+.fs-who { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; white-space: nowrap; font: 500 13px/1.2 var(--ui); color: var(--text-2); text-decoration: none; }
+.fs-who b { color: var(--text); }
+.fs-who span { color: var(--text-3); border-left: var(--border-w) solid var(--line-2); padding-left: 8px; }
+.fs-who:hover span { color: var(--text); }
+/* Family | Finance, when Finance is shared with this sign-in: the shared Tabs (Finance's own pages are its tab strip) */
+.fs-areas { padding: 4px 16px 0; background: var(--bg-0); }
+.fs-body { max-width: 1440px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.fam-screen .toast { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 420px) { .fs-tag { display: none; } }
+@media (max-width: 700px) {
+  .fam-screen .page { padding: 16px var(--gutter) 40px; } /* (the title's phone size is the shared --title-size) */
+  .fam-screen .toast { left: 12px; right: 12px; max-width: none; }
+}

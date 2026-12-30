@@ -1,0 +1,9 @@
+/* Crew → Approvals: what was answered lately (the waiting cards are .ap-card in src/styles.css; a chat and Command show them too), and the one line those cards say before a press */
+.ap-meta { display: flex; flex-wrap: wrap; gap: 4px var(--s-4); }
+.ap-meta b { font-weight: 600; }
+.ap-past + .ap-past { border-top: var(--border-w) solid var(--line); }
+.ap-past-more { display: grid; gap: var(--s-2); padding: 0 var(--s-4) var(--s-4); }
+.ap-past-more > p { margin: 0; }
+.ap-said { font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+/* the one line beside the buttons: what an ask is for and what answering starts; where a secret goes */
+.ask-starts, .secret-goes { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }

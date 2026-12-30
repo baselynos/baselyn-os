@@ -1,0 +1,5 @@
+# The Claude Code and Codex versions this release of the OS was run with. update.sh brings a tool that's already
+# installed up to these (agent-tools.sh; it never installs one and never goes back a version). An install that's
+# updated from a main server gets that server's own versions instead (BWOS_AGENT_TOOLS). Raise them with a release.
+claude=2.1.357
+codex=0.180.0

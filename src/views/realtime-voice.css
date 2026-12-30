@@ -1,0 +1,397 @@
+/* Scoped styles for Live Voice (Realtime) Settings card and Live Call Drawer.
+   Kept separate from src/styles.css to guarantee zero merge conflicts and full Skin Studio compatibility. */
+
+.rtv-key-row, .rtv-limit { display: flex; align-items: center; gap: 8px; }
+.rtv-key-row .input { width: 200px; }
+.rtv-limit .input { width: 80px; text-align: right; }
+
+.rtv-alert {
+  padding: 8px 12px;
+  border: var(--border-w) solid rgba(var(--alert-rgb), 0.55);
+  background: var(--alert-soft);
+  color: var(--alert-text);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ── Live Call Drawer / Popover ───────────────────────────── */
+
+.rtv-drawer {
+  position: fixed;
+  right: 18px;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-drawer);
+  width: min(396px, calc(100vw - 24px));
+  max-height: min(680px, calc(100vh - 90px));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-1);
+  border: var(--border-w) solid var(--line-2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2, 0 18px 42px rgba(0, 0, 0, 0.48));
+  overflow: hidden;
+}
+
+.rtv-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px;
+  background: var(--bg-0);
+  border-bottom: var(--border-w) solid var(--line);
+}
+
+.rtv-drawer-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rtv-drawer-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rtv-drawer-sub {
+  font: 500 12px/1.2 var(--label-font);
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rtv-ticker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px/1 var(--label-font);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.rtv-ticker-cost {
+  color: var(--signal-text);
+}
+
+.rtv-status-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px;
+  background: var(--bg-2);
+  border-bottom: var(--border-w) solid var(--line);
+}
+
+.rtv-status-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rtv-status-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rtv-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.rtv-wave span {
+  display: block;
+  width: 3px;
+  height: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--text-3);
+  transition: height 0.15s ease, background 0.15s ease;
+}
+
+.rtv-wave.listening span {
+  background: var(--signal);
+  animation: rtv-bar 1.15s ease-in-out infinite;
+}
+
+.rtv-wave.speaking span {
+  background: var(--ok);
+  animation: rtv-bar 0.72s ease-in-out infinite;
+}
+
+.rtv-wave.thinking span {
+  background: var(--signal);
+  animation: rtv-pulse 1.1s ease-in-out infinite;
+}
+
+.rtv-wave span:nth-child(2) { animation-delay: 0.12s; }
+.rtv-wave span:nth-child(3) { animation-delay: 0.24s; }
+.rtv-wave span:nth-child(4) { animation-delay: 0.36s; }
+.rtv-wave span:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes rtv-bar {
+  0%, 100% { height: 5px; }
+  50% { height: 17px; }
+}
+
+@keyframes rtv-pulse {
+  0%, 100% { height: 6px; opacity: 0.45; }
+  50% { height: 11px; opacity: 1; }
+}
+
+[data-motion="reduce"] .rtv-wave span {
+  animation: none !important;
+  height: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rtv-wave span {
+    animation: none !important;
+    height: 10px;
+  }
+}
+
+.rtv-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--bg-1);
+  border-bottom: var(--border-w) solid var(--line);
+}
+
+.rtv-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: var(--radius-pill);
+  border: var(--border-w) solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--text-2);
+}
+
+.rtv-tool-pill.running {
+  border-color: rgba(var(--signal-rgb), 0.6);
+  background: var(--signal-soft);
+  color: var(--signal-text);
+}
+
+.rtv-tool-pill.error {
+  border-color: rgba(var(--alert-rgb), 0.55);
+  background: var(--alert-soft);
+  color: var(--alert-text);
+}
+
+/* The harder questions of a call (realtime-voice-asks.tsx). Only what waits for a tap wears the signal color. */
+.rtv-asks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 12px 12px;
+  background: var(--bg-1);
+  border-bottom: var(--border-w) solid var(--line);
+}
+
+/* one answer open: only its words scroll, so Close is always there */
+.rtv-asks.reading { max-height: none; overflow: visible; }
+
+.rtv-ask {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border: var(--border-w) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-2);
+}
+
+/* what waits for a tap is first and stands out by its edge; its Approve is the only yellow */
+.rtv-ask.needs { border-color: var(--text-3); }
+
+.rtv-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.rtv-ask.needs .rtv-ask-head { color: var(--text); }
+.rtv-ask.needs .rtv-ask-head svg { color: var(--alert-text); }
+.rtv-ask.failed .rtv-ask-head { color: var(--alert-text); }
+.rtv-ask.done .rtv-ask-head { color: var(--ok); }
+
+.rtv-ask-name {
+  font: 600 12px/1 var(--label-font);
+  letter-spacing: calc(0.8px * var(--label-spacing));
+  text-transform: var(--label-case);
+}
+.rtv-ask-time { margin-left: auto; font: 500 12px/1 var(--label-font); color: var(--text-3); }
+
+.rtv-ask-what {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.rtv-ask-step {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rtv-ask-text {
+  padding-top: 8px;
+  border-top: var(--border-w) solid var(--line);
+  max-height: min(220px, 30vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.rtv-ask-text .md { font-size: 13px; line-height: 1.48; color: var(--text); }
+.rtv-ask-text .md > :first-child { margin-top: 0; }
+.rtv-ask-text .md > :last-child { margin-bottom: 0; }
+.rtv-ask-text .md p { margin: 0 0 8px; }
+.rtv-ask-text .md ul,
+.rtv-ask-text .md ol { margin: 0 0 8px; padding-left: 16px; }
+.rtv-ask-text .md li { margin: 2px 0; }
+
+.rtv-ask-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rtv-ask-note { font-size: 12px; line-height: 1.4; color: var(--text-3); }
+.rtv-ask-acts { display: flex; gap: 8px; margin-top: 2px; }
+.rtv-ask-acts .btn { flex: 1 1 0; justify-content: center; }
+
+/* three or more, or a step waiting for a tap: the first in full, the rest one line each */
+.rtv-ask.compact { flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; }
+.rtv-ask.compact .rtv-ask-head { flex-shrink: 0; gap: 4px; }
+.rtv-ask.compact .rtv-ask-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+.rtv-ask.compact .rtv-ask-time,
+.rtv-ask.compact .rtv-ask-foot { flex-shrink: 0; }
+
+.rtv-transcript {
+  flex: 1;
+  min-height: 150px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-1);
+}
+
+.rtv-empty {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  margin: auto 8px;
+}
+
+.rtv-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 92%;
+}
+
+.rtv-turn.user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.rtv-turn.assistant {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.rtv-turn-who {
+  font: 600 12px/1 var(--label-font);
+  text-transform: var(--label-case);
+  letter-spacing: calc(0.8px * var(--label-spacing));
+  color: var(--text-3);
+}
+
+.rtv-turn.assistant .rtv-turn-who {
+  color: var(--signal-text);
+}
+
+.rtv-turn-text {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: var(--border-w) solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rtv-turn.user .rtv-turn-text {
+  background: var(--bg-3);
+  border-color: var(--line-2);
+}
+
+.rtv-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px;
+  background: var(--bg-0);
+  border-top: var(--border-w) solid var(--line);
+  flex-wrap: wrap;
+}
+
+.rtv-controls-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .rtv-drawer {
+    right: 8px;
+    left: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 76vh;
+  }
+}

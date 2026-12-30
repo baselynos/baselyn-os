@@ -1,0 +1,69 @@
+/* Settings (views/settings*.tsx): what its pages add to the shared rows (.set-row, .set-panel, .set-box in styles.css). */
+.set-nav-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--box-gap); align-items: start; }
+.set-nav-row > svg { flex: none; color: var(--text-3); }
+.set-nav-row.is-hidden :is(.list-row-title, svg) { color: var(--text-4); }
+@media (max-width: 700px) { .set-nav-row > .set-nav-key { display: none; } } /* a phone has no keyboard keys to press */
+.set-nav-key { flex: none; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.set-row.is-off .set-label { color: var(--text-3); }
+.set-label > :is(.dot, .need-dot) { display: inline-block; margin-right: var(--s-2); vertical-align: 1px; }
+/* a line that is true of the whole box, over its rows (what goes out, what it can't do) */
+.set-say { margin: 0; padding: var(--s-3) 0; font-size: 13px; line-height: 1.45; color: var(--text-2); border-bottom: var(--border-w) solid var(--line); }
+.set-say:last-child { border-bottom: 0; }
+.set-err { color: var(--alert-text); }
+.set-mark { flex: none; font-size: 13px; color: var(--text-3); }
+.set-mark.alert { color: var(--alert-text); }
+.set-mark.signal { color: var(--signal-text); }
+.set-copy { display: flex; align-items: center; gap: var(--s-2); }
+.set-copy > .code { flex: 1; min-width: 0; padding: var(--s-2) var(--s-3); font-size: 13px; overflow-wrap: anywhere; user-select: all; background: var(--bg-3); border-radius: var(--radius-sm); }
+.set-block { display: grid; gap: var(--s-2); padding: var(--s-3) 0; border-bottom: var(--border-w) solid var(--line); }
+.set-block:last-child { border-bottom: 0; }
+.set-form { display: grid; gap: var(--s-3); }
+.set-form .field { margin: 0; }
+.set-form > .btn { justify-self: start; }
+/* every explanation at once (the ? button): a box's and a block's words go under their name, not run into it */
+:root[data-help="on"] :is(.set-box-title, .set-label) > .help { display: block; margin-top: 2px; font: 400 13px/1.45 var(--ui); color: var(--text-3); }
+.set-form-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--s-3); align-items: start; }
+.set-tick { display: flex; align-items: flex-start; gap: var(--s-2); font-size: 14px; line-height: 1.4; }
+.set-tick input { flex: none; margin-top: 2px; }
+.set-tick small { display: block; font-size: 13px; color: var(--text-3); }
+
+/* Spaces: a tick for each tab in each space (its rows reach the box's edges) */
+.sp-box > .set-panel { padding: 0; }
+.sp-grid { display: grid; }
+.sp-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--spaces, 3), 72px); align-items: center; min-height: 40px; padding: 0 var(--s-4); border-top: var(--border-w) solid var(--line); font-size: 14px; }
+.sp-grid-row:first-child { border-top: 0; }
+.sp-grid-head { font-size: 13px; color: var(--text-3); }
+.sp-grid-col { display: flex; align-items: center; justify-content: center; gap: var(--s-1); }
+.sp-grid-name { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.sp-grid-name svg { flex: none; color: var(--text-3); }
+@media (max-width: 700px) { .sp-grid-row { grid-template-columns: minmax(0, 1fr) repeat(var(--spaces, 3), 58px); min-height: 44px; padding: 0 var(--s-3); } }
+
+/* Notifications: a device folds open to what it gets; one row per job or project under a fold */
+.nf-name { width: 200px; }
+.nf-https { margin-top: var(--s-2); text-decoration: none; }
+.nf-dev { border-bottom: var(--border-w) solid var(--line); }
+.nf-dev > .set-row { border-bottom: 0; }
+.nf-dev-fold { margin-left: calc(-1 * var(--s-1)); }
+.nf-dev-name { font: 600 15px/1.35 var(--ui); color: var(--text); }
+.nf-dev-body { padding: 0 0 var(--s-2) var(--s-5); }
+.nf-quiet .input { width: 136px; }
+.nf-stall .input { width: 72px; }
+.nf-how ul { margin: 0; padding-left: 16px; display: grid; gap: var(--s-2); max-width: 80ch; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.nf-jobs { padding: var(--s-2) 0; }
+.nf-jobs-body { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.nf-jobs-body > .input { max-width: 320px; }
+.nf-job-list { max-height: 360px; overflow: auto; }
+.nf-job { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; font-size: 13px; }
+.nf-job + .nf-job { border-top: var(--border-w) solid var(--line); }
+.nf-job .select { width: 170px; flex: none; }
+@media (max-width: 700px) {
+  .nf-name { flex: 1 1 160px; width: auto; }
+  .nf-dev-body { padding-left: var(--s-3); }
+  .nf-job { flex-direction: column; align-items: stretch; gap: var(--s-1); }
+  .nf-job .select { width: 100%; }
+}
+/* Connect an AI: a finger gets 44px on each AI's own buttons, on an iPad too; then the starting points in its form */
+@media (pointer: coarse) { .conn-card > .set-ctl button { min-width: var(--ctl-touch); min-height: var(--ctl-touch); } .conn-preset { min-height: var(--ctl-touch); } }
+.conn-presets { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+@media (max-width: 700px) { .conn-card:has(.conn-test) > .set-row-text { flex: 1 1 100% !important; } } /* what went wrong gets the row's width, its buttons under it */
+.set-panel > .empty-line { padding-inline: 0; } /* (the box has its own sides) */

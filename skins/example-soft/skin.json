@@ -1,0 +1,74 @@
+{
+  "name": "Example Soft",
+  "themeColor": {
+    "dark": "#1d1a22",
+    "light": "#f4efea"
+  },
+  "defaultTheme": "light",
+  "logo": "logo.svg",
+  "logoDark": "logo-dark.svg",
+  "mascot": "mascot.svg",
+  "loader": "mascot",
+  "favicon": "favicon.svg",
+  "icons": {
+    "192": "icon-192.png",
+    "512": "icon-512.png",
+    "maskable": "icon-maskable.png",
+    "badge": "badge-96.png"
+  },
+  "fonts": [],
+  "radius": {
+    "sm": "10px",
+    "md": "16px",
+    "lg": "20px",
+    "pill": "999px"
+  },
+  "share": {
+    "light": {
+      "page": "#f4efea",
+      "surface": "#fdfbf9",
+      "surface2": "#efe7e0",
+      "inset": "#f8f3ef",
+      "ink": "#2f2937",
+      "text": "#4a4153",
+      "muted": "#7c7186",
+      "border": "#e4d9cf",
+      "strong": "#b8a9c4",
+      "accent": "#7561e6",
+      "accentInk": "#ffffff",
+      "accentHover": "#5b47cf",
+      "kicker": "#5b47cf",
+      "link": "#5b47cf",
+      "logo": "#2f2937"
+    },
+    "dark": {
+      "page": "#1d1a22",
+      "surface": "#231f29",
+      "surface2": "#2f2936",
+      "inset": "#1a171f",
+      "ink": "#f3eef6",
+      "text": "#d2c9d9",
+      "muted": "#a096aa",
+      "border": "#3a3344",
+      "strong": "#5d5469",
+      "accent": "#b3a6ff",
+      "accentInk": "#1d1a22",
+      "accentHover": "#c3b8ff",
+      "kicker": "#c3b8ff",
+      "link": "#c3b8ff",
+      "logo": "#f3eef6"
+    },
+    "fonts": {
+      "display": "rounded",
+      "body": "rounded",
+      "mono": "mono"
+    },
+    "radius": {
+      "card": "16px",
+      "control": "10px",
+      "pill": "999px"
+    },
+    "displayCase": "none",
+    "band": "solid"
+  }
+}

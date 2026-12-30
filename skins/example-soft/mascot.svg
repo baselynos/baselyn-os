@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Example Soft mascot">
+  <!-- "Dot": an original blob drawn for this example skin. Replace it with your own mascot. -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9acff"/>
+      <stop offset="1" stop-color="#8f7df2"/>
+    </linearGradient>
+  </defs>
+  <path d="M60 22c-6-9-5-15 1-19 5 5 6 11 1 19z" fill="#7fcf9a"/>
+  <path d="M60 23c4-7 10-9 16-6-2 7-8 10-16 6z" fill="#a4e0b8"/>
+  <ellipse cx="44" cy="107" rx="11" ry="6" fill="#7a68e0"/>
+  <ellipse cx="76" cy="107" rx="11" ry="6" fill="#7a68e0"/>
+  <path d="M60 20c27 0 46 17 46 43 0 27-17 45-46 45S14 90 14 63c0-26 19-43 46-43z" fill="url(#body)"/>
+  <ellipse cx="46" cy="40" rx="17" ry="9" fill="#fff" opacity=".22" transform="rotate(-18 46 40)"/>
+  <ellipse cx="45" cy="62" rx="5.5" ry="7.5" fill="#2b2440"/>
+  <ellipse cx="75" cy="62" rx="5.5" ry="7.5" fill="#2b2440"/>
+  <circle cx="46.8" cy="59" r="2" fill="#fff"/>
+  <circle cx="76.8" cy="59" r="2" fill="#fff"/>
+  <ellipse cx="34" cy="74" rx="7" ry="4.5" fill="#ff9db5" opacity=".75"/>
+  <ellipse cx="86" cy="74" rx="7" ry="4.5" fill="#ff9db5" opacity=".75"/>
+  <path d="M53 75c4 5 10 5 14 0" fill="none" stroke="#2b2440" stroke-width="3" stroke-linecap="round"/>
+</svg>

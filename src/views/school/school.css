@@ -1,0 +1,117 @@
+/* School (views/school). Its own file so the shared stylesheet stays as it is. Everything is drawn with the OS's tokens
+   (surfaces, text, accent, the four corner radii), so it wears whatever skin the OS wears; a class's colour is --c. */
+.sch-dot { width: 8px; height: 8px; flex: none; display: inline-block; background: var(--text-4); border-radius: var(--radius-pill); }
+.sch-dot.lg { width: 10px; height: 10px; }
+.spin { animation: sch-spin 0.9s linear infinite; }
+@keyframes sch-spin { to { transform: rotate(360deg); } }
+:root[data-motion="reduce"] .spin { animation: none; }
+
+.sch-banner { margin-bottom: 12px; }
+.sch-banner > span { flex: 1; min-width: 0; }
+.sch-banner svg { flex: none; }
+.sch-side-err { color: var(--alert-text); white-space: normal; }
+/* an assignment: its class's dot, its name and one line, and when it's due (red when late) */
+.list-row.sch-row { cursor: pointer; }
+.list-row.sch-row.is-event { cursor: default; }
+a.list-row.sch-row.is-event { cursor: pointer; }
+.sch-row .sch-dot { background: var(--c); }
+.sch-row :is(.list-row-title, .list-row-meta) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-row .list-row-meta { font-size: 13px; line-height: 1.4; }
+.sch-row.is-done .list-row-title { color: var(--text-2); font-weight: 500; }
+.sch-due { flex: none; font: 500 13px/1.3 var(--ui); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sch-due.late { color: var(--alert-text); }
+.sch-left.late { color: var(--alert-text); }
+
+.sch-back { margin: 0 0 12px -8px; }
+.sch-note { margin: 0 0 16px; }
+.sch-swatches { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.sch-tint { padding: 12px; }
+.sch-swatch { background: var(--sw, var(--text-4)); width: 24px; height: 24px; border: 2px solid transparent; outline: var(--border-w) solid var(--line-2); border-radius: var(--radius-pill); cursor: pointer; padding: 0; }
+.sch-swatch.on { border-color: var(--bg-1); outline: 2px solid var(--text); }
+
+.sch-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 0 24px; align-items: start; }
+.sch-cols > div { min-width: 0; }
+.sch-cols > div > .sec:first-child { margin-top: 8px; }
+.sch-instructions { max-width: none; overflow-wrap: anywhere; }
+.sch-instructions > :first-child { margin-top: 0; }
+.sch-instructions > :last-child { margin-bottom: 0; }
+.sch-instructions a { color: var(--signal-text, var(--signal)); }
+.sch-instructions img { max-width: 100%; height: auto; border-radius: var(--radius-sm); }
+.sch-instructions table { display: block; max-width: 100%; overflow-x: auto; }
+.sch-notes { width: 100%; }
+.sch-rubric-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 16px; border-top: var(--border-w) solid var(--line); font-size: 13px; }
+.sch-rubric-row:first-child { border-top: 0; }
+.sch-rubric-row > .set-hint { grid-column: 1 / -1; margin: 0; max-width: none; }
+
+.sch-drop { transition: border-color 0.12s linear, background 0.12s linear; }
+.sch-drop.over { border-color: var(--signal); background: var(--signal-soft); }
+.sch-file-empty { padding: 16px; color: var(--text-3); font-size: 13px; }
+.sch-file .sch-due svg { vertical-align: -2px; }
+.sch-file-wrap + .sch-file-wrap { border-top: var(--border-w) solid var(--line); }
+/* AI check under a file in My work (assignment.tsx) */
+.sch-aic { display: grid; gap: 8px; margin: 0 16px 12px; padding: 12px; font-size: 13px; background: var(--bg-2); border-radius: var(--radius-sm); }
+.sch-aic.err { color: var(--alert-text); }
+.sch-aic-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.sch-aic-score b { font: 700 18px/1 var(--display, var(--ui)); }
+.sch-aic-warn { color: var(--alert-text); display: flex; gap: 6px; align-items: flex-start; }
+.sch-aic-warn svg { flex: none; margin-top: 2px; }
+.sch-aic-list { margin: 0; padding-left: 16px; display: grid; gap: 4px; line-height: 1.4; overflow-wrap: anywhere; }
+.sch-aic-list li.ai > .mono { color: var(--alert-text); }
+.sch-aic-list li.mixed > .mono { color: var(--signal-text); }
+.sch-aic-list .mono { font-size: 12px; margin-right: 4px; }
+.sch-aic-foot { font-size: 12px; }
+.sch-file.skipped { display: flex; padding: 12px 16px; gap: 12px; font-size: 13px; color: var(--text-3); align-items: flex-start; }
+.sch-file.skipped svg { flex: none; margin-top: 2px; }
+.sch-file.skipped b { color: var(--text-2); font-weight: 600; }
+.sch-file-open { flex: 1; min-width: 0; padding: 0; background: none; border: 0; color: var(--text); font: 500 14px/1.4 var(--ui); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-sent-what { flex: 1; min-width: 0; font-size: 14px; color: var(--text-2); }
+
+.sch-form { display: grid; gap: 16px; max-width: 640px; }
+.sch-form .input, .sch-form .select, .sch-form .textarea { width: 100%; }
+.sch-form-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sch-form-foot { display: flex; gap: 8px; }
+.sch-form .set-hint { margin: -6px 0 0; }
+
+.sch-submit .modal-body .textarea, .sch-submit .modal-body .input { width: 100%; }
+.sch-pick { display: grid; gap: 4px; }
+.sch-pick-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 12px; border: var(--border-w) solid var(--line); border-radius: var(--radius-sm); background: var(--bg-1); font-size: 13px; cursor: pointer; }
+.sch-pick-row .mono { font-size: 12px; color: var(--text-3); }
+.sch-pick-row.bad { color: var(--text-3); }
+.sch-review { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0 0 12px; font-size: 14px; }
+.sch-review dt { color: var(--text-3); }
+.sch-review dd { margin: 0; min-width: 0; }
+.sch-review-file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; padding: 4px 0; }
+.sch-review-file .mono { font-size: 13px; color: var(--text-3); }
+.sch-review-file.bad, .sch-review-file.bad .mono { color: var(--alert-text); }
+.sch-review-text { margin-top: 8px; padding: 8px 12px; background: var(--bg-1); border: var(--border-w) solid var(--line); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-2); white-space: pre-wrap; max-height: 140px; overflow: auto; }
+.sch-sure { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 12px 12px; border: var(--border-w) solid var(--line-2); border-radius: var(--radius-md); background: var(--bg-1); font-size: 13px; cursor: pointer; }
+.sch-sure input { margin-top: 2px; flex: none; }
+.sch-done { display: flex; gap: 12px; align-items: flex-start; color: var(--signal-text, var(--signal)); }
+.sch-done .set-label { color: var(--text); }
+
+/* Settings → School */
+.sch-set-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sch-set-line .input, .sch-set-line .select { flex: 1 1 220px; min-width: 0; }
+.sch-set-line .input.narrow { flex: 0 1 110px; }
+.sch-limits .set-ctl label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
+.sch-limits .input { width: 84px; }
+.sch-term .input { width: 150px; }
+.sch-at { width: 136px; }
+.sch-set-line > label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.sch-set-line > label .input { flex: 0 1 150px; }
+.sch-log { display: grid; gap: 4px; font-size: 13px; color: var(--text-3); }
+.sch-log > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.sch-log .bad { color: var(--alert-text); }
+.k-school { background: var(--c, #5b7bd6); }
+
+@media (max-width: 1000px) { .sch-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .sch-form-2 { grid-template-columns: minmax(0, 1fr); }
+  .sch-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .sch-pick-row .chip { grid-column: 2 / -1; justify-self: start; }
+  .sch-review { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .sch-review dd { margin-bottom: 8px; }
+}
+.sch-break { word-break: break-all; }
+.sch-submit-type { margin-bottom: 12px; }
+.sch-submit-note { margin: 0; }

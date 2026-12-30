@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""bw-invoice — the ONLY way agents create or change invoices and quotes. Talks to Baselyn OS.
+
+  bw-invoice make --client "Name" --item "Flyer edits|1|75" [--item ..] [--detail ..] [--date YYYY-MM-DD] [--due ..]
+                  [--terms ..] [--notes ..] [--tax 7.75] [--no-qr] [--log "who approved it"]
+                                                    MAKE an invoice: number, PDF + page with the Venmo and Zelle QR codes, filed
+                                                    and logged as a draft under your name. Use this. Never render one yourself.
+  bw-invoice remake BW-INV-2026-007 [same options]  a new copy with changes (-R2…); the old copy stays
+  bw-invoice quote --client "Name" --item "Flyer edits|1|75" [--detail ..] [--date ..] [--valid ..] [--scope ..] [--no-qr] [--log ..]
+                                                    MAKE a quote, the same way
+  bw-invoice quote-remake BW-Q-2026-002 [same options]
+  bw-invoice quote-update BW-Q-2026-002 [--status sent|accepted|declined|void] [--note ..]
+  bw-invoice quote-invoice BW-Q-2026-002 [--due ..] [--terms ..] [--log ..]   a draft invoice with the quote's lines
+  bw-invoice quote-show BW-Q-2026-002
+  bw-invoice quotes [--status ..]
+
+  bw-invoice next                                   show the next free number (never reuse one on disk)
+  bw-invoice reserve --client "Name" [--notes ..] [--amount 350] [--due YYYY-MM-DD]
+                                                    reserve a number + tracker row only, no document (rarely what you want)
+  bw-invoice update BW-INV-2026-006 [--amount ..] [--status sent|open|unpaid|overdue|paid|void]
+                    [--issued YYYY-MM-DD] [--due ..] [--paid ..] [--note "append a note"]
+                    [--pdf /path/file.pdf] [--html /path/file.html]
+                                                    PDFs/HTML are copied into the NAS invoice folder + linked
+  bw-invoice paid BW-INV-2026-006 [--date YYYY-MM-DD] [--note ..]
+  bw-invoice show BW-INV-2026-006
+  bw-invoice list [--status draft|sent|paid|...]
+
+Auth: agent key from BWOS_AGENT_KEYS or the OS env file. Pick the agent with --agent or $BWOS_AGENT.
+"""
+import argparse, json, os, sys, urllib.error, urllib.request
+
+BASE = os.environ.get("BWOS_URL", "http://127.0.0.1:4100") + "/os/api/agent"
+API = BASE + "/invoices"
+
+
+def key_for(agent):
+    raw = os.environ.get("BWOS_AGENT_KEYS", "")
+    if not raw:
+        env = os.path.expanduser("~/.config/bruce-works-os/env")
+        if os.path.exists(env):
+            raw = next((l.split("=", 1)[1] for l in open(env).read().splitlines() if l.startswith("BWOS_AGENT_KEYS=")), "")
+    keys = dict(p.split(":", 1) for p in raw.split(",") if ":" in p)
+    if not agent:
+        agent = "mira" if "mira" in keys else next(iter(keys), "")
+    if agent not in keys:
+        sys.exit(f"bw-invoice: no key for agent '{agent}' (known: {', '.join(keys) or 'none'})")
+    return keys[agent]
+
+
+def call(agent, method, path="", body=None, base=None):
+    req = urllib.request.Request((base or API) + path, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"authorization": f"Bearer {key_for(agent)}", "content-type": "application/json"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=180).read() or "null")
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get("error")
+        except Exception:
+            msg = e.reason
+        sys.exit(f"bw-invoice: {e.code} {msg}")
+    except urllib.error.URLError as e:
+        sys.exit(f"bw-invoice: Baselyn OS unreachable at {API} ({e.reason})")
+
+
+def show(inv):
+    if not inv:
+        sys.exit("bw-invoice: not found")
+    print(f"{inv['invoice_number']}  {inv['status'].upper()}  ${float(inv['amount'] or 0):,.2f}  {inv['client_name']}")
+    print(f"  issued {inv.get('issued_date') or '—'}  due {inv.get('due_date') or '—'}  paid {inv.get('paid_date') or '—'}  id {inv['id']}")
+    for f in inv.get("files", []):
+        print(f"  file: {f['path']}")
+    if inv.get("notes"):
+        print("  notes: " + inv["notes"].replace("\n", "\n         "))
+
+
+def show_quote(q):
+    if not q:
+        sys.exit("bw-invoice: not found")
+    print(f"{q['quote_number']}  {q['status'].upper()}  ${float(q['amount'] or 0):,.2f}  {q['client_name']}")
+    print(f"  issued {q.get('issued_date') or '—'}  valid {q.get('valid_until') or '—'}  id {q['id']}")
+    for f in q.get("files", []):
+        print(f"  file: {f['path']}")
+    if q.get("notes"):
+        print("  notes: " + q["notes"].replace("\n", "\n         "))
+    warnings(q)
+
+
+def warnings(row):
+    for w in row.get("warnings") or []:
+        print(f"  WARNING: {w}")
+
+
+def items(raw):
+    out = []
+    for it in raw or []:
+        parts = it.rsplit("|", 2)
+        if len(parts) != 3:
+            sys.exit(f'bw-invoice: --item needs "description|qty|rate", got: {it}')
+        out.append({"desc": parts[0], "qty": parts[1], "rate": parts[2]})
+    return out
+
+
+def doc_args(p, kind):
+    p.add_argument("--client"); p.add_argument("--detail"); p.add_argument("--item", action="append"); p.add_argument("--date")
+    p.add_argument("--no-qr", action="store_true"); p.add_argument("--log")
+    if kind == "invoice":
+        p.add_argument("--due"); p.add_argument("--terms"); p.add_argument("--notes"); p.add_argument("--tax")
+    else:
+        p.add_argument("--valid"); p.add_argument("--scope")
+
+
+def doc_body(a, kind):
+    body = {"client": a.client, "clientDetail": a.detail, "items": items(a.item) or None, "date": a.date, "log": a.log}
+    if a.no_qr:
+        body["qr"] = False
+    if kind == "invoice":
+        body.update({"due": a.due, "terms": a.terms, "notes": a.notes, "taxRate": a.tax})
+    else:
+        body.update({"valid": a.valid, "scope": a.scope})
+    return {k: v for k, v in body.items() if v is not None}
+
+
+def main():
+    p = argparse.ArgumentParser(prog="bw-invoice", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--agent", default=os.environ.get("BWOS_AGENT", ""))
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("next")
+    m = sub.add_parser("make"); doc_args(m, "invoice")
+    m = sub.add_parser("remake"); m.add_argument("ref"); doc_args(m, "invoice")
+    m = sub.add_parser("quote"); doc_args(m, "quote")
+    m = sub.add_parser("quote-remake"); m.add_argument("ref"); doc_args(m, "quote")
+    m = sub.add_parser("quote-update"); m.add_argument("ref"); m.add_argument("--status"); m.add_argument("--note")
+    m = sub.add_parser("quote-invoice"); m.add_argument("ref"); m.add_argument("--due"); m.add_argument("--terms"); m.add_argument("--log")
+    m = sub.add_parser("quote-show"); m.add_argument("ref")
+    m = sub.add_parser("quotes"); m.add_argument("--status")
+    r = sub.add_parser("reserve"); r.add_argument("--client", required=True); r.add_argument("--notes"); r.add_argument("--amount"); r.add_argument("--due")
+    u = sub.add_parser("update"); u.add_argument("ref")
+    for a in ("amount", "status", "issued", "due", "paid", "note", "pdf", "html", "client"):
+        u.add_argument(f"--{a}")
+    pd = sub.add_parser("paid"); pd.add_argument("ref"); pd.add_argument("--date"); pd.add_argument("--note")
+    s = sub.add_parser("show"); s.add_argument("ref")
+    l = sub.add_parser("list"); l.add_argument("--status")
+    a = p.parse_args()
+
+    quotes = BASE + "/quotes"
+    if a.cmd == "next":
+        print(call(a.agent, "GET", "/next")["next"])
+    elif a.cmd == "make":
+        inv = call(a.agent, "POST", "/make", doc_body(a, "invoice")); show(inv); warnings(inv)
+    elif a.cmd == "remake":
+        inv = call(a.agent, "POST", f"/{a.ref}/remake", doc_body(a, "invoice")); show(inv); warnings(inv)
+    elif a.cmd == "quote":
+        show_quote(call(a.agent, "POST", "", doc_body(a, "quote"), quotes))
+    elif a.cmd == "quote-remake":
+        show_quote(call(a.agent, "POST", f"/{a.ref}/remake", doc_body(a, "quote"), quotes))
+    elif a.cmd == "quote-update":
+        body = {"status": a.status, "notes_append": a.note}
+        show_quote(call(a.agent, "PATCH", f"/{a.ref}", {k: v for k, v in body.items() if v is not None}, quotes))
+    elif a.cmd == "quote-invoice":
+        body = {"due": a.due, "terms": a.terms, "log": a.log}
+        inv = call(a.agent, "POST", f"/{a.ref}/invoice", {k: v for k, v in body.items() if v is not None}, quotes); show(inv); warnings(inv)
+    elif a.cmd == "quote-show":
+        show_quote(call(a.agent, "GET", f"/{a.ref}", None, quotes))
+    elif a.cmd == "quotes":
+        d = call(a.agent, "GET", f"?status={a.status}" if a.status else "", None, quotes)
+        for q in d["rows"]:
+            print(f"{q['quote_number']:20} {q['status']:8} ${float(q['amount'] or 0):>10,.2f}  {q.get('issued_date') or '—':10}  {q['client_name']}")
+        print(f"next: {d['next']}")
+    elif a.cmd == "reserve":
+        body = {"client_name": a.client, "notes": a.notes, "amount": a.amount, "due_date": a.due}
+        show(call(a.agent, "POST", "", {k: v for k, v in body.items() if v is not None}))
+    elif a.cmd == "update":
+        body = {"amount": a.amount, "status": a.status, "issued_date": a.issued, "due_date": a.due, "paid_date": a.paid,
+                "notes_append": a.note, "client_name": a.client,
+                "pdf_path": os.path.abspath(a.pdf) if a.pdf else None, "html_path": os.path.abspath(a.html) if a.html else None}
+        show(call(a.agent, "PUT", "/" + a.ref, {k: v for k, v in body.items() if v is not None}))
+    elif a.cmd == "paid":
+        body = {"status": "paid", "paid_date": a.date, "notes_append": a.note}
+        show(call(a.agent, "PUT", "/" + a.ref, {k: v for k, v in body.items() if v is not None}))
+    elif a.cmd == "show":
+        show(call(a.agent, "GET", "/" + a.ref))
+    elif a.cmd == "list":
+        d = call(a.agent, "GET", f"?status={a.status}" if a.status else "")
+        for inv in d["rows"]:
+            print(f"{inv['invoice_number'] or '—':20} {inv['status']:8} ${float(inv['amount'] or 0):>10,.2f}  {inv.get('issued_date') or '—':10}  {inv['client_name']}")
+        print(f"next: {d['next']}")
+
+
+if __name__ == "__main__":
+    main()

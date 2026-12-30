@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Test Studio</title><style>@page{size:letter;margin:0}</style></head><body>
+<div id="pane-invoice"></div><div id="pane-quote"></div>
+<button id="tab-invoice" aria-selected="true"></button><button id="tab-quote" aria-selected="false"></button>
+<span>Live Preview // Invoice</span><div id="paper"></div>
+<script>
+(function(){
+  var KEY='fixture';
+  var $=function(s){return document.querySelector(s);};
+  var DEFAULTS={
+  "business": { "name": "Test Works LLC" },
+  "invoice": { "client": "", "num": "", "items": [], "showQr": true },
+  "quote": { "client": "", "num": "", "items": [], "showQr": true },
+  "letter": { "to": "", "date": "" }
+};
+
+  /* Payment QR codes */
+  var QR={
+    venmo:{
+      img:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAAMBAQAY3Y2wAAAAAElFTkSuQmCC',
+      url:'https://venmo.example/qr',
+      cap:'Venmo'
+    },
+    zelle:{
+      img:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/AAAMBAQAY3Y2wAAAAAElFTkSuQmCC',
+      url:'https://zelle.example/qr',
+      cap:'Zelle'
+    }
+  };
+  var active='invoice';
+  var wordDocShell='<html><head></head><body>'+''+'</body></html>'; // the real page's script carries this text too
+  /* ---------- boot ---------- */
+  $('#pane-invoice').classList.add('active');
+  var d=DEFAULTS[active], sub=d.items.reduce(function(n,i){return n+i.qty*i.rate;},0), rate=active==='invoice'?(d.taxRate||0):0;
+  var fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+  var words=function(s){var e=document.createElement('div');e.textContent=s;return e.innerHTML;};
+  var h='<h1>'+words(DEFAULTS.business.name)+'</h1><p>'+words(d.num)+'</p><p>'+words(d.client)+'</p>';
+  d.items.forEach(function(i){h+='<p>'+words(i.desc)+'</p>';});
+  h+='<p>'+(active==='invoice'?'Total Due':'Quoted Total')+' '+fmt.format(sub+sub*rate/100)+'</p>';
+  if(d.showQr) ['venmo','zelle'].forEach(function(k){h+='<a href="'+QR[k].url+'"><img width="40" height="40" src="'+QR[k].img+'"> '+QR[k].cap+'</a> ';});
+  $('#paper').innerHTML=h;
+})();
+</script></body></html>

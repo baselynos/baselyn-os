@@ -1,0 +1,27 @@
+{
+  "_about": "The OS sheet: everything setup.mjs needs to know about the person and their setup (docs/NEW-OS.md, step 0). Fill it in, then run deploy/template/setup.mjs --sheet <this file>. Only name, product and owner are required. No passwords, tokens or keys go here: setup.mjs makes the ones the OS needs and keeps them in the env file.",
+
+  "name": "sam-os",
+  "product": "Sam OS",
+  "owner": "Sam",
+  "pronoun": "they",
+  "timezone": "America/Los_Angeles",
+
+  "port": 4100,
+  "addresses": ["192.168.1.20:4100", "samos.home.example"],
+
+  "agent": { "name": "Nova", "hermesApi": "http://127.0.0.1:8642" },
+
+  "nas": { "root": "/mnt/sam", "library": "Library", "projects": "Projects", "agents": "AI Agents" },
+
+  "memory": { "vault": "/mnt/sam/Notes", "about": "Sam runs a small bakery and a weekend photography side business." },
+
+  "sites": [
+    { "name": "Bakery website", "url": "https://bakery.example", "public": true },
+    { "name": "NAS admin", "url": "http://192.168.1.10", "machine": "NAS" }
+  ],
+
+  "features": { "school": false, "finance": true },
+
+  "services": { "whisper": "", "speech": "", "imageTools": "", "songs": "", "gpuName": "" }
+}

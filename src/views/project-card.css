@@ -1,0 +1,18 @@
+/* A project's card (src/views/project-card.tsx) on the Projects page. */
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: var(--box-gap); }
+.pj-card { min-width: 0; display: grid; align-content: start; overflow: hidden; padding-bottom: var(--s-3); background: var(--bg-2); border: var(--border-w) solid var(--line); border-radius: var(--radius-md); cursor: pointer; }
+.pj-card:hover { border-color: var(--line-2); }
+.pj-card.here { border-color: var(--signal); }
+.pj-card-pic { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; margin-bottom: var(--s-2); background: color-mix(in srgb, var(--pj, var(--text-4)) 16%, var(--bg-3)); color: color-mix(in srgb, var(--pj, var(--text-4)) 70%, var(--text)); }
+.pj-card-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pj-card-pic > span { font: 700 28px/1 var(--ui); }
+.pj-card-top, .pj-card-foot { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding: 0 var(--s-2) 0 var(--s-4); }
+.pj-card-foot { padding-right: var(--s-4); }
+.pj-card-name { flex: 1; min-width: 0; min-height: 28px; padding: 0; text-align: left; font: 600 15px/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+.pj-card-open:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.pj-card-line { flex: 1; min-width: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.pj-card-mark { flex: none; display: inline-flex; align-items: center; gap: var(--s-2); padding: 0; font: 500 13px/1.4 var(--ui); color: var(--text-2); }
+button.pj-card-mark:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* a finger: the name and the mark are a finger's size, the card stays as it is */
+@media (pointer: coarse) { .pj-card-name { min-height: 36px; } .pj-card-mark { min-height: 36px; margin-block: -8px; } }
+@media (max-width: 700px) { .pj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); } .pj-card-foot { flex-wrap: wrap; } }

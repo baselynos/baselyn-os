@@ -1,0 +1,164 @@
+/* Crew on a computer (src/views/crew/). Layout only, out of the OS's own tokens and shared parts: the tabs are the area
+   tabs every group of screens has, a row is Crew's own chat row with a face and a second line. The bar goes by its own
+   room (a container of its own: no popup is ever drawn inside it), never by the window's. */
+.crew { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.crew-bar { --ctl-h: 36px; container: crew-bar / inline-size; flex: none; height: 60px; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--gutter-tool); border-bottom: var(--border-w) solid var(--line); }
+.crew-bar > .grow { flex: 1; }
+.crew-bar > :not(.crew-strip, .grow) { flex: none; }
+.crew-bar > .crew-strip { flex: 0 1 auto; min-width: 0; height: 100%; padding: 0; background: none; border-bottom: 0; }
+.crew-bar > .crew-strip > * { height: var(--ctl-h); font-size: 14px; }
+.crew-tab-icon { display: inline-grid; }
+/* an add-on's tabs, after a short line */
+.crew-strip .first-addon { margin-left: 17px; position: relative; }
+.crew-strip .first-addon::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; border-left: 1px solid var(--line-2); }
+
+/* a face: the agent's picture in a circle; a ring round it breathes while the agent works on that chat (never turns: in a look with square corners a turning ring is a crooked box) */
+.crew-face { position: relative; flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); }
+.crew-face .portrait { width: 100%; height: 100%; border: 0; border-radius: var(--radius-pill); }
+.crew-face .portrait .initial { font-size: 16px; }
+.crew-face.pair .portrait { position: absolute; width: 25px; height: 25px; left: 0; top: 0; }
+.crew-face.pair .portrait + .portrait { left: auto; top: auto; right: 0; bottom: 0; box-shadow: 0 0 0 2px var(--bg-1); }
+.crew-face.pair .portrait .initial { font-size: 12px; }
+.crew-face.working::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--viz-2); border-radius: var(--radius-pill); animation: crew-breathe 1.8s ease-in-out infinite; }
+@keyframes crew-breathe { 50% { opacity: 0.25; } }
+.crew-face.ring { box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 4px var(--signal); }
+@media (prefers-reduced-motion: reduce) { .crew-face.working::after { animation: none; } }
+.crew-faces { display: flex; align-items: center; gap: 14px; padding-right: var(--s-2); }
+.crew-face-pick { position: relative; display: grid; border-radius: var(--radius-pill); transition: opacity 0.12s; }
+.crew-face-pick.off { opacity: 0.4; }
+.crew-face-pick.off:is(:hover, :focus-visible) { opacity: 1; }
+.crew-face-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: var(--radius-pill); font: 700 12px/1 var(--ui); box-shadow: 0 0 0 2px var(--bg-1); }
+.crew-face-count.needs { background: var(--signal); color: var(--signal-ink); }
+.crew-face-count.news { background: var(--viz-2); color: var(--on-scrim); }
+.crew-who { display: none; }
+@container crew-bar (max-width: 1180px) { .crew-tab-icon { display: none; } }
+@container crew-bar (max-width: 1020px) { .crew-faces { display: none; } .crew-who { display: inline-flex; } }
+/* an iPad upright: New Chat is its plus alone, so every tab stays on screen */
+@container crew-bar (max-width: 760px) { .crew-bar > .crew-strip { gap: 0; } .crew-bar > .crew-strip > * { padding-inline: 8px; } .crew-new-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* the list at the left, the open chat at the right */
+.crew-split { flex: 1; min-height: 0; display: flex; }
+.crew-list { position: relative; flex: none; width: min(var(--crew-list-w), 42%); border-right: var(--border-w) solid var(--line); min-height: 0; }
+.crew-pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.crew-rows { height: 100%; overflow: auto; padding: var(--s-3) var(--s-2) var(--s-6); overscroll-behavior: contain; }
+.crew-sec + .crew-sec { margin-top: var(--s-5); }
+.crew-rows .sec { margin: 0; padding: 0 var(--s-3); min-height: 36px; }
+.crew-rows .sec .label { font-size: 14px; color: var(--text-3); }
+.crew-rows .crew-sec.waits .sec .label { color: var(--signal-text); }
+.crew-rows .fold-btn { margin-left: var(--s-3); }
+.crew-more { margin: var(--s-1) 0 0 var(--s-1); } /* (its words line up with the rows' faces) */
+
+/* a chat in two lines */
+.chat-row.big { min-height: 58px; padding: 9px var(--s-3); gap: var(--s-3); border-radius: var(--radius-md); font-weight: 400; color: var(--text-2); }
+.chat-row.big.chat-rename { min-height: 58px; }
+.chat-two { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.chat-one, .chat-line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.chat-one { font: 500 15px/1.3 var(--ui); color: var(--text); }
+.chat-line { font: 400 13px/1.35 var(--ui); color: var(--text-3); }
+.chat-row.big .chat-line .ellipsis { font-weight: 400; }
+.chat-row.big .chat-line svg { flex: none; }
+.chat-row.big .chat-line .chat-src { margin-left: auto; }
+.chat-row.big.unread .chat-one .ellipsis { font-weight: 700; }
+.chat-row.big.asks .chat-one .ellipsis { font-weight: 500; }
+.chat-row.big .chat-pin { color: var(--text-4); }
+.chat-when { margin-left: auto; flex: none; font: 400 13px/1 var(--ui); color: var(--text-3); }
+.chat-row.big .chat-mark:not(.cm-new) { margin-left: auto; font: 400 13px/1 var(--ui); }
+.chat-row.big .chat-mark.cm-working .dot { display: none; }
+.chat-row.big .cm-dot { width: 8px; height: 8px; background: var(--viz-2); }
+.chat-row.big.done .chat-one { color: var(--text-3); }
+.crew-item { position: relative; }
+/* put a question away without opening it: over the time while the row is pointed at (its menu has it too, for a finger) */
+.crew-item-acts { position: absolute; top: 5px; right: 8px; opacity: 0; }
+.crew-item:hover > .crew-item-acts, .crew-item-acts:focus-within { opacity: 1; }
+.crew-item:hover:has(> .crew-item-acts) .chat-when, .crew-item:has(> .crew-item-acts:focus-within) .chat-when { visibility: hidden; }
+@media (hover: none) { .crew-item-acts { display: none; } }
+
+/* a new chat: the question and the same message box, in the middle of the page until the first message goes */
+.crew-fresh.chat-float-host { --crew-column: 700px; }
+.crew-fresh > .chat-top { position: absolute; top: 0; right: 0; z-index: 3; border: 0; }
+.crew-fresh > .chat-top > :is(.portrait, .tool-head-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.crew-fresh > .studio-grid { flex: none; overflow: visible; margin-top: clamp(24px, 24vh, 260px); }
+.crew-fresh.chat-float-host > .studio-grid::after { content: none; }
+.crew-fresh > .composer.chat-float { position: relative; right: 0; background: none; margin-top: var(--s-5); }
+.crew-need { margin: 0; text-align: center; text-wrap: balance; font: 600 28px/1.25 var(--ui); color: var(--text); }
+.crew-fresh .composer-box { box-shadow: none; }
+/* (its height goes by a pane that is only the question here: without this the box was cut to a line) */
+.crew-fresh > .chat-float { --chat-pane-h: 560px; }
+
+/* Saved: paste a link, then a wall of pictures (saved.tsx) */
+.sv-page { margin-inline: auto; padding-top: var(--s-7, 48px); max-width: calc(1240px + 2 * var(--gutter)); width: 100%; container: sv / inline-size; }
+.sv-paste { display: flex; gap: var(--s-3); margin-bottom: var(--s-4); }
+.sv-paste > .search-field { flex: 1; min-width: 0; }
+.sv-find { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-4); min-height: 36px; }
+.sv-find > :first-child { min-width: 0; margin: 0; border: 0; }
+.sv-find > .search-field { flex: 0 1 220px; }
+.sv-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: var(--s-6) 22px; }
+.sv-item { display: grid; align-content: start; gap: 4px; min-width: 0; text-align: left; color: inherit; }
+.sv-item > .lc-thumb, .sv-big > .lc-thumb { aspect-ratio: 16 / 10; border-radius: var(--radius-lg); }
+.sv-item > .lc-thumb { margin-bottom: 6px; transition: filter 0.12s; }
+.sv-item:hover > .lc-thumb { filter: brightness(1.12); }
+.sv-item[aria-pressed="true"] > .lc-thumb { outline: 2px solid var(--signal); outline-offset: 2px; }
+.sv-name { font: 600 15px/1.35 var(--ui); color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sv-line { margin: 0; font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.sv-more { display: flex; margin: var(--s-6) auto 0; }
+.sv-panel { max-width: 460px; }
+.sv-big { display: block; }
+.sv-title { margin: var(--s-4) 0 4px; font: 600 18px/1.35 var(--ui); color: var(--text); text-wrap: balance; }
+.sv-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-5) 0; }
+.sv-panel .lc-note { margin-bottom: var(--s-4); line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+.sv-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2) var(--s-4); margin: var(--s-5) 0 0; font-size: 13px; color: var(--text-3); }
+
+/* Updates: what the agents got done, day by day (updates.tsx) */
+.up-page { margin-inline: auto; padding-top: var(--s-7, 48px); width: 100%; }
+.up-day + .up-day { margin-top: var(--s-6); }
+.up-day > .sec .label { font-size: 14px; color: var(--text-3); }
+.up-day.waits > .sec .label { color: var(--signal-text); }
+.up-row { display: flex; gap: var(--s-4); padding: var(--s-4) 0; }
+.up-row + .up-row { border-top: var(--border-w) solid var(--line); }
+.up-row > .crew-face { width: 44px; height: 44px; }
+.up-main { flex: 1; min-width: 0; }
+.up-open { display: grid; gap: 4px; width: 100%; text-align: left; color: inherit; border-radius: var(--radius-sm); }
+.up-open:hover .up-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.up-top { display: flex; align-items: baseline; gap: var(--s-3); font: 400 13px/1.35 var(--ui); color: var(--text-3); }
+.up-at { margin-left: auto; }
+.up-title { font: 600 17px/1.35 var(--ui); color: var(--text); }
+.up-title .cm-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--s-2); vertical-align: 2px; border-radius: var(--radius-pill); background: var(--viz-2); }
+.up-gist { font: 400 15px/1.45 var(--ui); color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.up-again { font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.up-times { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-3); }
+.up-body { margin-top: var(--s-3); font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.up-title .cm-dot.needs { background: var(--signal); }
+.up-body .md > :first-child { margin-top: 0; }
+.up-body .md :is(h1, h2, h3, h4) { font: 600 16px/1.35 var(--ui); letter-spacing: 0; text-transform: none; margin: 1.1em 0 0.35em; }
+.up-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin: var(--s-3) 0 0; }
+.up-ask { margin-top: var(--s-4); }
+.crew-list.ch .crew-rows .sec { padding: 0; }
+
+/* Agents: a card each, then how to get another (agents.tsx) */
+.ag-strip { width: 100%; max-width: calc(1060px + 2 * var(--gutter)); margin-inline: auto; padding: var(--s-4) var(--gutter) 0; }
+.ag-page { width: 100%; max-width: calc(1060px + 2 * var(--gutter)); margin-inline: auto; padding-top: var(--s-6); }
+.ag-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.ag-card { position: relative; display: grid; border-radius: var(--radius-lg); background: var(--bg-2); }
+.ag-card:hover { background: var(--bg-3); }
+.ag-open { display: flex; flex-direction: column; min-height: 188px; min-width: 0; padding: 22px; text-align: left; color: inherit; border-radius: inherit; }
+.ag-top { display: flex; align-items: center; gap: 14px; padding-right: var(--s-6); }
+.ag-top > .portrait { flex: none; width: 54px; height: 54px; border: 0; border-radius: var(--radius-pill); }
+.ag-top > .portrait.working { outline: 2px solid var(--viz-2); outline-offset: 2px; }
+.ag-who { display: grid; gap: 4px; min-width: 0; }
+.ag-name { display: flex; align-items: center; gap: var(--s-2); font: 600 19px/1.2 var(--ui); color: var(--text); }
+.ag-role { font: 400 14px/1.3 var(--ui); color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-last { margin: var(--s-4) 0; font: 400 15px/1.45 var(--ui); color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ag-facts { margin-top: auto; font: 400 14px/1.3 var(--ui); color: var(--text-3); }
+.ag-more { position: absolute; top: 14px; right: 14px; }
+.ag-add { margin-top: 44px; }
+.ag-add > .sec .label { font-size: 17px; }
+.ag-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--s-4) var(--s-5); margin-top: var(--s-3); }
+.ag-kind { display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: var(--s-2) 0; text-align: left; color: inherit; border-radius: var(--radius-md); }
+.ag-kind > .portrait { flex: none; width: 42px; height: 42px; border: 0; border-radius: var(--radius-md); }
+.ag-kind > .portrait .initial { font-size: 18px; }
+.ag-kind-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--bg-2); color: var(--text-2); }
+.ag-kind:hover .ag-kind-icon { background: var(--bg-3); color: var(--text); }
+.ag-kind-name { display: block; font: 600 15px/1.35 var(--ui); color: var(--text); }
+.ag-kind-does { display: block; margin-top: 2px; font: 400 14px/1.4 var(--ui); color: var(--text-3); }
+.ag-kind-plus { flex: none; margin: 2px 0 0 auto; color: var(--text-3); }
+.ag-kind:hover .ag-kind-plus { color: var(--text); }

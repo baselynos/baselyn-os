@@ -1,0 +1,330 @@
+/* Content → X and Instagram (their own file so they don't collide with styles.css edits in parallel sessions). */
+
+/* ── X draft queue: one panel a group, a row a draft; the words are the row, and turn into a box when he writes ── */
+.xd { display: flex; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-top: var(--border-w) solid var(--line); }
+.xd:first-child { border-top: 0; }
+.xd.selected { background: var(--signal-soft); }
+.xd > input[type="checkbox"] { flex: none; margin: 5px 0 0; }
+.xd-main { flex: 1; min-width: 0; display: grid; gap: var(--s-2); }
+.xd-text { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: var(--s-2); resize: none; overflow: hidden; background: none; border: 0; border-radius: var(--radius-sm); font: 400 15px/1.5 var(--ui); color: var(--text); }
+.xd-text:hover, .xd-text:focus { background: var(--bg-3); }
+.xd-body { white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+.xd.big .xd-text, .xd.big .xd-body { font-size: 17px; }
+.xd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.xd-meta { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: var(--s-3); font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.xd-meta a { color: inherit; min-width: 0; }
+.xd-foot > .select { width: auto; }
+.xd-posted { display: flex; gap: var(--s-2); }
+.xd-posted .input { flex: 1; min-width: 0; }
+@media (max-width: 700px) { .xd-meta { flex: 1 1 100%; } }
+
+/* ── Slides (a video's tab): the slides at the left, the one being worked on, its words at the right ── */
+.slides { display: grid; gap: var(--s-3); }
+.slides > .field-hint { margin: 0; }
+.slides-empty-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--s-2); }
+.slides-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.slides-title { flex: 1 1 200px; min-width: 0; margin-left: -8px; font-size: 18px; font-weight: 600; }
+.slides-helper { padding: 0; gap: var(--s-2); }
+.slides-grid { display: grid; grid-template-columns: 158px minmax(0, 1fr) 280px; gap: var(--s-4); align-items: start; }
+.slides-rail { display: grid; justify-items: start; gap: var(--s-2); max-height: calc(100vh - 260px); overflow: auto; scrollbar-width: thin; }
+.slides-thumb { padding: 2px; border: 2px solid transparent; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.slides-thumb:hover { border-color: var(--line-2); }
+.slides-thumb.on { border-color: var(--signal); }
+.slides-thumb > div { pointer-events: none; }
+.slides-stage { min-width: 0; display: grid; gap: var(--s-2); }
+.slides-canvas { overflow: hidden; border-radius: var(--radius-sm); line-height: normal; cursor: zoom-in; }
+.slides-stage-acts { display: flex; align-items: center; gap: var(--s-1); }
+.slides-stage-acts > :first-child { margin-right: auto; }
+.slides-inspector { display: grid; gap: var(--s-3); max-height: calc(100vh - 260px); overflow: auto; padding: 2px; scrollbar-width: thin; }
+.slides-inspector > .field-hint { margin: 0; }
+.slides-inspector .field { display: grid; gap: var(--s-1); margin: 0; }
+.slides-look { display: flex; align-items: flex-end; gap: var(--s-2); }
+.slides-look > .field { flex: 1; min-width: 0; }
+/* the inspector is narrow and a row's text is often one line: its boxes start at the height of their rows */
+.slides-inspector .textarea { min-height: 34px; }
+.slides-item { display: grid; gap: var(--s-1); }
+.slides-item + .slides-item { margin-top: var(--s-2); }
+.slides-item-row { display: flex; gap: var(--s-1); align-items: center; }
+.slides-item-row .input { flex: 1; min-width: 0; }
+.slides-item-row > .slides-bar-n { flex: 0 0 72px; }
+.slides-hi, .slides-pos input { accent-color: var(--signal); }
+.slides-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: var(--s-1); }
+.slides-img { height: 56px; padding: 0; border: var(--border-w) solid var(--line); border-radius: var(--radius-sm); background: #fff; overflow: hidden; cursor: pointer; }
+.slides-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slides-img.none { background: var(--bg-3); color: var(--text-2); font: 500 12px/1 var(--ui); }
+.slides-img.on { outline: 2px solid var(--signal); outline-offset: -2px; }
+.slides-upload { justify-self: start; }
+.slides-pos { display: grid; gap: var(--s-1); font-size: 13px; color: var(--text-2); }
+.slides-pos label { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: var(--s-2); }
+@media (max-width: 1250px) { .slides-inspector { max-height: none; } .slides-grid:has(> .slides-inspector) { grid-template-columns: 158px minmax(0, 1fr); } .slides-grid > .slides-inspector { grid-column: 1 / -1; } }
+@media (max-width: 700px) {
+  .slides-grid, .slides-grid:has(> .slides-inspector) { grid-template-columns: minmax(0, 1fr); }
+  .slides-rail { grid-auto-flow: column; grid-auto-columns: max-content; align-items: center; max-height: none; overflow-x: auto; }
+}
+
+/* Present: the slide and nothing else */
+.present { position: fixed; inset: 0; z-index: 1000; background: #000; display: flex; align-items: center; justify-content: center; line-height: normal; user-select: none; }
+.present-hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font: 500 13px/1 var(--ui); color: #8a8f94; background: rgba(0,0,0,.6); border-radius: var(--radius-sm); padding: 8px 12px; opacity: 0; transition: opacity .4s; pointer-events: none; }
+.present-hint.on { opacity: 1; }
+
+/* Presenter window (?presenter=) */
+.presenter { height: 100%; overflow: auto; padding: var(--s-4); background: var(--bg-1); color: var(--text); }
+.presenter-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-4); }
+.presenter-top .grow { flex: 1; }
+.presenter-time { font-size: 20px; font-weight: 600; }
+.presenter-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-5); line-height: normal; }
+.presenter .label { margin-bottom: var(--s-2); }
+.presenter-side { display: grid; align-content: start; }
+.presenter-notes-head { margin-top: var(--s-4); }
+.presenter-nav { display: flex; gap: var(--s-2); margin-top: var(--s-3); }
+.presenter-notes { white-space: pre-wrap; font-size: 20px; line-height: 1.5; color: var(--text); }
+@media (max-width: 700px) { .presenter-grid { grid-template-columns: 1fr; } }
+
+/* ── Instagram ─────────────────────────────────────── */
+.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 46%), 1fr)); gap: var(--box-gap); align-items: start; }
+/* a post: its picture fills the card's top, its name and one line under it */
+.ig-card { display: grid; align-content: start; overflow: hidden; padding: 0; text-align: left; border: var(--border-w) solid var(--line); border-radius: var(--radius-md); background: var(--bg-2); color: var(--text); font: inherit; cursor: pointer; }
+.ig-card:hover { border-color: var(--line-2); }
+.ig-card-img { position: relative; aspect-ratio: 4 / 5; background: var(--bg-3); display: grid; place-items: center; overflow: hidden; line-height: normal; }
+.ig-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.ig-card-img > div { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+.ig-card-words { display: grid; gap: 2px; min-width: 0; padding: var(--s-3); }
+.ig-count, .ig-video-badge { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; font: 600 12px/1 var(--ui); background: rgba(0,0,0,.6); color: #fff; border-radius: var(--radius-sm); }
+
+.ig-post > .page-head { container: ig-head / inline-size; }
+.ig-post .page-name { flex: 1 1 240px; min-width: 0; }
+.ig-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+/* Give the title the whole first row where the status and format would crowd it. */
+@container ig-head (max-width: 799px) {
+  .ig-post .page-head-row > .page-name { flex: 1 1 100%; }
+  .ig-post .page-actions { margin-left: 0; }
+}
+/* the status menu is as wide as its longest word, not the page's input width */
+.ig-head > .ig-status { width: auto; flex: none; }
+/* a post's page lays itself out by its own width (AGENTS.md 5b), never the window's:
+   wide: the files, the preview, then the Post box over the caption and details;
+   middle: the files beside the preview, then the Post box, then the rest across;
+   narrow (a phone): the preview, the Post box, the files, the caption and details, one under the other */
+.ig-layout { container: igpost / inline-size; }
+.ig-grid3 { display: grid; grid-template-columns: 200px minmax(300px, 380px) minmax(0, 1fr); grid-template-areas: "panels phone box" "panels phone side"; grid-template-rows: auto 1fr; gap: var(--s-5); align-items: start; }
+.ig-panels { grid-area: panels; display: grid; gap: var(--s-2); max-height: calc(100vh - 230px); overflow: auto; scrollbar-width: thin; padding: 2px; align-content: start; min-width: 0; }
+.ig-phone-col { grid-area: phone; }
+.ig-addon-box { grid-area: box; display: grid; gap: 8px; min-width: 0; }
+.ig-addon-box:empty { display: none; }
+.ig-side { grid-area: side; }
+.ig-grid3:not(:has(.ig-addon-box:not(:empty))) { grid-template-areas: "panels phone side" "panels phone side"; }
+.ig-remove { justify-self: start; }
+.ig-thumb { display: grid; grid-template-columns: 36px 96px; align-items: center; gap: var(--s-1); padding: 0; border: 0; background: none; color: inherit; text-align: left; justify-self: start; cursor: pointer; }
+.ig-thumb-img { width: 96px; overflow: hidden; line-height: normal; pointer-events: none; border-radius: var(--radius-sm); box-shadow: 0 0 0 2px transparent; }
+.ig-thumb:hover .ig-thumb-img { box-shadow: 0 0 0 2px var(--line-2); }
+.ig-thumb.on .ig-thumb-img { box-shadow: 0 0 0 2px var(--signal); }
+.ig-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.ig-unused { margin-top: var(--s-2); display: grid; gap: var(--s-1); }
+.ig-unused-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ig-unused-grid button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-3); overflow: hidden; display: grid; place-items: center; cursor: pointer; }
+.ig-unused-grid img { width: 100%; height: 100%; object-fit: cover; }
+.ig-plus { position: absolute; right: 4px; bottom: 4px; padding: 2px; box-sizing: content-box; background: rgba(0,0,0,.6); color: #fff; border-radius: 50%; }
+
+.ig-phone-col { display: grid; gap: 8px; justify-items: center; min-width: 0; }
+.ig-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.85); color: #111; display: grid; place-items: center; z-index: 3; }
+.ig-nav:disabled { visibility: hidden; }
+.ig-nav.l { left: 8px; } .ig-nav.r { right: 8px; }
+.ig-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ig-overlay i { position: absolute; background: repeating-linear-gradient(45deg, rgba(199,57,43,.34) 0 6px, rgba(199,57,43,.16) 6px 12px); }
+.ig-overlay i span { position: absolute; left: 4px; top: 3px; font: 600 12px/1 var(--ui); color: #fff; }
+.ig-phone-col > .dim { max-width: 330px; text-align: center; }
+
+/* the post as Instagram shows it (ig-preview.tsx): the app's own layout, dark, in its system font; plain icons, no logo */
+.igp { display: grid; gap: 8px; justify-items: center; width: 100%; max-width: 330px; }
+.igp-tabs { justify-self: center; }
+.igp-phone { position: relative; max-width: 100%; background: #000; color: #f5f5f5; border: var(--border-w) solid var(--line-2); border-radius: 18px; overflow: hidden; font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: normal; }
+.igp-phone b { font-weight: 600; }
+.igp-av { border-radius: 50%; object-fit: cover; flex: none; display: inline-block; background: #333; }
+.igp-av.letter { display: inline-grid; place-items: center; background: var(--signal); color: var(--signal-ink); font-family: var(--display); font-weight: 800; }
+.igp-reel { position: relative; overflow: hidden; background: #000; }
+.igp-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.igp-none { display: grid; place-items: center; color: #8a8f94; font-size: 12px; }
+.igp-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.35) 0, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 62%, rgba(0,0,0,.55) 100%); }
+.igp-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; pointer-events: none; }
+.igp-top b { font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
+.igp-sound { position: absolute; right: 12px; top: 50px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; opacity: .85; z-index: 3; }
+.igp-sound.show { opacity: 1; transform: scale(1.1); }
+/* the right-hand rail sits low, as in the app: its audio square ~14 px off the bottom, the caption to its left */
+.igp-rail { position: absolute; right: 8px; bottom: 14px; display: grid; justify-items: center; gap: 16px; pointer-events: none; }
+.igp-audio { width: 26px; height: 26px; border: 2px solid #fff; border-radius: 6px; overflow: hidden; display: grid; place-items: center; }
+.igp-audio .igp-av { border-radius: 0; }
+.igp-foot { position: absolute; left: 12px; right: 52px; bottom: 12px; display: grid; gap: 6px; pointer-events: none; }
+.igp-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.igp-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.igp-follow { border: 1px solid rgba(255,255,255,.7); border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 600; flex: none; }
+.igp-cap { font-size: 13px; overflow-wrap: anywhere; }
+.igp-more { color: rgba(255,255,255,.7); }
+.igp-music { font-size: 12px; display: flex; align-items: center; gap: 5px; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.igp-dim { color: #a8a8a8; }
+.igp-nav { display: flex; justify-content: space-around; align-items: center; height: 46px; border-top: 1px solid #262626; background: #000; }
+.igp-me { border-radius: 50%; padding: 1px; display: inline-grid; }
+.igp-me.on { outline: 1.5px solid #fff; }
+.igp-head { display: flex; align-items: center; gap: 9px; padding: 9px 10px; }
+.igp-head-t { display: grid; flex: 1; min-width: 0; font-size: 13px; }
+.igp-head-t b, .igp-head-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.igp-head-t span { font-size: 12px; color: #d0d0d0; }
+.igp-media { position: relative; overflow: hidden; background: #111; }
+.igp-media > div:first-child { position: absolute; inset: 0; }
+.igp-media .igp-none { position: absolute; inset: 0; }
+.igp-count { position: absolute; top: 10px; right: 10px; z-index: 3; background: rgba(18,18,18,.75); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 12px; }
+.igp-acts { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 4px; }
+.igp-acts-l { display: flex; gap: 14px; }
+.igp-dots { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
+.igp-dots i { width: 6px; height: 6px; border-radius: 50%; background: #555; }
+.igp-dots i.on { background: #0095f6; }
+.igp-text { display: grid; gap: 4px; padding: 2px 12px 12px; font-size: 13px; overflow-wrap: anywhere; }
+.igp-first { color: #e8e8e8; }
+.igp-when { font-size: 12px; color: #a8a8a8; }
+.igp-comment { display: grid; gap: 4px; max-width: 100%; }
+.igp-crow { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; overflow-wrap: anywhere; padding: 8px 10px; background: #000; color: #f5f5f5; border: var(--border-w) solid var(--line-2); border-radius: 12px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+/* a finger's size: the tick lines 36 tall; the preview's own round buttons and Growth details' heading keep
+   their look, each with a 36-tall tap area */
+@media (pointer: coarse) {
+  .igp-check { min-height: 36px; }
+  .ig-nav::before, .igp-sound::before { content: ""; position: absolute; inset: -5px; }
+}
+.igp-ptop { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 6px; font-size: 16px; }
+.igp-ptop span { display: flex; gap: 14px; }
+/* the picture, then the name, category and bio under it across the width, as the app has them */
+.igp-prof { display: grid; gap: 8px; justify-items: start; padding: 6px 12px 10px; }
+.igp-prof-t { display: grid; gap: 2px; min-width: 0; width: 100%; font-size: 12px; }
+.igp-bio { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* three tabs, each a third; the open one's line runs its whole third */
+.igp-ptabs { display: flex; border-top: 1px solid #262626; }
+.igp-ptabs > span { flex: 1 1 0; display: grid; place-items: center; padding: 8px 0; color: #737373; border-bottom: 1px solid transparent; }
+.igp-ptabs > span.on { color: #fff; border-bottom-color: #fff; }
+.igp-tiles { display: grid; background: #000; }
+.igp-tile { position: relative; overflow: hidden; }
+.igp-tile.mine::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--signal); pointer-events: none; }
+.igp-mark, .igp-pin { position: absolute; top: 6px; right: 6px; color: #fff; filter: drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+.igp-pin { right: auto; left: 6px; }
+.igp-play { position: absolute; left: 6px; bottom: 6px; color: #fff; fill: #fff; filter: drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+.igp-this { position: absolute; left: 4px; bottom: 4px; background: var(--signal); color: var(--signal-ink); font: 700 12px/1 var(--ui); padding: 4px; }
+.igp-tile .igp-play ~ .igp-this { left: auto; right: 4px; }
+.igp-empty-note { padding: 10px 12px; font-size: 12px; color: #a8a8a8; }
+.igp-cover { display: grid; gap: 6px; width: 100%; }
+.igp-cover-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.igp-cover-row { display: flex; gap: 10px; align-items: center; }
+.igp-cover-row video { border: var(--border-w) solid var(--line-2); flex: none; }
+.igp-cover-slide { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.igp-cover-at { color: var(--text-2); }
+/* (the preview's tabs and the cover's two choices are the shared Seg: its own touch sizes on a phone and an iPad) */
+
+.ig-side { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+.ig-side .field { margin: 0; }
+.ig-panel-acts { display: flex; align-items: center; gap: var(--s-1); }
+.ig-panel-acts > .label { margin-right: auto; }
+.ig-counts { display: flex; gap: 0 var(--s-3); flex-wrap: wrap; margin: -4px 0 0; }
+.ig-export { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.ig-export > .field-hint { margin: 0; }
+.ig-export > .btn { justify-self: start; }
+/* with Post to Instagram on the page, that's the one yellow button: Export is a plain one */
+.ig-grid3:has(.ig-addon-box [data-ig-primary]) .ig-export > .btn.primary { background: var(--bg-3); border-color: var(--line-2); color: var(--text); }
+.ig-grid3:has(.ig-addon-box [data-ig-primary]) .ig-export > .btn.primary:hover { background: var(--bg-4); border-color: var(--text-4); filter: none; }
+.ig-exports { display: flex; gap: 4px; flex-wrap: wrap; }
+.ig-exports img { width: 56px; height: auto; display: block; border-radius: var(--radius-sm); }
+.ig-export-acts { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.ig-posted { display: grid; margin-top: var(--s-2); }
+.ig-posted > .add-line { margin-top: var(--s-1); }
+.ig-posted-line { display: flex; align-items: center; gap: var(--s-2); }
+.ig-strip { display: flex; gap: 0; overflow-x: auto; margin-top: 16px; padding-bottom: 6px; line-height: normal; }
+@container igpost (max-width: 900px) {
+  .ig-grid3, .ig-grid3:not(:has(.ig-addon-box:not(:empty))) { grid-template-columns: 170px minmax(0, 1fr); grid-template-areas: "panels phone" "box box" "side side"; grid-template-rows: none; }
+}
+@container igpost (max-width: 560px) {
+  .ig-grid3, .ig-grid3:not(:has(.ig-addon-box:not(:empty))) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "box" "panels" "side"; }
+  /* the files: the label on its own row, the thumbnails wrapping under it, nothing sliding sideways */
+  .ig-panels { display: flex; flex-wrap: wrap; align-items: flex-start; max-height: none; overflow: visible; padding-right: 0; }
+  .ig-panels > .ig-panels-h, .ig-panels > .ig-add, .ig-panels > .ig-unused,
+  .ig-panels > .ig-ro > .ig-panels-h, .ig-panels > .ig-ro > .ig-add, .ig-panels > .ig-ro > .ig-unused { flex: 1 1 100%; min-width: 0; }
+}
+
+/* ── Slides → Import ───────────────────────────────── */
+.modal.slide-import { width: min(980px, calc(100vw - 32px)); max-width: none; }
+.si-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 420px; max-height: min(72vh, 680px); }
+.si-list { overflow: auto; padding: var(--s-2) var(--s-3); display: grid; align-content: start; }
+.si-tools { position: sticky; top: calc(-1 * var(--s-2)); z-index: 1; display: flex; gap: var(--s-2); align-items: center; padding: var(--s-2) 0; background: var(--bg-2); }
+.si-tools > .search-field { flex: 1; } .si-tools .input { width: 100%; }
+.si-group { padding: var(--s-3) var(--s-2) var(--s-1); }
+.si-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; width: 100%; min-height: 36px; padding: 0 var(--s-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: 400 14px/1.4 var(--ui); text-align: left; cursor: pointer; }
+.si-row:hover { background: var(--bg-3); }
+.si-row.on { background: var(--signal-soft); }
+.si-detail { padding: var(--s-4); display: grid; align-content: start; justify-items: start; gap: var(--s-3); overflow: auto; }
+.si-peek { margin: 0; padding-left: 22px; max-height: 190px; overflow: auto; font-size: 13px; line-height: 1.5; }
+.si-helper { width: 100%; margin: var(--s-2) 0 0; }
+@media (max-width: 700px) {
+  .si-body { grid-template-columns: 1fr; max-height: none; }
+  .si-list { max-height: 45vh; }
+}
+
+/* ── Feed grid (ig-grid.tsx): the profile as Instagram shows it on a phone, dark mode ── */
+.igg-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 8px; }
+/* the details under the phone (igg-stacked, ig-grid.tsx): the phone in the middle, not against the left edge */
+.igg-wrap.igg-stacked { justify-content: center; }
+.igg-phone { box-sizing: border-box; max-width: 100%; background: #000; color: #f5f5f5; border: var(--border-w) solid var(--line-2); font: 400 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; user-select: none; -webkit-user-select: none; }
+.igg-handle { padding: 12px 16px 6px; font-size: 20px; }
+.igg-top { display: flex; align-items: center; gap: 22px; padding: 6px 16px 10px; }
+.igg-avatar { width: 84px; height: 84px; border-radius: 50%; background: #121212; object-fit: contain; padding: 12px; border: 1px solid #262626; flex: 0 0 auto; }
+.igg-avatar.photo { padding: 0; object-fit: cover; background: #fff; }
+.igg-avatar.letter { display: grid; place-items: center; padding: 0; font-size: 32px; font-weight: 700; line-height: 1; color: #f5f5f5; }
+.igg-stats { flex: 1; display: flex; justify-content: space-around; text-align: center; }
+.igg-stats div { display: grid; }
+.igg-stats b { font-size: 17px; font-weight: 700; }
+.igg-stats span { font-size: 13px; color: #f5f5f5; }
+.igg-bio { padding: 0 16px 10px; display: grid; gap: 1px; font-size: 14px; }
+.igg-cat { color: #a8a8a8; }
+.igg-biotext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.igg-empty { color: #a8a8a8; font-size: 13px; }
+.igg-link { color: #e0f1ff; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; text-decoration: none; }
+.igg-btns { display: flex; gap: 6px; padding: 2px 16px 12px; }
+.igg-btns button { flex: 1; background: #363636; color: #f5f5f5; border: 0; border-radius: 8px; padding: 7px 0; font: 600 13px/1 inherit; display: inline-flex; gap: 6px; justify-content: center; align-items: center; cursor: pointer; }
+.igg-btns button:disabled { cursor: default; opacity: .9; }
+.igg-hl { display: flex; gap: 14px; padding: 0 16px 12px; overflow-x: auto; }
+.igg-hl div { display: grid; justify-items: center; gap: 4px; width: 64px; }
+.igg-hl i { width: 60px; height: 60px; border-radius: 50%; border: 1px solid #363636; background: #121212; }
+.igg-hl i { display: grid; place-items: center; overflow: hidden; position: relative; }
+.igg-hl i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.igg-hl.igg-hl-edit { padding: 0; }
+.igg-hl-edit i { border-color: var(--line-2); background: var(--bg-3); }
+.igg-hl-edit label { display: grid; justify-items: center; gap: 4px; width: 64px; cursor: pointer; color: var(--text-2); }
+.igg-hl-edit label:hover i { border-color: var(--signal); }
+.igg-hl span { font-size: 12px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.igg-tabbar { display: flex; border-top: 1px solid #262626; }
+.igg-tabbar span { flex: 1; display: grid; place-items: center; padding: 10px 0; color: #a8a8a8; border-bottom: 1px solid transparent; }
+.igg-tabbar span.on { color: #f5f5f5; border-bottom-color: #f5f5f5; }
+.igg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); touch-action: pan-y; }
+.igg-tile { position: relative; overflow: hidden; aspect-ratio: 3 / 4; background: #121212; cursor: grab; -webkit-touch-callout: none; }
+.igg-tile img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.igg-tile:focus-visible { outline: 3px solid #fff; outline-offset: -3px; } /* (the picked one keeps its yellow) */
+.igg-tile.sel { outline: 3px solid var(--signal); outline-offset: -3px; }
+.igg-tile.lifted { opacity: .3; }
+.igg-slide { position: absolute; pointer-events: none; }
+.igg-blank { width: 100%; height: 100%; display: grid; place-items: center; color: #555; font-size: 12px; }
+.igg-mark { position: absolute; top: 7px; right: 7px; color: #fff; filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); line-height: 0; }
+.igg-mark svg { fill: none; }
+.igg-no { position: absolute; left: 4px; top: 4px; min-width: 20px; height: 20px; padding: 0 4px; display: grid; place-items: center; font: 700 12px/1 var(--ui); background: var(--signal); color: #15181C; border-radius: var(--radius-sm); }
+.igg-no.posted { background: #f5f5f5; }
+.igg-status { position: absolute; right: 4px; bottom: 4px; font: 600 12px/1 var(--ui); color: #15181C; background: #E8E4DA; padding: 4px; border-radius: var(--radius-sm); }
+.igg-ghost { position: fixed; z-index: 1000; pointer-events: none; overflow: hidden; transform: scale(1.06); outline: 3px solid var(--signal); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.igg-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.igg-side { flex: 1 1 280px; max-width: 460px; min-width: 0; display: grid; gap: var(--s-3); align-content: start; }
+.igg-sidehead > .sec { margin: 0; }
+.igg-grid.live .igg-tile { cursor: pointer; }
+.igg-selbox { display: grid; gap: var(--s-2); }
+.igg-arrows { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); align-items: center; }
+
+/* ── Growth details (a post's side column) ── */
+.igd-box { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.igd-fields { display: grid; gap: var(--s-3); }
+.igd-field { gap: var(--s-1); margin: 0; }
+.igd-label { display: flex; align-items: center; gap: 6px; }
+.igd-field textarea { resize: vertical; font-size: 13px; }
+/* while the Reel is on its way up (a box beside the preview says so), its fields are read-only: a fieldset that lays
+   nothing out, only disables what's inside it */
+fieldset.ig-ro { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+.ig-live-line { margin-bottom: var(--s-3); }

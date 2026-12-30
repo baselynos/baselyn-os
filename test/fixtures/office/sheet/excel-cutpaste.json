@@ -1,0 +1,282 @@
+{
+  "excel": "Microsoft Excel for Mac, cut range … destination …, formulas read back",
+  "cases": {
+    "whole": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "B1": "=SUM(A1:A2)",
+        "B2": "=A1",
+        "B3": "=$A$1",
+        "B4": "=A2+$A$1"
+      },
+      "cut": {
+        "from": "A1:A2",
+        "to": "D5"
+      },
+      "after": {
+        "B1": "=SUM(D5:D6)",
+        "B2": "=D5",
+        "B3": "=$D$5",
+        "B4": "=D6+$D$5"
+      }
+    },
+    "bottomCorner": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "A4": "4",
+        "A5": "5",
+        "B1": "=SUM(A1:A5)",
+        "B2": "=SUM($A$1:$A$5)"
+      },
+      "cut": {
+        "from": "A5",
+        "to": "A8"
+      },
+      "after": {
+        "B1": "=SUM(A1:A8)",
+        "B2": "=SUM($A$1:$A$8)"
+      }
+    },
+    "topCorner": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "A4": "4",
+        "A5": "5",
+        "B1": "=SUM(A1:A5)"
+      },
+      "cut": {
+        "from": "A1",
+        "to": "D1"
+      },
+      "after": {
+        "B1": "=SUM(A1:A5)"
+      }
+    },
+    "middle": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "A4": "4",
+        "A5": "5",
+        "B1": "=SUM(A1:A5)",
+        "B2": "=SUM(A2:A3)",
+        "B3": "=A3"
+      },
+      "cut": {
+        "from": "A2:A3",
+        "to": "D2"
+      },
+      "after": {
+        "B1": "=SUM(A1:A5)",
+        "B2": "=SUM(D2:D3)",
+        "B3": "=D3"
+      }
+    },
+    "overhang": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "A4": "4",
+        "A5": "5",
+        "B1": "=SUM(A1:A5)",
+        "B2": "=SUM(A4:A7)"
+      },
+      "cut": {
+        "from": "A4:A7",
+        "to": "D4"
+      },
+      "after": {
+        "B1": "=SUM(A1:A5)",
+        "B2": "=SUM(D4:D7)"
+      }
+    },
+    "endRows": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "A4": "4",
+        "A5": "5",
+        "B1": "=SUM(A1:A5)"
+      },
+      "cut": {
+        "from": "A4:A5",
+        "to": "A9"
+      },
+      "after": {
+        "B1": "=SUM(A1:A10)"
+      }
+    },
+    "corner2d": {
+      "setup": {
+        "A1": "1",
+        "B1": "2",
+        "A2": "3",
+        "B2": "4",
+        "A3": "5",
+        "B3": "6",
+        "D1": "=SUM(A1:B3)",
+        "D2": "=SUM(A1:B2)"
+      },
+      "cut": {
+        "from": "B3",
+        "to": "F5"
+      },
+      "after": {
+        "D1": "=SUM(A1:B3)",
+        "D2": "=SUM(A1:B2)"
+      }
+    },
+    "edgeCol": {
+      "setup": {
+        "A1": "1",
+        "B1": "2",
+        "A2": "3",
+        "B2": "4",
+        "D1": "=SUM(A1:B2)"
+      },
+      "cut": {
+        "from": "B1:B2",
+        "to": "F1"
+      },
+      "after": {
+        "D1": "=SUM(A1:F2)"
+      }
+    },
+    "overwrite": {
+      "setup": {
+        "A1": "1",
+        "C1": "5",
+        "C2": "6",
+        "C3": "7",
+        "B1": "=C1",
+        "B2": "=SUM(C1:C3)",
+        "B3": "=C2",
+        "B4": "=SUM(C1:C1)"
+      },
+      "cut": {
+        "from": "A1",
+        "to": "C1"
+      },
+      "after": {
+        "B1": "=#REF!",
+        "B2": "=SUM(C1:C3)",
+        "B3": "=C2",
+        "B4": "=SUM(#REF!)"
+      }
+    },
+    "overwriteBlock": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "C1": "5",
+        "C2": "6",
+        "C3": "7",
+        "B1": "=SUM(C1:C2)",
+        "B2": "=SUM(C1:C3)",
+        "B3": "=C3"
+      },
+      "cut": {
+        "from": "A1:A2",
+        "to": "C1"
+      },
+      "after": {
+        "B1": "=SUM(#REF!)",
+        "B2": "=SUM(C1:C3)",
+        "B3": "=C3"
+      }
+    },
+    "inside": {
+      "setup": {
+        "A1": "1",
+        "A2": "=A1*2",
+        "A3": "=E1",
+        "A4": "=$A$1+A1",
+        "E1": "9"
+      },
+      "cut": {
+        "from": "A1:A4",
+        "to": "C5"
+      },
+      "after": {
+        "C5": "1",
+        "C6": "=C5*2",
+        "C7": "=E1",
+        "C8": "=$C$5+C5"
+      }
+    },
+    "wholeCol": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "B1": "=SUM(A:A)",
+        "B2": "=SUM(1:2)"
+      },
+      "cut": {
+        "from": "A1",
+        "to": "C3"
+      },
+      "after": {
+        "B1": "=SUM(A:A)",
+        "B2": "=SUM(1:2)"
+      }
+    },
+    "shiftDown": {
+      "setup": {
+        "A1": "1",
+        "A2": "2",
+        "A3": "3",
+        "B1": "=A1",
+        "B2": "=A2",
+        "B3": "=A3",
+        "B4": "=SUM(A1:A3)"
+      },
+      "cut": {
+        "from": "A1:A2",
+        "to": "A2"
+      },
+      "after": {
+        "B1": "=A2",
+        "B2": "=A3",
+        "B3": "=#REF!",
+        "B4": "=SUM(A2:A3)"
+      }
+    }
+  },
+  "cross": {
+    "setup": {
+      "Src!A1": "1",
+      "Src!A2": "=C1",
+      "Src!C1": "4",
+      "Src!B1": "=A1",
+      "Src!B2": "=SUM(A1:A2)",
+      "Dst!A1": "=Src!A1",
+      "Dst!B2": "8",
+      "Dst!A3": "=B2",
+      "Other!A1": "=Src!A1+Src!A2",
+      "Other!A2": "=Dst!B2"
+    },
+    "cut": {
+      "from": "Src!A1:A2",
+      "to": "Dst!B2"
+    },
+    "after": {
+      "Src!B1": "=Dst!B2",
+      "Src!B2": "=SUM(Dst!B2:B3)",
+      "Dst!A1": "=Dst!B2",
+      "Dst!A3": "=#REF!",
+      "Dst!B2": "1",
+      "Dst!B3": "=Src!C1",
+      "Other!A1": "=Dst!B2+Dst!B3",
+      "Other!A2": "=Dst!#REF!"
+    },
+    "name": "=Dst!$B$2:$B$3"
+  }
+}

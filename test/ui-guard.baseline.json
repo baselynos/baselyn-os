@@ -1,0 +1,47 @@
+{
+  "page-title-by-hand": {
+    "src/components/Slide.tsx": 1,
+    "src/views/pages/peek.tsx": 2
+  },
+  "heading-by-hand": {
+    "src/components/Slide.tsx": 1,
+    "src/views/usage-overview.tsx": 3
+  },
+  "title-size-inline": {
+    "src/components/Slide.tsx": 2
+  },
+  "control-look-inline": {
+    "src/office/pdf/layer.tsx": 2,
+    "src/office/sheet/Grid.tsx": 2,
+    "src/views/studio-bay.tsx": 1
+  },
+  "css-control-look": {
+    "src/views/content/social.css": 3,
+    "src/views/music.css": 1,
+    "src/views/project-shelf.css": 1,
+    "src/views/project-sites.css": 1
+  },
+  "css-own-control": {
+    "src/views/help.css": 1,
+    "src/views/pages/pages.css": 4,
+    "src/views/project-sites.css": 5,
+    "src/views/usage-overview.css": 1
+  },
+  "css-hard-colour": {
+    "src/preview/preview.css": 3,
+    "src/shell/onboarding.css": 18,
+    "src/views/project-sites.css": 6
+  },
+  "css-hard-radius": {
+    "src/preview/preview.css": 1,
+    "src/views/message-actions.css": 1
+  },
+  "phone-breakpoint": {
+    "src/lib/viewport.ts": 1,
+    "src/views/pages/pages.css": 3
+  },
+  "css-own-popover": {
+    "src/office/sheet/sheet.css": 1,
+    "src/views/pages/pages.css": 1
+  }
+}

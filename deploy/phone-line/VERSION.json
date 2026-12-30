@@ -1,0 +1,23 @@
+{
+  "line": "7be0d6ef",
+  "plugin": "0.3.5",
+  "files": [
+    "VERSION.json",
+    "check-phone.mjs",
+    "hermes-plugin/bwapp/__init__.py",
+    "hermes-plugin/bwapp/adapter.py",
+    "hermes-plugin/bwapp/background.py",
+    "hermes-plugin/bwapp/bridge.py",
+    "hermes-plugin/bwapp/compat.py",
+    "hermes-plugin/bwapp/control.py",
+    "hermes-plugin/bwapp/handoff.py",
+    "hermes-plugin/bwapp/journal.py",
+    "hermes-plugin/bwapp/media.py",
+    "hermes-plugin/bwapp/phone_native.py",
+    "hermes-plugin/bwapp/plugin.yaml",
+    "hermes-plugin/bwapp/step_text.py",
+    "hermes-plugin/bwapp/transport.py",
+    "hermes-plugin/bwapp/turn.py",
+    "line.mjs"
+  ]
+}

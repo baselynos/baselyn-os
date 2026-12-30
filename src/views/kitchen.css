@@ -1,0 +1,209 @@
+/* Family → Kitchen (views/kitchen.tsx, kitchen-house.tsx): sections of plain lists, two columns where there's room. */
+.kit { container: kit / inline-size; display: grid; gap: 0; }
+.kit-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--s-5); align-items: start; }
+.kit-col { display: grid; min-width: 0; }
+.kit-card { min-width: 0; }
+.kit-stack { display: grid; gap: var(--s-3); }
+.kit-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.kit-small { font-size: 13px; line-height: 1.45; }
+.kit-block { display: block; }
+.kit-grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kit-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.kit-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.kit-row .input { flex: 1; min-width: 140px; }
+.kit-check { display: inline-flex; align-items: center; gap: var(--s-2); font-size: 13px; color: var(--text-2); }
+/* a form, or a line of words, between a list's rows */
+.kit-inline { padding: var(--s-3) var(--s-4); }
+.kit-line-note { padding: var(--s-3) var(--s-4); font-size: 13px; line-height: 1.45; color: var(--text-3); }
+:is(.kit-inline, .kit-line-note) + *, * + .kit-line-note { border-top: var(--border-w) solid var(--line); }
+.kit-form { display: grid; gap: var(--s-3); min-width: 0; }
+.kit-form .kit-store-name { padding: 0; }
+.kit-stats + .kit-form, .kit-tight + .kit-form { margin-top: var(--s-2); }
+.kit-form .seg { justify-self: start; max-width: 100%; }
+.kit-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.kit-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.kit-field { display: grid; gap: 4px; min-width: 0; }
+.kit-money { max-width: 110px; flex: 0 1 110px !important; min-width: 80px !important; }
+.kit-late { color: var(--alert-text); }
+.kit-toss { color: var(--alert-text); }
+.kit-price, .kit-mark { flex: none; font: 400 13px/1.4 var(--ui); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.kit-price.kit-late { color: var(--alert-text); }
+.list-row-title > b { font-weight: inherit; }
+.kit-amount { font-weight: 400; color: var(--text-3); }
+
+/* tonight, the week (Tonight opens the page: the page title's own gap is enough over it) */
+.kit-tonight > .sec { margin-top: 0; }
+.kit-tonight-main { display: grid; gap: var(--s-1); }
+.kit-dinner { font: 700 24px/1.2 var(--ui); overflow-wrap: anywhere; }
+.kit-done { display: inline-flex; align-items: center; gap: var(--s-1); font-size: 13px; color: var(--text-2); }
+.kit-night-day { flex: none; width: 84px; font-size: 13px; color: var(--text-3); }
+.kit-night-what { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.kit-night-note { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); font-size: 13px; color: var(--text-3); }
+.kit-night:disabled { cursor: default; opacity: 1; }
+.kit-night.today .kit-night-day { color: var(--signal-text); font-weight: 600; }
+.kit-night:is(.past, .is-empty) .kit-night-what { color: var(--text-3); }
+
+/* the list: a store's name, then what to get there */
+.kit-store + .kit-store { border-top: var(--border-w) solid var(--line); }
+.kit-store-name { padding: var(--s-3) var(--s-4) var(--s-1); font: 600 13px/1.4 var(--ui); color: var(--text-3); }
+.kit-item + .kit-item, .kit-hitem + .kit-hitem { border-top: var(--border-w) solid var(--line); }
+.kit-total { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kit-item-main { display: flex; align-items: flex-start; gap: var(--s-3); flex: 1; min-width: 0; cursor: pointer; font-size: 14px; }
+.kit-item-main input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--signal); }
+.kit-item-name { font-weight: 600; }
+.kit-item.got .kit-item-name { font-weight: 400; text-decoration: line-through; color: var(--text-3); }
+.kit-item.have .kit-item-main { cursor: default; }
+.kit-item.have .kit-item-name { font-weight: 500; color: var(--text-2); }
+/* (under the name: the tick box and the gap after it come first) */
+.kit-might { padding: 0 var(--s-4) var(--s-3) calc(var(--s-4) + 20px + var(--s-3)); }
+.kit-have-mark { flex: none; width: 20px; color: var(--text-3); }
+
+/* the budget: three figures on one surface */
+.kit-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-4); }
+.kit-stat .k { font-size: 13px; color: var(--text-3); }
+.kit-stat .v { margin-top: 2px; font: 700 20px/1.3 var(--ui); font-variant-numeric: tabular-nums; }
+.kit-of { font-size: 14px; font-weight: 400; }
+.kit-tight { display: flex; align-items: flex-start; gap: var(--s-2); font-size: 13px; line-height: 1.45; color: var(--signal-text); }
+.kit-tight svg { flex: none; margin-top: 2px; }
+.kit-lookup { align-items: flex-start; }
+.kit-lookup input { margin-top: 2px; }
+
+/* dishes */
+.kit-name { font: 600 14px/1.3 var(--ui); color: var(--text); text-align: left; text-decoration: none; }
+.kit-dish.retired .list-row-title { color: var(--text-3); }
+.kit-ing { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 80px auto auto auto; gap: var(--s-2); align-items: center; }
+
+/* in the house: by place, use soon on top */
+.kit-scan .search-field { flex: 1 1 220px; }
+.kit-scan .kit-block { flex: 1 0 100%; }
+.kit-barcode-in { font-variant-numeric: tabular-nums; }
+.kit-soon { border-bottom: var(--border-w) solid var(--line); }
+.kit-soon-line { cursor: pointer; }
+.kit-soon-top, .kit-jump { display: none; }
+.kit-place + .kit-place, .kit-unnamed, .kit-staples, .kit-putaway, .kit-scan ~ .kit-place:not(.kit-place + .kit-place) { border-top: var(--border-w) solid var(--line); }
+.kit-place-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-4) var(--s-1) var(--s-3); }
+.kit-place-head .fold-count { color: var(--text-3); }
+.kit-place-first { min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-hitem.opened { background: var(--bg-3); }
+.kit-hitem .list-row-meta:empty { display: none; }
+.kit-unnamed, .kit-staples, .kit-putaway { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-4); }
+:is(.kit-unnamed, .kit-staples) > .sec { margin: 0; }
+.kit-putaway .kit-store-name { padding: 0; }
+.kit-putaway .kit-check { font-size: 14px; color: var(--text); }
+.kit-staple.s-almost { color: var(--signal-text); }
+.kit-staple.s-out { color: var(--alert-text); }
+.kit-waiting { padding: var(--s-1) 0; }
+.kit-waiting-what { display: grid; min-width: 0; flex: 1 1 210px; }
+.kit-barcode { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kit-count { width: 56px; text-align: center; flex: none !important; min-width: 0 !important; }
+/* Pick several: a tick on each thing and one bar, kept in view at the bottom */
+.kit-pick-row { cursor: pointer; }
+.kit-hitem input.kit-pick { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--signal); }
+.kit-pickbar { position: sticky; bottom: 0; z-index: 2; display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-top: var(--border-w) solid var(--line-2); background: var(--bg-2); }
+/* the product's own picture (server/kitchen-pics.ts makes it square on its own light ground) */
+.kit-pic { flex: none; width: 40px; height: 40px; object-fit: contain; border-radius: var(--radius-sm, 6px); border: var(--border-w) solid var(--line); }
+.kit-pic-big { width: 76px; height: 76px; }
+.kit-add-help { display: flex; align-items: center; gap: var(--s-2); }
+.kit-add-help > .kit-small { flex: 1; min-width: 0; }
+
+/* the drawn kitchen (kitchen-places.tsx): the picture fills its column, and everything on it is a share of it. The tags
+   are paper in both themes, since the pictures behind them never change.
+   So are the day stickers (red, amber and green, white around them), the light a thing stands in,
+   and how round a sticker is: they are drawn on the picture, so no skin changes them. */
+.kit-drawn { --paper: #f4efe4; --paper-ink: #1c1915; --paper-ink-2: #5f574c; --tag-room: 28px; --radius-sticker: 14px; --sticker-edge: #ffffff; --sticker-good: #2f7d46; --sticker-late: #c8331f; --sticker-soon: #feb019; --sticker-soon-ink: #1a1a19;
+  --glow: radial-gradient(ellipse at 50% 60%, #ffcf6b80, #ffcf6b00 70%); --stage: linear-gradient(#eef4f8, #cfdde6); }
+.kit-drawn > .sec { margin-top: 0; }
+.kit-room, .kit-place-pic { position: relative; max-width: 640px; margin-inline: auto; }
+.kit-room { overflow: hidden; border-radius: var(--radius-md); background: var(--bg-3); } /* (until its picture is in) */
+.kit-room-pic { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* (its layers, back to front: the things, the door's lip, their stickers, the names and shelf labels) */
+.kit-place-pic { isolation: isolate; aspect-ratio: 1 / 1.24; margin-bottom: var(--s-3); container-type: size; } /* (the bottom shelf's tags hang past it a little) */
+.kit-place-pic > .kit-room-pic { border-radius: var(--radius-md); }
+.kit-spot { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-md); background: none; cursor: pointer; }
+.kit-spot:hover .kit-tag, .kit-thing:hover .kit-tag { filter: brightness(1.05); }
+.kit-tag { display: block; max-width: 100%; padding: 2px 6px 3px; border-radius: var(--radius-sm); background: var(--paper); color: var(--paper-ink); font: 600 13px/1.25 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 1px 2px 4px rgb(0 0 0 / .45); }
+.kit-tag-big { display: grid; padding: 4px 9px 5px; text-align: center; white-space: normal; }
+.kit-tag-big b { font-size: 15px; font-weight: 600; }
+.kit-tag-big span { font-weight: 500; color: var(--paper-ink-2); }
+.kit-dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--signal); }
+.kit-dot-late { background: var(--alert); }
+.kit-plate { flex-direction: column; justify-content: flex-end; margin-top: 30px; }
+.kit-plate img { width: 78%; }
+.kit-plate .kit-tag { flex: none; max-width: 150%; }
+.kit-door-seg { margin-bottom: var(--s-3); }
+.kit-shelf-at { position: absolute; pointer-events: none; }
+.kit-shelf { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-evenly; pointer-events: none; }
+.kit-shelf-at.packed .kit-shelf { justify-content: flex-start; gap: 8px; padding-left: 4px; }
+.kit-shelf-hit { position: absolute; inset: 0 0 -26px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+.kit-shelf-more { position: absolute; z-index: 4; right: 0; bottom: 34%; min-width: 40px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--paper-ink); color: var(--paper); font: 700 15px/1 var(--ui); box-shadow: 1px 2px 4px rgb(0 0 0 / .45); pointer-events: auto; cursor: pointer; }
+.kit-shelf-name { position: absolute; z-index: 4; top: calc(100% + 3px); left: 50%; translate: -50% 0; padding: 5px 8px; border: 0; border-radius: var(--radius-sm); background: var(--paper-ink); color: var(--paper); font: 600 13px/1 var(--ui); white-space: nowrap; box-shadow: 1px 2px 4px rgb(0 0 0 / .4); pointer-events: auto; cursor: pointer; }
+.kit-shelf-name.first { background: var(--signal); color: var(--signal-ink); }
+.kit-shelf-name.corner { top: -4px; left: 0; translate: none; }
+.kit-first-glow { position: absolute; left: 0; right: 0; background: var(--glow); pointer-events: none; }
+.kit-first-none { position: absolute; left: 50%; translate: -50% 0; opacity: .85; }
+.kit-lip { position: absolute; z-index: 2; inset: 0; background-size: 100% 100%; opacity: .4; pointer-events: none; }
+.kit-thing { flex: none; position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+.kit-thing.drag { touch-action: none; cursor: ns-resize; }
+.kit-thing-pic { position: relative; display: block; flex: none; }
+.kit-thing-pic img, .kit-behind { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.kit-behind { filter: brightness(.86); }
+/* how full it is, in its own colors: a pale copy of the picture in smoky glass (so an empty white bottle still shows on
+   a white shelf), and the picture itself from the food's top edge down */
+.kit-glass { opacity: .17; filter: brightness(.2); }
+.kit-ghost { opacity: .36; }
+.kit-food { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='7' viewBox='0 0 28 7'%3E%3Cpath d='M0 3.5Q7 -3.5 14 3.5T28 3.5V7H0z'/%3E%3C/svg%3E"); mask: var(--wave) 0 calc(var(--y) - 6px) / 28px 7px repeat-x, linear-gradient(#000, #000) 0 var(--y) / 100% 100% no-repeat; }
+.kit-shelf .kit-thing .kit-tag { position: absolute; z-index: 4; top: calc(100% + 1px); left: 50%; translate: -50% 0; max-width: 100%; }
+.kit-thing.on .kit-tag { background: var(--signal); color: var(--signal-ink); }
+.kit-thing.on .kit-tag em { color: inherit; }
+.kit-tag em { display: block; font-style: normal; font-weight: 500; color: var(--paper-ink-2); }
+.kit-thing.on .kit-thing-pic { filter: drop-shadow(0 0 5px var(--signal)); }
+.kit-sticker { position: absolute; z-index: 3; top: -9px; right: -10px; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 2px solid var(--sticker-edge); border-radius: var(--radius-sticker); background: var(--sticker-good); color: var(--sticker-edge); font: 700 15px/1 var(--ui); white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.kit-sticker.wide { top: -20px; }
+.kit-sticker.red { background: var(--sticker-late); }
+.kit-sticker.amber { background: var(--sticker-soon); color: var(--sticker-soon-ink); }
+.kit-times { position: absolute; z-index: 3; left: -7px; bottom: 2px; display: grid; place-items: center; height: 24px; padding: 0 7px; border-radius: var(--radius-sticker); background: var(--paper-ink); color: var(--paper); font: 700 14px/1 var(--ui); box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.kit-door-pic .kit-times { bottom: 26px; }
+/* one shelf on its own page: everything on it, each with its name and how long it's good */
+.kit-shelf-page { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 30px 22px; min-height: 220px; max-width: 640px; margin: 0 auto var(--s-3); padding: 34px var(--s-3) var(--s-4); border-radius: var(--radius-md); background: var(--stage); }
+.kit-shelf-page .kit-thing { gap: 8px; }
+.kit-shelf-page .kit-tag { text-align: center; }
+/* how full: the bar on the card */
+.kit-fill { display: grid; gap: var(--s-1); padding: var(--s-2) var(--s-4) var(--s-3); }
+.kit-fill-head { display: flex; justify-content: space-between; gap: var(--s-2); }
+.kit-fill-bar { position: relative; height: 46px; border-radius: var(--radius-pill); background: var(--bg-3); box-shadow: inset 0 0 0 var(--border-w) var(--line-2); touch-action: none; cursor: pointer; }
+.kit-fill-bar[aria-disabled="true"] { cursor: default; }
+.kit-fill-food { position: absolute; inset: 0 auto 0 0; width: calc(46px + var(--at) * (100% - 46px)); border-radius: var(--radius-pill); background: var(--food); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+.kit-fill-knob { position: absolute; top: 3px; left: calc(3px + var(--at) * (100% - 46px)); width: 40px; height: 40px; border-radius: var(--radius-pill); background: var(--sticker-edge); box-shadow: 0 1px 5px rgb(0 0 0 / .5); }
+.kit-fill-marks { position: relative; display: flex; justify-content: space-between; padding: 0 8px; color: var(--text-2); font-size: 13px; }
+.kit-nothing { position: absolute; top: 36%; left: 50%; translate: -50% 0; }
+.kit-drawn .row-acts { opacity: 1; }
+.kit-drawn-head { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
+.kit-drawn-head > .sec { flex: 1; min-width: 0; margin: 0; }
+/* (in view however tall the picture is) */
+.kit-picked { position: sticky; bottom: var(--s-2); z-index: 6; max-width: 640px; margin: var(--s-2) auto 0; }
+
+/* one column: the sections in the order a phone needs them, whichever column they sit in on a wide screen. By the
+   kitchen's own width, not the window's: two columns only while each has 440px. */
+@container kit (max-width: 891px) {
+  .kit-cols, .kit-col { display: contents; }
+  .kit-tonight > .sec { margin-top: var(--sec-gap); }
+  .kit-copy, .kit-o0 { order: 0; } .kit-o1 { order: 1; } .kit-o2 { order: 2; } .kit-o3 { order: 3; } .kit-o4 { order: 4; } .kit-o5 { order: 5; } .kit-o6 { order: 6; } .kit-o7 { order: 7; } .kit-o8 { order: 8; }
+}
+@media (max-width: 700px) {
+  .kit-staple, .kit-count { min-height: 44px; }
+  .kit-putaway .kit-check, .kit-item-main { min-height: 44px; align-items: center; }
+  .kit-step { min-width: 44px; }
+  /* use soon, tonight and the week, the list, the house; a jump row on top */
+  .kit-jump { display: flex; gap: 0; overflow-x: auto; order: 0; margin: 0 -8px; } /* (the first word on the page's left edge) */
+  .kit-jump .btn { flex: none; }
+  .kit-soon-top { display: block; order: 0; border: 0; }
+  .kit-soon-top + .kit-cols .kit-drawn > :first-child { margin-top: var(--sec-gap); }
+  .kit-soon-in { display: none; }
+  .kit-o4 { order: 4; } .kit-o5 { order: 5; } .kit-o3 { order: 6; } .kit-o6 { order: 7; } .kit-o7 { order: 8; } .kit-o8 { order: 9; }
+  .kit-grid2, .kit-grid3 { grid-template-columns: 1fr; }
+  .kit-ing { grid-template-columns: 1fr 1fr; padding: var(--s-2) 0; border-top: var(--border-w) solid var(--line); }
+  .kit-ing .input:first-child { grid-column: 1 / -1; }
+  .kit-night { flex-wrap: wrap; }
+  .kit-hitem-top .kit-pic, .kit-waiting .kit-pic { width: 44px; height: 44px; }
+}
+.kit-copy { display: grid; gap: var(--s-2); }

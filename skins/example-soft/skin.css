@@ -1,0 +1,84 @@
+/* Example Soft — an example skin for the OS (docs/SKINS.md). Soft, rounded, light-first.
+   It only overrides tokens, plus a handful of rules at the bottom for the details tokens can't reach.
+   Copy the folder, rename it, change the colours and the art. Loaded after the app's own stylesheet. */
+
+/* ── dark theme (and everything that's the same in both) ── */
+:root {
+  --bg-0: #1d1a22; --bg-1: #231f29; --bg-2: #2a2531; --bg-3: #332d3b; --bg-4: #3e3748;
+  --line: #342e3d; --line-2: #4b4358;
+  --text: #f3eef6; --text-2: #d2c9d9; --text-3: #a096aa; --text-4: #766c82;
+
+  --signal: #b3a6ff; --signal-rgb: 179, 166, 255; --signal-ink: #1d1a22;
+  --signal-soft: rgba(179, 166, 255, 0.16); --signal-text: #c3b8ff;
+  --alert: #ff8098; --alert-rgb: 255, 128, 152; --alert-soft: rgba(255, 128, 152, 0.14);
+  --viz-1: #b3a6ff; --viz-2: #7fcf9a;
+
+  /* rounded system faces first, so the example ships no font files (add yours under "fonts" in skin.json) */
+  --ui: ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif;
+  --cond: var(--ui);
+  --display: var(--ui);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* sentence-case labels and headings, barely tracked */
+  --label-case: none; --label-spacing: 0.2;
+  --display-case: none; --display-spacing: 0;
+
+  /* soft shadows instead of hairlines doing all the work; the stripes become a gentle two-colour band */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --hazard: linear-gradient(90deg, var(--signal), #ff9db5);
+
+  --sticky-amber: #e7c65f; --sticky-bone: #ded6e6; --sticky-olive: #57705f; --sticky-sky: #93a9e6; --sticky-rose: #e59ab8;
+  --sticky-ink: #2b2440; --sticky-olive-ink: #f3eef6;
+  /* corners: skin.json "radius" sets --radius-sm / -md / -lg / -pill */
+}
+
+/* ── light theme ── */
+:root[data-theme="light"] {
+  --bg-0: #f4efea; --bg-1: #fdfbf9; --bg-2: #f8f3ef; --bg-3: #f0e9e3; --bg-4: #e7ded6;
+  --line: #ece4dc; --line-2: #d9ccc1;
+  --text: #2f2937; --text-2: #564c60; --text-3: #7c7186; --text-4: #a398ac;
+
+  --signal: #7561e6; --signal-rgb: 117, 97, 230; --signal-ink: #ffffff;
+  --signal-soft: rgba(117, 97, 230, 0.12); --signal-text: #5b47cf;
+  --alert: #d94c6a; --alert-rgb: 217, 76, 106; --alert-soft: rgba(217, 76, 106, 0.1);
+  --viz-1: #7561e6; --viz-2: #3f9f6b;
+
+  --shadow-1: 0 1px 2px rgba(74, 56, 110, 0.08), 0 4px 14px rgba(74, 56, 110, 0.05);
+  --shadow-2: 0 18px 48px rgba(74, 56, 110, 0.2);
+
+  --sticky-amber: #ffe08a; --sticky-bone: #f1eaf5; --sticky-olive: #cfe6d5; --sticky-sky: #cdd9fb; --sticky-rose: #fbcfe0;
+  --sticky-olive-ink: #2f2937;
+}
+
+/* ── the details tokens can't reach ── */
+.label, .table th, .ptabs button, .chip { font-family: var(--ui); }
+.label { font-size: 11.5px; font-weight: 600; }
+.chip { font-size: 11px; font-weight: 600; }
+.page-title { font-weight: 800; letter-spacing: -0.5px; }
+.sec .num { color: var(--signal-text); }
+
+/* side rows and menu items sit inside their panel instead of running edge to edge */
+.side-body .row { width: calc(100% - 12px); margin: 1px 6px; padding-left: 10px; border-radius: var(--radius-sm); }
+.side-body .row.sub { padding-left: 26px; }
+.row.selected, .palette-item.on, .cs-res.on, .sc-row.on, .motion-ver.on { background: var(--signal-soft); box-shadow: none; }
+
+/* the "you are here" marks: pills instead of bars */
+@media (min-width: 701px) { .act-btn.active::before { width: 4px; border-radius: 0 999px 999px 0; } }
+@media (max-width: 700px) { .act-btn.active::before { height: 3px; border-radius: 0 0 999px 999px; } }
+.seg button.on, .tools-tabs button.on, .jot-kind.on { background: var(--signal); border-color: var(--signal); color: var(--signal-ink); }
+.btn.primary { box-shadow: 0 2px 8px rgba(var(--signal-rgb), 0.35); }
+.needs-head, .hazard-strip { height: 4px; }
+
+/* the phone's tab bar: a rounder face is wider, so its labels go a touch smaller */
+.act-label { font-size: 9px; letter-spacing: 0; }
+/* with ten or more views on (every feature, Office included) the words can't fit a 375px phone in this face: icons only */
+@media (max-width: 420px) { .activity:has(> .act-btn:not(.act-desk):nth-child(10)) .act-label { display: none; } }
+
+/* scrollbars to match */
+::-webkit-scrollbar-thumb, :root[data-theme="light"] ::-webkit-scrollbar-thumb { background: var(--line-2); background-clip: content-box; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover, :root[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: var(--text-4); background-clip: content-box; }
+
+/* the mascot keeps its colours as a placeholder, just fainter */
+.bw-mark { opacity: 0.4; }
+.bw-mark img { filter: none; }

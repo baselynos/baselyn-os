@@ -1,0 +1,139 @@
+/* File previews (src/preview/). Every colour is one of the OS's variables, so the light theme and skins carry through;
+   the two exceptions are content: white paper behind an HTML page, and the checkerboard behind a transparent picture. */
+.pv { display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; background: var(--bg-1); color: var(--text); }
+.pv-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); flex: none; min-height: 44px; flex-wrap: wrap; }
+.pv-icon { flex: none; color: var(--text-3); }
+.pv-title { display: grid; min-width: 0; flex: 1 1 150px; line-height: 1.25; }
+.pv-title b { font: 600 14px var(--ui); color: var(--text); }
+.pv-title span { font: 400 12px var(--ui); color: var(--text-3); }
+.pv-acts { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.pv-back { flex: none; }
+.pv-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 12px; font-size: 12.5px; color: var(--text-2); background: var(--signal-soft); border-bottom: var(--border-w) solid var(--line); flex: none; }
+.pv-note.alert { background: var(--alert-soft); }
+.pv-note span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.pv-note a.btn { text-decoration: none; flex: none; }
+.pv-body { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: auto; display: flex; flex-direction: column; }
+.pv-body > * { flex: 1 1 auto; min-height: 0; min-width: 0; }
+.pv-busy { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 48px 16px; color: var(--text-3); }
+.pv-pad { padding: 22px 28px 40px; overflow: auto; }
+
+/* hosts: a Files tab fills the editor; the Library lightbox stage and the document drawer hold one each */
+.pv-tab { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-1); }
+.lightbox .stage:has(> .pv) { display: flex; align-items: stretch; padding: 18px; }
+.lightbox .stage > .pv { flex: 1; border: var(--border-w) solid var(--line); }
+.doc-drawer > .pv { flex: 1; }
+/* Keep the project visible to the left of its preview on desktop and tablet. */
+.doc-drawer.pv-project-drawer { width: min(640px, 50vw); }
+@media (max-width: 700px) {
+  .app:has(> .pv-project-drawer) { overflow: clip; }
+  .doc-drawer.pv-project-drawer { left: 0; right: auto; bottom: auto; width: 100dvw; height: 100dvh; }
+}
+
+/* text and code */
+.pv-code { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; overflow: auto; font: 12.5px/1.6 var(--mono); background: var(--bg-1); }
+.pv-code pre { margin: 0; padding: 14px 0 28px; font: inherit; }
+.pv-gutter { position: sticky; left: 0; z-index: 1; padding-left: 14px !important; padding-right: 14px !important; text-align: right; color: var(--text-4); background: var(--bg-1); border-right: var(--border-w) solid var(--line); user-select: none; }
+.pv-src { padding-left: 16px !important; padding-right: 24px !important; white-space: pre; color: var(--text); tab-size: 2; min-width: max-content; }
+.pv-src code { font: inherit; background: none; padding: 0; }
+.pv-src .hljs-comment, .pv-src .hljs-quote, .pv-src .hljs-meta { color: var(--text-3); font-style: italic; }
+.pv-src .hljs-keyword, .pv-src .hljs-selector-tag, .pv-src .hljs-built_in, .pv-src .hljs-doctag, .pv-src .hljs-name, .pv-src .hljs-section { color: var(--signal-text); }
+.pv-src .hljs-string, .pv-src .hljs-regexp, .pv-src .hljs-symbol, .pv-src .hljs-link, .pv-src .hljs-addition, .pv-src .hljs-selector-attr, .pv-src .hljs-selector-pseudo { color: color-mix(in srgb, var(--viz-2) 72%, var(--text)); }
+.pv-src .hljs-number, .pv-src .hljs-literal, .pv-src .hljs-bullet, .pv-src .hljs-deletion, .pv-src .hljs-template-variable { color: color-mix(in srgb, var(--alert) 62%, var(--text)); }
+.pv-src .hljs-title, .pv-src .hljs-title.function_, .pv-src .hljs-title.class_, .pv-src .hljs-selector-id, .pv-src .hljs-selector-class { color: var(--text); font-weight: 600; }
+.pv-src .hljs-attr, .pv-src .hljs-attribute, .pv-src .hljs-property, .pv-src .hljs-variable, .pv-src .hljs-type, .pv-src .hljs-params, .pv-src .hljs-tag { color: color-mix(in srgb, var(--signal-text) 38%, var(--text-2)); }
+.pv-src .hljs-emphasis { font-style: italic; }
+.pv-src .hljs-strong { font-weight: 700; }
+
+/* JSON tree */
+.pv-json { overflow: auto; padding-bottom: 28px; }
+.pv-j-tools { display: flex; gap: 4px; padding: 8px 12px 4px; position: sticky; top: 0; left: 0; background: var(--bg-1); z-index: 1; }
+.pv-j-tree { font-size: 12.5px; line-height: 1.65; min-width: max-content; }
+.pv-j-row { display: flex; align-items: baseline; gap: 0; width: 100%; padding-right: 24px; text-align: left; color: var(--text-2); white-space: pre; }
+.pv-j-fold { cursor: pointer; }
+.pv-j-fold:hover { background: var(--bg-3); }
+.pv-j-caret { display: inline-grid; place-items: center; width: 16px; flex: none; align-self: center; color: var(--text-3); }
+.pv-j-key { color: color-mix(in srgb, var(--signal-text) 38%, var(--text-2)); }
+.pv-j-dim { color: var(--text-4); }
+.pv-j-count { margin-left: 8px; font-size: 12px; letter-spacing: 0.4px; color: var(--text-3); }
+.pv-j-string { color: color-mix(in srgb, var(--viz-2) 72%, var(--text)); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 110ch; }
+.pv-j-number { color: color-mix(in srgb, var(--alert) 62%, var(--text)); }
+.pv-j-boolean, .pv-j-null { color: var(--signal-text); }
+.pv-j-more { color: var(--signal-text); cursor: pointer; font-size: 12px; padding-left: calc(26px + var(--pv-depth, 1) * 16px); }
+.pv-j-more:hover { text-decoration: underline; }
+
+/* a CSV as a plain table */
+.pv-tablewrap { overflow: auto; }
+.pv-table { border-collapse: collapse; font-size: 12.5px; }
+.pv-table th, .pv-table td { border: 1px solid var(--line); padding: 4px 9px; text-align: left; white-space: nowrap; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; }
+.pv-table thead th { position: sticky; top: 0; background: var(--bg-2); color: var(--text); font-weight: 600; z-index: 1; }
+.pv-table .pv-rown { position: sticky; left: 0; background: var(--bg-2); color: var(--text-4); font: 12px var(--label-font); text-align: right; }
+.pv-tablemore { padding: 10px 12px 24px; font-size: 12px; color: var(--text-3); }
+
+/* pictures, video, audio */
+.pv-image { display: flex; overflow: auto; padding: 16px; cursor: zoom-in; background: var(--bg-0); }
+.pv-image img { margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; border: var(--border-w) solid var(--line); flex: none;
+  background: repeating-conic-gradient(#d9d9d9 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px; }
+.pv-image.zoom { cursor: zoom-out; }
+.pv-image.zoom img { max-width: none; max-height: none; }
+.pv-media { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; background: var(--bg-0); overflow: hidden; }
+.pv-media video { max-width: 100%; max-height: 100%; min-height: 0; border: var(--border-w) solid var(--line); background: #000; }
+.pv-media.audio { color: var(--text-3); }
+.pv-media audio { width: min(520px, 100%); }
+
+/* an HTML page: white paper unless the page says otherwise */
+.pv-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--paper); }
+.pv-device-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px;
+  border-bottom: var(--border-w) solid var(--line); flex: none; }
+.pv-device-size { margin-inline-start: 6px; color: var(--text-2); font: 12px var(--label-font); }
+.pv-html-stage, .pv-html-window, .pv-html-viewport { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.pv-html-stage.device { --pv-bezel: 7px; display: grid; place-items: center; overflow: clip; padding: calc(18px + var(--pv-bezel)); background: var(--bg-0); }
+.pv-html-stage.device .pv-html-window { overflow: clip; box-sizing: content-box; border: var(--pv-bezel) solid var(--bg-3);
+  border-radius: 28px; box-shadow: 0 0 0 1px var(--line), var(--shadow-2); }
+.pv-html-stage.device .pv-html-viewport { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
+
+/* Office viewers fill the pane and scroll inside themselves */
+.pv-body > .of-view { overflow: auto; }
+
+/* the card for anything without a viewer */
+.pv-cardwrap { display: grid; place-items: center; padding: 28px 16px; overflow: auto; }
+.pv-card { display: grid; gap: var(--s-3); justify-items: center; width: min(460px, 100%); text-align: center; }
+.pv-card-icon { color: var(--text-3); }
+.pv-card-name { font: 700 15px var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.pv-card-note { font-size: 12.5px; color: var(--text-2); max-width: 44ch; }
+.pv-kv { display: grid; gap: 5px; margin: 4px 0 0; width: 100%; text-align: left; }
+.pv-kv > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: var(--s-3); font-size: 13px; }
+.pv-kv dt { color: var(--text-3); }
+.pv-kv dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.pv-card-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+.pv-card-acts a.btn { text-decoration: none; }
+
+.pv-phone-only { display: none; }
+/* an agent's Office file in a chat that the OS can't reach */
+.doc-card.off { cursor: default; opacity: 0.75; }
+.doc-card.off:hover { border-color: var(--line-2); color: var(--text-2); }
+
+/* phones: the preview is the whole screen, with Back in its header */
+@media (max-width: 700px) {
+  .pv-tab { position: fixed; z-index: 60; padding-top: var(--safe-top); padding-bottom: env(safe-area-inset-bottom); }
+  .pv-phone-only { display: inline-flex; }
+  .pv-head { padding: 6px 8px; gap: 4px 6px; }
+  .pv-title { flex-basis: 120px; }
+  .pv-acts > * { flex: none; }
+  .pv-pad { padding: 16px 16px 32px; }
+  .pv-code { font-size: 12px; }
+  .pv-gutter { padding-left: 8px !important; padding-right: 8px !important; }
+  .pv-src { padding-left: 10px !important; }
+  .pv-image { padding: 8px; }
+  .pv-kv > div { grid-template-columns: 64px minmax(0, 1fr); }
+  .lightbox:has(.stage > .pv) { grid-template-rows: minmax(0, 1fr); }
+  .lightbox .stage:has(> .pv) { padding: 0; }
+  .lightbox .stage > .pv { border: 0; }
+  .lightbox:has(.stage > .pv) > aside { display: none; }
+  .lightbox.pv-details:has(.stage > .pv) > aside { display: flex; position: fixed; left: 0; right: 0; bottom: 0; max-height: 70dvh; z-index: 2; box-shadow: var(--shadow-2, 0 -12px 34px rgba(0, 0, 0, 0.45)); }
+}
+/* ── Corners, resting shadows and label case: the skin's tokens (docs/SKINS.md). Every one is 0 / none / uppercase in
+   the built-in look, so this block changes nothing there. An HTML page and a sheet of paper keep square corners. ── */
+
+.pv-image img, .pv-media video { border-radius: var(--radius-md); }
+.pv-j-fold { border-radius: var(--radius-sm); }
+@media (min-width: 701px) { .lightbox .stage > .pv { border-radius: var(--radius-lg); overflow: hidden; } }

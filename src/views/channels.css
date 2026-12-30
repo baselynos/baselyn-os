@@ -1,0 +1,126 @@
+/* Crew → Channels (src/views/channels.tsx). Only the OS's own tokens: no new colours, so every skin and both themes
+   draw it. The feed borrows the room's message styles (styles.css, "Crew → Rooms"); what's here is the channel's own. */
+
+/* ── side panel ── */
+/* a section of channels: a quiet heading that folds, its + beside it */
+.ch-cat { display: flex; align-items: center; gap: 2px; padding: 8px 8px 2px 12px; min-width: 0; }
+/* (its heading is the shared FoldButton, quiet: components/ui.tsx) */
+.ch-cat-name { min-width: 0; }
+.ch-cat-add { flex: none; width: 22px; height: 22px; opacity: 0; }
+.ch-cat:hover .ch-cat-add, .ch-cat-add:focus-visible { opacity: 1; }
+@media (hover: none) { .ch-cat-add { opacity: 1; } } /* a finger has no hover: the + is there from the start */
+.ch-row { padding-left: 24px; }
+.ch-row .ch-hash { flex: none; color: var(--text-4); }
+.ch-row.unread { color: var(--text); }
+.ch-row.unread .ellipsis { font-weight: 600; }
+.ch-row.selected .ch-hash, .ch-row.unread .ch-hash { color: var(--text-2); }
+.row .count.ch-unread, .ch-cat-toggle .count.ch-unread { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font: 500 12px/1 var(--label-font); }
+.ch-unread .cm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); flex: none; }
+:root[data-theme="light"] .ch-unread .cm-dot { background: var(--signal-text); } /* Signal Yellow on paper is too faint for a dot this small */
+.ch-needs-word { color: var(--signal-text); }
+.ch-note { cursor: default; font-size: 12px; }
+/* the Unread filter beside the heading: a labelled button; the heading gives way first */
+.ch-filter { margin-right: 2px; padding: 0 8px; gap: 4px; flex: none; white-space: nowrap; }
+.side-section:has(> .ch-filter) .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ── a channel ── */
+.ch-view { container: ch-view / inline-size; }
+/* the header (ToolHead): the name, and on one quiet line what it's for and who answers */
+.ch-name svg { color: var(--text-3); vertical-align: -2px; }
+.ch-top.studio-top { flex-wrap: nowrap; }
+.ch-top > .tool-head-title { flex: 1 1 0; }
+.ch-top > .grow { display: none; }
+.ch-top .tool-sub { display: flex; gap: var(--s-1); min-width: 0; }
+.ch-topic { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-agent { flex: none; }
+.ch-topic + .ch-agent::before { content: "· "; }
+/* a channel's settings take the whole pane while they're open: the feed and the box are put away, not cut across */
+.ch-settings { flex: 1; min-height: 0; overflow: auto; padding: 16px 16px 16px; background: var(--bg-2); }
+.ch-view > .studio-grid[hidden], .ch-view > .ch-composer[hidden] { display: none; }
+.ch-settings .ch-fields, .ch-settings .ch-actions { max-width: 860px; }
+.ch-fields { margin: 0; }
+.ch-in { width: 260px; max-width: 100%; }
+.ch-in.wide { width: 420px; }
+.ch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.ch-actions .grow { flex: 1; }
+.ch-actions.end { justify-content: flex-end; }
+.ch-address { font-size: 12px; color: var(--text-3); }
+
+/* the feed: yours at the right in your colour, an agent's plain with their face, an answer under what it answers */
+.ch-log { gap: var(--s-5); }
+.ch-earlier { justify-self: center; }
+.ch-post { grid-template-columns: minmax(0, 1fr); }
+.ch-post .room-body { overflow-wrap: anywhere; }
+.ch-post .room-msg-head { min-width: 0; }
+.ch-when { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.ch-more { width: 24px; height: 24px; }
+.ch-needs-you { display: inline-flex; align-items: center; gap: 6px; font: 600 13px/1.3 var(--ui); color: var(--signal-text); }
+.ch-title { padding-left: 30px; font: 600 15px/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.ch-links { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); padding-left: 30px; }
+.ch-link { display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; min-height: 28px; padding: 0 var(--s-3); border-radius: var(--radius-pill); background: var(--bg-3); color: var(--text-2); font-size: 13px; text-decoration: none; }
+.ch-link:hover { color: var(--text); background: var(--bg-4); }
+.ch-link svg { flex: none; }
+.ch-link.withheld, .ch-link.withheld:hover { color: var(--text-3); background: none; cursor: default; }
+.ch-newline { display: flex; align-items: center; gap: var(--s-2); color: var(--signal-text); font: 600 12px/1 var(--ui); }
+.ch-newline::before, .ch-newline::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+/* the agent's side of a message: who, where the chat stands, what it said back */
+.ch-thread { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); width: 100%; margin-top: var(--s-3); min-width: 0; }
+.ch-post:not(.me) > .ch-thread { margin-top: 0; }
+.ch-thread-head { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 28px; }
+.ch-thread-head .portrait.sm { width: 22px; height: 22px; flex: none; }
+.ch-thread-head .row-acts { margin-left: auto; }
+.ch-thread-who { min-width: 0; font: 600 14px/1.3 var(--ui); color: var(--text); }
+.ch-thread .chat-mark { font: 400 12px/1.3 var(--ui); }
+.ch-thread > .ch-quiet, .ch-thread > .ch-working { padding-left: 30px; }
+.ch-quiet { margin: 0; color: var(--text-3); font-size: 13px; }
+/* a chat put on the channel: the one thing here that's a card, since all of it is somewhere else */
+.ch-thread.filed { margin: 0; padding: var(--s-2) var(--s-3); border: var(--border-w) solid var(--line); border-radius: var(--radius-md); background: var(--bg-2); text-align: left; }
+
+/* the box: who it goes to, in words, before Send */
+.ch-composer > .composer-box { max-width: 860px; margin-inline: auto; }
+.ch-replying { display: flex; align-items: center; gap: 6px; padding: 8px 8px 0 12px; color: var(--text-2); font-size: 12px; min-width: 0; }
+.ch-replying .icon-btn { margin-left: auto; flex: none; }
+.ch-pick { max-width: 150px; }
+.ch-goes { flex: 0 1 auto; min-width: 0; color: var(--text-3); font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── catch up ── */
+.ch-catch .title svg { color: var(--text-3); vertical-align: -1px; }
+/* a channel's chats with something new: under its row, in line with its words */
+.ch-catch-chat { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 40px; padding: 0 var(--s-3) 0 36px; border-top: var(--border-w) solid var(--line); font: 400 14px/1.4 var(--ui); color: var(--text-2); text-align: left; }
+.ch-catch-chat > .ellipsis { flex: 1; min-width: 0; }
+.ch-catch-chat:hover { background: var(--bg-3); color: var(--text); }
+.ch-catch-chat.needs-you { color: var(--signal-text); }
+.ch-archived { margin-top: var(--sec-gap); display: grid; justify-items: start; gap: var(--s-2); }
+.ch-archived > .panel { width: 100%; }
+
+/* the room a channel has, not the window's (the side panel takes its share): a narrow pane gives the words
+   about where a message goes a line of their own */
+@container ch-view (max-width: 900px) {
+  /* who it goes to: a line of its own above the buttons, so Send stays beside them */
+  .ch-goes { order: -1; flex: 1 0 100%; text-align: left; white-space: normal; padding: 0 4px 2px; }
+}
+/* settings in a narrow pane (an iPad upright, a phone): each row stacks, and its control takes the row's width */
+@container ch-view (max-width: 760px) {
+  .ch-settings .set-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
+  /* (the words beside a control are as tall as they are: the shared row gives them a width to grow from, which stacked would be a height) */
+  .ch-settings .set-row:has(> .set-ctl) > :not(.set-ctl) { flex: none; }
+  .ch-settings .ch-in, .ch-settings .ch-in.wide { width: 100%; }
+  .ch-settings .ch-switch { align-self: flex-start; }
+}
+@container ch-view (max-width: 560px) {
+  .ch-title, .ch-links, .ch-thread .room-body, .ch-post:not(.me) > .room-body, .ch-thread > .ch-quiet, .ch-thread > .ch-working { padding-left: 0; }
+}
+
+/* a finger's size: every control here at least 36 tall */
+@media (pointer: coarse) {
+  .ch-catch-chat { min-height: 44px; }
+  .ch-cat-add, .ch-more { width: 36px; height: 36px; }
+  .ch-link { min-height: 36px; }
+}
+@media (max-width: 700px) {
+  .ch-settings { padding: 12px 12px; }
+  .ch-in, .ch-in.wide { width: 100%; }
+}
+
+/* corners: all 0 in the built-in look; a skin's own radii apply */
+.ch-filter { border-radius: var(--radius-sm, 0); }

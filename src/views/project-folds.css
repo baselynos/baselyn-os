@@ -1,0 +1,10 @@
+/* A project page's rows that open in place (src/views/project-folds.tsx): inside one .panel, a line between them. */
+.pj-fold { min-width: 0; scroll-margin-top: var(--s-4); }
+.pj-fold + .pj-fold { border-top: var(--border-w) solid var(--line); }
+.pj-fold-head { display: flex; }
+.pj-fold-head > .pj-fold-top { gap: var(--s-2); min-height: var(--row-min); padding: var(--s-2) var(--s-4); }
+.pj-fold-head > .pj-fold-top:hover { background: var(--bg-3); }
+.pj-fold-head > .pj-fold-top:hover :is(.label, .fold-chev) { color: inherit; }
+.pj-fold-head .fold-label { font: 600 14px/1.3 var(--ui); letter-spacing: 0; text-transform: none; color: var(--text); }
+.pj-fold-head .fold-count { font: 400 13px/1.3 var(--ui); color: var(--text-3); }
+.pj-fold-in { min-width: 0; }

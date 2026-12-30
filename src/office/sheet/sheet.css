@@ -1,0 +1,320 @@
+/* The spreadsheet editor (src/office/sheet/). Colours are the OS's variables, so a skin or the light theme carries
+   through; the only literal colours on the grid are the ones a person picked for a cell (that's data). Prefix: sh-. */
+.sh-root { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-1); }
+.sh-root.ro { height: 100%; }
+
+/* toolbar */
+.sh-toolbar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px 10px; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); }
+.sh-tb-glyph { font: 700 16px/1 var(--ui); margin-top: -6px; }
+.sh-pick { display: inline-flex; align-items: center; height: 26px; border: var(--border-w) solid var(--line); background: var(--bg-1); border-radius: var(--radius-sm); }
+.sh-pick:focus-within { border-color: var(--signal); }
+.sh-pick-in { min-width: 0; width: 100%; height: 100%; padding: 0 4px 0 6px; border: 0; outline: none; background: transparent; color: var(--text); font: 400 12px/1 var(--ui); }
+.sh-pick > .icon-btn { flex: none; width: 18px; }
+.sh-pick.sh-font { width: 132px; }
+.sh-pick.sh-size { width: 52px; }
+.sh-root.painting .sh-scroll { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='white' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M18.4 2.6a2 2 0 0 1 3 3L14 13l-3-3z'/%3E%3Cpath d='M10 11l3 3-1 3c-1.5 1.5-5 3-9 3 1-1 2-3 2-5 0-2 2-4 5-4z'/%3E%3C/svg%3E") 2 18, copy; }
+.sh-ink { position: relative; }
+.sh-ink i { position: absolute; left: 5px; right: 5px; bottom: 1px; height: 3px; }
+.sh-ink i.none { border: 1px solid var(--text-4); background: none; }
+.sh-sep { width: 1px; height: 18px; margin: 0 5px; background: var(--line-2); flex: none; }
+.select.sm.sh-format { width: 104px; }
+.sh-more-btn { margin-left: 4px; }
+
+/* formula bar */
+.sh-fx { flex: none; display: flex; align-items: center; gap: 0; border-bottom: var(--border-w) solid var(--line); background: var(--bg-1); min-height: 28px; }
+.sh-name { flex: none; width: 76px; height: 28px; padding: 0 6px; text-align: center; font-size: 12px; color: var(--text-2); background: transparent; border: 0; border-right: 1px solid var(--line); outline: none; }
+.sh-name:focus { background: var(--bg-2); color: var(--text); box-shadow: inset 0 -1px 0 var(--signal); }
+.sh-name-more { width: 18px; }
+.sh-fx-mark { flex: none; padding: 0 8px; border-left: 1px solid var(--line); font-size: 12px; font-style: italic; color: var(--text-4); }
+.sh-fx-input { flex: 1; min-width: 0; height: 28px; padding: 0 6px; border: 0; outline: none; background: transparent; color: var(--text); font: 400 13px/1 var(--ui); }
+.sh-fx-input:focus { background: var(--bg-2); box-shadow: inset 0 -1px 0 var(--signal); }
+.sh-fx .icon-btn { flex: none; }
+
+/* notices */
+.sh-notes { align-items: flex-start; }
+.sh-notes ul { margin: 4px 0 2px; padding-left: 18px; }
+.sh-notes li { margin: 1px 0; }
+
+/* the grid */
+.sh-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--bg-1); user-select: none; -webkit-user-select: none; touch-action: pan-x pan-y; overscroll-behavior: contain; cursor: cell; }
+.sh-scroll.ro { cursor: default; }
+.sh-sizer { position: relative; }
+.sh-layer { position: sticky; height: 0; }
+.sh-layer.top { top: 0; z-index: 4; }
+.sh-layer.left { left: 0; width: 0; z-index: 4; }
+.sh-layer.corner { left: 0; top: 0; width: 0; z-index: 6; }
+.sh-body { position: absolute; left: 0; top: 0; z-index: 1; }
+.sh-back, .sh-head, .sh-side, .sh-corner { position: absolute; left: 0; top: 0; box-sizing: border-box; }
+.sh-back { background: var(--bg-1); }
+.sh-head, .sh-side, .sh-corner { background: var(--bg-2); }
+.sh-head { border-bottom: 1px solid var(--line); }
+.sh-side { border-right: 1px solid var(--line); }
+.sh-corner { border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); cursor: pointer; }
+.sh-ch, .sh-rh { position: absolute; box-sizing: border-box; display: grid; place-items: center; font: 500 12px/1 var(--label-font); color: var(--text-3); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; }
+.sh-ch { top: 0; height: 24px; }
+.sh-rh { left: 0; }
+.sh-ch.on, .sh-rh.on { background: var(--bg-3); color: var(--text); }
+.sh-ch.on { box-shadow: inset 0 -2px 0 var(--signal); }
+.sh-rh.on { box-shadow: inset -2px 0 0 var(--signal); }
+.sh-ch.all, .sh-rh.all { background: var(--signal-soft); color: var(--signal-text); box-shadow: none; }
+.sh-ch.gap::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: var(--signal); opacity: 0.7; }
+.sh-rh.gap::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--signal); opacity: 0.7; }
+.sh-grip { position: absolute; z-index: 2; }
+.sh-grip.c { right: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; }
+.sh-grip.r { left: 0; bottom: -3px; width: 100%; height: 6px; cursor: row-resize; }
+.sh-cf-bar { position: absolute; top: 3px; bottom: 3px; pointer-events: none; }
+.sh-cf-axis { position: absolute; top: 2px; bottom: 2px; width: 0; border-left: 1px dashed; pointer-events: none; }
+.sh-cf-icon { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.sh-line { position: absolute; background: var(--line); pointer-events: none; }
+.sh-cell { position: absolute; box-sizing: border-box; display: flex; padding: 2px 5px 3px; overflow: hidden; white-space: nowrap; font: 400 13px/1.3 var(--ui); font-variant-numeric: tabular-nums; color: var(--text); pointer-events: none; }
+.sh-cell .sh-t { position: relative; }
+.sh-cell.wrap { white-space: pre; } /* (its lines are laid out by textlayout.ts, one .sh-wline each) */
+.sh-cell .sh-wline { display: block; position: static; }
+.sh-cell.wrap .sh-t { width: 100%; }
+.sh-cell.over { overflow: visible; z-index: 1; }
+.sh-cell.over .sh-t { display: flex; align-self: stretch; overflow: hidden; margin: -2px 0 -2px; padding: 2px 3px 2px 0; background: var(--bg-1); flex: none; }
+.sh-spark { position: absolute; pointer-events: none; z-index: 1; overflow: visible; }
+.sh-bd { position: absolute; box-sizing: border-box; pointer-events: none; z-index: 2; }
+.sh-sel, .sh-act, .sh-ants, .sh-point { position: absolute; box-sizing: border-box; pointer-events: none; }
+.sh-sel { z-index: 3; background: var(--signal-soft); border: 1px solid var(--signal); }
+.sh-act { z-index: 4; border: 2px solid var(--signal); }
+.sh-ants { z-index: 4; border: 1px dashed var(--signal); background: none; }
+.sh-point { z-index: 4; border: 1px dashed var(--signal-text); background: var(--signal-soft); }
+.sh-sel.nt, .sh-act.nt, .sh-ants.nt, .sh-point.nt { border-top-width: 0; }
+.sh-sel.nb, .sh-act.nb, .sh-ants.nb, .sh-point.nb { border-bottom-width: 0; }
+.sh-sel.nl, .sh-act.nl, .sh-ants.nl, .sh-point.nl { border-left-width: 0; }
+.sh-sel.nr, .sh-act.nr, .sh-ants.nr, .sh-point.nr { border-right-width: 0; }
+.sh-handle { position: absolute; z-index: 5; width: 9px; height: 9px; box-sizing: border-box; background: var(--signal); border: 1px solid var(--bg-1); cursor: crosshair; }
+.sh-editor { position: absolute; z-index: 7; box-sizing: border-box; display: block; margin: 0; padding: 2px 5px; border: 2px solid var(--signal); outline: none; resize: none; overflow: hidden; white-space: pre; background: var(--bg-1); color: var(--text); font: 400 13px/17px var(--ui); cursor: text; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.sh-fbtn { position: absolute; z-index: 3; width: 17px; height: 17px; padding: 0; display: grid; place-items: center; background: var(--bg-3); border: 1px solid var(--line-2); color: var(--text-2); cursor: pointer; }
+.sh-fbtn:hover { border-color: var(--signal); color: var(--text); }
+.sh-fbtn.on { background: var(--signal); border-color: var(--signal); color: var(--signal-ink); }
+.sh-frz { position: absolute; background: var(--text-4); pointer-events: none; }
+.sh-frz.h { left: 0; height: 1px; }
+.sh-frz.v { top: 0; width: 1px; }
+.sh-guide { position: absolute; z-index: 9; background: var(--signal); pointer-events: none; }
+.sh-guide.col { top: 0; width: 1px; }
+.sh-guide.row { left: 0; height: 1px; }
+.sh-trap { position: sticky; left: 0; top: 0; display: block; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; resize: none; pointer-events: none; overflow: hidden; }
+
+/* sheet tabs and the selection's totals */
+.sh-foot { flex: none; display: flex; align-items: stretch; min-height: 28px; border-top: var(--border-w) solid var(--line); background: var(--bg-0); }
+.sh-tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.sh-tabs::-webkit-scrollbar { display: none; }
+.sh-tab { flex: none; max-width: 190px; height: 28px; padding: 0 13px; display: flex; align-items: center; font: 500 12px/1 var(--ui); color: var(--text-3); border-right: var(--border-w) solid var(--line); cursor: pointer; }
+.sh-tab:hover { color: var(--text-2); background: var(--bg-2); }
+.sh-tab.on { background: var(--bg-1); color: var(--text); position: relative; }
+.sh-tab.hid { font-style: italic; opacity: 0.6; }
+/* the "on" bar: edge to edge on a square tab, a short pill inside a rounded one */
+.sh-tab.on::before { content: ""; position: absolute; left: min(9px, var(--radius-sm)); right: min(9px, var(--radius-sm)); top: 0; height: 2px; background: var(--signal); border-radius: 0 0 var(--radius-pill) var(--radius-pill); pointer-events: none; }
+.sh-tab.drop { box-shadow: inset 2px 0 0 var(--signal); }
+.sh-tab-add { flex: none; width: 28px; height: 28px; }
+.sh-stats { flex: none; display: flex; align-items: center; gap: 14px; padding: 0 12px; font-size: 12px; letter-spacing: calc(0.4px * var(--label-spacing)); color: var(--text-3); white-space: nowrap; border-left: var(--border-w) solid var(--line); }
+.sh-stats b { font-weight: 600; color: var(--text); }
+
+/* popovers */
+/* a sheet pop-up is the shared Popover (parts.tsx Pop, width="fit"): this is its inside and how wide it may grow */
+.popover.sh-form { padding: 10px; }
+.popover.sh-form:not(.sheet) { max-width: min(320px, calc(100vw - 16px)); }
+:root[data-theme="light"] .sh-editor { box-shadow: 0 4px 14px rgba(40, 32, 18, 0.16); }
+.sh-pop-title { margin-bottom: 8px; }
+.popover.sh-form.wide:not(.sheet) { max-width: min(560px, calc(100vw - 16px)); }
+.sh-pop-row { display: flex; align-items: center; gap: 6px; }
+.sh-swatches { display: grid; grid-template-columns: repeat(8, 24px); gap: 4px; margin-bottom: 10px; }
+.sh-swatch { width: 24px; height: 24px; border: var(--border-w) solid var(--line-2); background: var(--swatch); cursor: pointer; }
+.sh-swatch:hover, .sh-swatch.on { outline: 2px solid var(--signal); outline-offset: 1px; }
+.sh-custom { position: relative; overflow: hidden; cursor: pointer; }
+.sh-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sh-filter { display: grid; gap: 8px; width: 268px; max-width: 100%; }
+.input.sm.sh-wide { width: 100%; }
+.sh-values { max-height: 216px; overflow: auto; border: var(--border-w) solid var(--line); background: var(--bg-1); }
+.sh-values.off { opacity: 0.45; }
+.sh-value { display: flex; align-items: center; gap: 7px; padding: 4px 8px; font-size: 12.5px; cursor: pointer; }
+.sh-value:hover { background: var(--bg-3); }
+.sh-value input { accent-color: var(--signal); flex: none; }
+.sh-more { padding: 6px 8px; font-size: 12px; }
+
+/* phones: the grid scrolls by touch, the formula bar is where you type, the rest of the toolbar is one menu */
+@media (max-width: 700px) {
+  .sh-toolbar { flex-wrap: nowrap; padding: 4px 8px; overflow-x: auto; }
+  .sh-toolbar > * { flex: none; }
+  .sh-name { width: 56px; padding: 0 4px; }
+  .sh-fx, .sh-fx-input, .sh-name { min-height: 34px; height: 34px; line-height: 34px; }
+  .sh-fx-input, .sh-name:focus { font-size: 16px; } /* iOS zooms the page for anything smaller */
+  .sh-foot { flex-wrap: wrap; }
+  .sh-stats { width: 100%; order: -1; min-height: 22px; border-left: 0; border-bottom: var(--border-w) solid var(--line); overflow-x: auto; }
+  .sh-tab, .sh-tab-add { height: 32px; }
+  .sh-filter, .sh-cf, .sh-cf-list { width: 100%; }
+  .sh-swatches { grid-template-columns: repeat(8, 1fr); }
+  .sh-swatch { width: 100%; height: 30px; }
+}
+/* ── Corners, resting shadows and label case: the skin's tokens (docs/SKINS.md). Every one is 0 / none / uppercase in
+   the built-in look, so this block changes nothing there. The grid itself stays square. ── */
+.sh-values { border-radius: var(--radius-sm); }
+.sh-ink i { border-radius: var(--radius-pill); }
+.sh-swatch, .sh-fbtn { border-radius: min(6px, var(--radius-sm)); }
+.sh-tab { border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+
+/* conditional formatting: the rule editor and the rules list */
+.sh-cf { display: flex; flex-direction: column; gap: 8px; width: 380px; max-width: 100%; }
+.sh-cf-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.sh-cf-num { width: 64px; }
+.sh-cf-sample { padding: 6px 10px; border: 1px solid var(--line-2); font: 400 13px/1.3 var(--ui); text-align: center; }
+.sh-cf-err { color: var(--alert, #d93025); font-size: 12px; }
+.sh-cf-icons { display: flex; align-items: center; gap: 6px; }
+.sh-cf-icons .sh-cf-icon, .sh-cf-sw.icons .sh-cf-icon { position: static; transform: none; }
+.sh-cf-list { width: 540px; }
+.sh-cf-rows { max-height: 320px; overflow: auto; border: 1px solid var(--line); }
+.sh-cf-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.sh-cf-row:last-child { border-bottom: 0; }
+.sh-cf-sw { flex: none; width: 46px; height: 18px; display: grid; place-items: center; font: 400 12px/1 var(--ui); font-style: normal; border: 1px solid var(--line-2); }
+.sh-cf-sw.icons { display: flex; gap: 1px; border: 0; }
+.sh-cf-where { flex: none; max-width: 120px; font-size: 12px; }
+
+/* data validation: the list arrow, the input message, the alert, the choices */
+/* the list arrow sits on the grid beside the cell, as tall as the row: placed here, drawn by the shared IconButton, and filled so the
+   cell under it doesn't show through */
+.sh-dv-at { position: absolute; z-index: 6; width: 18px; min-width: 18px; background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.sh-dv-hint { position: absolute; z-index: 7; max-width: 240px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; background: #FFFFE1; color: #15181C; border: 1px solid #8A8A6A; font: 400 12px/1.35 var(--ui); white-space: pre-wrap; pointer-events: none; box-shadow: var(--shadow-1, 0 2px 8px rgba(0, 0, 0, 0.25)); }
+.sh-dv-alert { display: flex; flex-direction: column; gap: 8px; width: 320px; max-width: 100%; }
+.sh-dv-title { font-size: 13px; }
+.sh-dv-title.stop { color: var(--alert, #d93025); }
+.sh-dv-title.warning { color: var(--signal-text); }
+.sh-dv-msg { font-size: 12.5px; white-space: pre-wrap; }
+.sh-dv-list { display: flex; flex-direction: column; min-width: 200px; max-height: 260px; overflow: auto; }
+.sh-dv-item { text-align: left; padding: 5px 8px; font: 400 12.5px/1.2 var(--ui); color: var(--text); background: none; border: 0; cursor: pointer; }
+.sh-dv-item:hover, .sh-dv-item.on { background: var(--bg-3); }
+.sh-dv-item.on { box-shadow: inset 2px 0 0 var(--signal); }
+.sh-dv-part { display: flex; flex-direction: column; gap: 5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sh-dv-text { min-height: 52px; resize: vertical; font: 400 12.5px/1.35 var(--ui); }
+
+/* notes and comment threads: the corner marks, the box on hover, the editors */
+.sh-mark { position: absolute; z-index: 2; width: 0; height: 0; border-style: solid; border-width: 0 6px 6px 0; pointer-events: none; }
+.sh-mark.note { border-color: transparent #D63B3B transparent transparent; }
+.sh-mark.thread { border-color: transparent #8B5CF6 transparent transparent; }
+.sh-note-pop { position: absolute; z-index: 8; width: max-content; max-width: 260px; padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; background: #FFFFE1; color: #15181C; border: 1px solid #8A8A6A; font: 400 12px/1.4 var(--ui); white-space: pre-wrap; pointer-events: none; box-shadow: var(--shadow-1, 0 2px 8px rgba(0, 0, 0, 0.25)); }
+.sh-note-ed, .sh-thread { display: flex; flex-direction: column; gap: 8px; width: 320px; max-width: 100%; }
+.sh-thread { width: 400px; }
+.sh-note-text { min-height: 84px; resize: vertical; font: 400 13px/1.4 var(--ui); }
+.sh-thread-items { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow: auto; }
+.sh-thread-item { padding: 6px 8px; background: var(--bg-1); border: 1px solid var(--line); font-size: 12.5px; }
+.sh-thread-item.reply { margin-left: 14px; }
+.sh-thread-text { white-space: pre-wrap; margin-top: 3px; }
+@media (max-width: 700px) { .sh-note-ed, .sh-thread { width: 100%; } }
+
+/* the Name Manager */
+.sh-name-go { text-align: left; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; font: inherit; }
+.sh-name-go:hover b { text-decoration: underline; }
+.sh-name-ref { flex: none; width: 150px; font-size: 12px; }
+.sh-name-scope { flex: none; width: 70px; font-size: 12px; }
+.sh-name-val { flex: none; width: 76px; font-size: 12px; text-align: right; }
+.sh-cf-row.on { background: var(--bg-3); }
+
+/* charts, pictures and shapes over the cells */
+.sh-item { position: absolute; z-index: 5; box-sizing: border-box; cursor: move; }
+.sh-item.other { border: 1px dashed var(--line-2); cursor: default; display: grid; place-items: center; }
+.sh-item.on { outline: 2px solid var(--signal); outline-offset: 1px; }
+.sh-item img { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.sh-item-h { position: absolute; width: 9px; height: 9px; background: var(--bg-1); border: 2px solid var(--signal); box-sizing: border-box; z-index: 1; }
+.sh-item-h.nw { left: -6px; top: -6px; cursor: nwse-resize; } .sh-item-h.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.sh-item-h.ne { right: -6px; top: -6px; cursor: nesw-resize; } .sh-item-h.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.sh-chart-svg { display: block; }
+.sh-shapes { position: relative; pointer-events: none; }
+.sh-shape { position: absolute; }
+.sh-shape svg { position: absolute; inset: 0; overflow: visible; }
+.sh-shape-text { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; font-family: var(--ui); line-height: 1.2; color: #000; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sh-shape-text.nowrap { white-space: pre; overflow: visible; }
+.sh-item.other:has(.sh-shapes) { border: 0; display: block; }
+.sh-item-note { font: 400 12px/1.3 var(--ui); color: var(--text-3); text-align: center; padding: 6px; }
+
+/* Excel tables: Format as a table, the table panel and its style gallery (a swatch is paper: white, as Excel shows it) */
+.sh-table { width: 520px; }
+.sh-tflags { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 8px; }
+.sh-tflags .sh-value { padding: 3px 4px; }
+.sh-tgallery { max-height: 236px; overflow: auto; border: var(--border-w) solid var(--line); background: var(--bg-1); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.sh-tgroup { font-size: 12px; margin: 0 0 4px 2px; }
+.sh-tgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } /* seven to a row, as each family is: Light 1–7, 8–14… */
+.sh-tstyle { padding: 3px; background: none; border: 1px solid transparent; cursor: pointer; display: grid; place-items: center; }
+.sh-tstyle:hover { border-color: var(--line-2); }
+.sh-tstyle.on { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.sh-tswatch { display: grid; grid-template-columns: repeat(4, 11px); grid-auto-rows: 7px; background: #fff; }
+.sh-tswatch i { display: grid; place-items: center; box-sizing: border-box; font-style: normal; }
+.sh-tswatch b { display: block; width: 6px; height: 1.5px; }
+@media (max-width: 700px) { .sh-table { width: 100%; } .sh-tflags { grid-template-columns: 1fr; } }
+.sh-tstyle, .sh-tgallery { border-radius: var(--radius-sm); }
+/* a number format's "*" fill: the text on either side, the fill character repeated between (white-space kept) */
+.sh-tfill { display: flex; width: 100%; white-space: pre; }
+.sh-tfill > span { flex: none; }
+.sh-tfill > i { flex: 1 1 0; min-width: 0; overflow: hidden; font-style: normal; white-space: nowrap; }
+
+/* page setup */
+.sh-print { width: 540px; }
+.sh-print-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sh-print-hint { font-size: 12px; }
+@media (max-width: 700px) { .sh-print { width: 100%; } .sh-print-row { grid-template-columns: 1fr; } }
+/* a dynamic array's block (Excel's blue spill outline), and its formula shown dimmed on a spilled value */
+.sh-spill { position: absolute; box-sizing: border-box; pointer-events: none; z-index: 4; border: 1px solid #4472c4; }
+.sh-spill.nt { border-top-width: 0; } .sh-spill.nb { border-bottom-width: 0; } .sh-spill.nl { border-left-width: 0; } .sh-spill.nr { border-right-width: 0; }
+.sh-fx-input.spilled { color: var(--text-3); }
+.sh-find { width: 440px; max-width: calc(100vw - 32px); }
+.sh-find-status { font-size: 12px; }
+.sh-data { width: 460px; max-width: calc(100vw - 32px); }
+.sh-data-by { width: 56px; flex: none; }
+.sh-data-cols { max-height: 220px; overflow: auto; }
+.icon-btn.sh-sort-more { width: 16px; margin-left: -4px; }
+.sh-numfmt { width: 560px; max-width: calc(100vw - 32px); }
+.sh-numfmt-body { display: flex; gap: 10px; min-height: 260px; }
+.sh-numfmt-groups { display: flex; flex-direction: column; gap: 2px; width: 120px; flex: none; }
+.sh-numfmt-g { text-align: left; padding: 5px 8px; border: 0; background: none; color: var(--text-2); font: 400 12px/1.2 var(--ui); border-radius: var(--radius-sm, 0); cursor: pointer; }
+.sh-numfmt-g.on, .sh-numfmt-g:hover { background: var(--bg-3); color: var(--text); }
+.sh-numfmt-list { flex: 1; display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow: auto; min-width: 0; }
+.sh-numfmt-item { display: flex; justify-content: space-between; gap: 12px; padding: 5px 8px; border: 1px solid transparent; background: none; color: var(--text); font: 400 12px/1.3 var(--ui); text-align: left; cursor: pointer; }
+.sh-numfmt-item:hover, .sh-numfmt-item.on { border-color: var(--line-2); background: var(--bg-2); }
+.sh-numfmt-show { font-variant-numeric: tabular-nums; white-space: pre; }
+.sh-numfmt-code { font-family: var(--mono, monospace); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+
+/* the helper panel beside the grid (helper-ui.tsx): Documents' look, in the sheet's own names */
+.sh-main { flex: 1; min-height: 0; display: flex; }
+.sh-main > .sh-scroll { flex: 1; min-width: 0; }
+.sh-aside { flex: none; width: var(--side-panel-w); display: flex; flex-direction: column; min-height: 0; border-left: var(--border-w) solid var(--line); background: var(--bg-1); }
+.sh-aside.wide { width: var(--side-panel-w-wide); }
+.sh-aside.folded { width: 30px; }
+.sh-aside-rail { display: grid; gap: 4px; justify-items: center; padding: 3px 0; background: var(--bg-2); }
+.sh-aside-body { flex: 1; min-height: 0; display: flex; }
+.sh-aside-body[hidden] { display: none; }
+.sh-aside-label { font: 600 12px/1.2 var(--label-font); letter-spacing: calc(1px * var(--label-spacing)); text-transform: var(--label-case); color: var(--text-3); }
+.sh-helper { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; font-size: 12px; color: var(--text); background: var(--bg-2); }
+.sh-helper-who { display: grid; gap: 4px; }
+.sh-helper-who .helper-pick { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.sh-helper-who .helper-pick .select { flex: 1 1 auto; width: auto; min-width: 0; max-width: 100%; }
+.sh-helper-keeps { color: var(--text-3); font-size: 12px; line-height: 1.35; }
+.sh-helper-acts, .sh-helper-clean { display: flex; flex-wrap: wrap; gap: 4px; }
+.sh-helper-clean .select { flex: 1 1 110px; width: auto; }
+.sh-helper-turns { flex: 1; min-height: 60px; overflow: auto; display: grid; align-content: start; gap: 10px; }
+.sh-helper-empty { margin: 0; line-height: 1.45; }
+.sh-helper-turn { display: grid; gap: 6px; border-top: var(--border-w) solid var(--line); padding-top: 8px; }
+.sh-helper-q { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sh-helper-a { display: grid; gap: 6px; }
+.sh-helper-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; background: var(--bg-1); border: var(--border-w) solid var(--line); padding: 6px 8px; max-height: 320px; overflow: auto; border-radius: var(--radius-md, 0); }
+.sh-helper-text code { font: 12px/1.4 var(--mono); }
+.sh-helper-plan table { border-collapse: collapse; width: 100%; }
+.sh-helper-plan th { text-align: left; font-weight: 400; color: var(--text-3); padding: 1px 6px 1px 0; vertical-align: top; white-space: nowrap; }
+.sh-helper-plan td { padding: 1px 4px; vertical-align: top; overflow-wrap: break-word; }
+.sh-helper-plan td:nth-of-type(1) { min-width: 4.5em; }
+.sh-helper-plan td:nth-of-type(2) { padding: 1px 0; }
+.sh-helper-plan del { color: var(--alert-text); }
+.sh-helper-plan ins { color: var(--signal-text, var(--text)); text-decoration: underline; }
+.sh-helper-note { color: var(--text-2); line-height: 1.4; }
+.sh-helper-pages { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.sh-helper-err { color: var(--alert-text); }
+.sh-helper-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.sh-helper-ask { display: grid; gap: 4px; }
+.sh-helper-ask textarea { width: 100%; resize: vertical; min-height: 44px; font: inherit; }
+.sh-helper-askbtns { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+/* the mic's own look (Documents' doc.css has it too; it may not be loaded here) */
+.sh-helper .dict { display: inline-flex; align-items: center; gap: 6px; }
+.sh-helper .dict .rec { color: var(--alert-text); }
+.sh-helper .dict-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.sh-helper .dict-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--alert); }
+.sh-helper .dict-meter { width: 44px; height: 5px; background: var(--bg-3); border-radius: var(--radius-pill); overflow: hidden; }
+.sh-helper .dict-meter i { display: block; height: 100%; background: var(--signal); }

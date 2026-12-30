@@ -1,0 +1,261 @@
+[
+ {
+  "slug": "zoey",
+  "name": "Zoey",
+  "accent": "American",
+  "gender": "female",
+  "note": "Playful, upbeat and Gen Z energy voice with a standard American accent. Perfect for engaging conversations!"
+ },
+ {
+  "slug": "juniper",
+  "name": "Juniper",
+  "accent": "American",
+  "gender": "female",
+  "note": "Cheerful presence with real resonance under it, personable when the copy turns intimate and decisive on the final line."
+ },
+ {
+  "slug": "everly",
+  "name": "Everly",
+  "accent": "American",
+  "gender": "female",
+  "note": "Rounded, soft-edged tone with gentle lift at the end of phrases and an easy, relaxed delivery."
+ },
+ {
+  "slug": "harper",
+  "name": "Harper",
+  "accent": "American",
+  "gender": "female",
+  "note": "Modern, confident and friendly voice with a standard American accent."
+ },
+ {
+  "slug": "hadley",
+  "name": "Hadley",
+  "accent": "American",
+  "gender": "female",
+  "note": "Settled, even-toned and genuinely kind, with crisp consonants that hold up over a handset."
+ },
+ {
+  "slug": "delia",
+  "name": "Delia",
+  "accent": "American",
+  "gender": "female",
+  "note": "Low, grounded and quick to the point, with a sincerity that keeps an apology honest."
+ },
+ {
+  "slug": "easton",
+  "name": "Easton",
+  "accent": "American",
+  "gender": "male",
+  "note": "Punchy and close in, with crisp consonant attack that cuts through a music bed and pitch that lifts across each line."
+ },
+ {
+  "slug": "micah",
+  "name": "Micah",
+  "accent": "American",
+  "gender": "male",
+  "note": "Buoyant and high in energy, with a playful lift at the ends of phrases and clean attack that survives a loud mix."
+ },
+ {
+  "slug": "trevor",
+  "name": "Trevor",
+  "accent": "American",
+  "gender": "male",
+  "note": "Buoyant energy over a resonant mid-low core, phrases landing softly and consonants cutting through a handset."
+ },
+ {
+  "slug": "russell",
+  "name": "Russell",
+  "accent": "American",
+  "gender": "male",
+  "note": "A high-energy American adult voice that pushes and encourages with the intensity of someone who genuinely believes in you."
+ },
+ {
+  "slug": "preston",
+  "name": "Preston",
+  "accent": "American",
+  "gender": "male",
+  "note": "Trim, focused delivery with clean edges on every consonant and a steady, low-set core that carries through phone bandwidth."
+ },
+ {
+  "slug": "miles",
+  "name": "Miles",
+  "accent": "American",
+  "gender": "male",
+  "note": "Resonant and decisive, with genuine dynamic range, dropping right down for one clause then driving back up."
+ },
+ {
+  "slug": "maeve",
+  "name": "Maeve",
+  "accent": "British",
+  "gender": "female",
+  "note": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful "
+ },
+ {
+  "slug": "freya",
+  "name": "Freya",
+  "accent": "British",
+  "gender": "female",
+  "note": "A young British voice, glossy and confident with fast, girly chatter and bubbly sparkle, perfect for a friendly receptionist or assistant."
+ },
+ {
+  "slug": "pippa",
+  "name": "Pippa",
+  "accent": "British",
+  "gender": "female",
+  "note": "A confident, upbeat British English adult voice with infectious energy. Perfect for proactive assistants and motivating customer success cal"
+ },
+ {
+  "slug": "elodie-rose",
+  "name": "Elodie-Rose",
+  "accent": "British",
+  "gender": "female",
+  "note": "A young British voice with sharp, enthusiastic energy and crisp articulation, sparky and to the point for customer support and care."
+ },
+ {
+  "slug": "imogen",
+  "name": "Imogen",
+  "accent": "British",
+  "gender": "female",
+  "note": "A bubbly, friendly British English adult voice that puts callers instantly at ease. Great for onboarding assistants and warm concierge inter"
+ },
+ {
+  "slug": "lottie",
+  "name": "Lottie",
+  "accent": "British",
+  "gender": "female",
+  "note": "Sparky and to the point, high forward energy with clean edges on the consonants and the range to drop low for one line then climb back."
+ },
+ {
+  "slug": "alfie",
+  "name": "Alfie",
+  "accent": "British",
+  "gender": "male",
+  "note": "Punchy and forward, with crisp consonant attack and a pitch that lifts across a line, sitting high over a music bed."
+ },
+ {
+  "slug": "hugh",
+  "name": "Hugh",
+  "accent": "British",
+  "gender": "male",
+  "note": "Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery."
+ },
+ {
+  "slug": "edwin",
+  "name": "Edwin",
+  "accent": "British",
+  "gender": "male",
+  "note": "Efficient and firm, sincere in attention, with tidy articulation that holds up at phone bandwidth."
+ },
+ {
+  "slug": "spencer",
+  "name": "Spencer",
+  "accent": "British",
+  "gender": "male",
+  "note": "Light and airy, sitting a touch higher, with crisp consonants and a slow, patient delivery."
+ },
+ {
+  "slug": "toby",
+  "name": "Toby",
+  "accent": "British",
+  "gender": "male",
+  "note": "A sparky, attentive British English adult voice that gets to the point with a smile. Ideal for fast, efficient customer support and helpful "
+ },
+ {
+  "slug": "teddy",
+  "name": "Teddy",
+  "accent": "British",
+  "gender": "male",
+  "note": "Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up."
+ },
+ {
+  "slug": "bryony",
+  "name": "Bryony",
+  "accent": "British",
+  "gender": "female",
+  "note": "Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play."
+ },
+ {
+  "slug": "captain-silas-blackwater",
+  "name": "Captain Silas Blackwater",
+  "accent": "Character",
+  "gender": "male",
+  "note": "An old British pirate captain from the West Country, around sixty. Deep, gravelly and booming, rolling his Rs, salt-cracked from decades of "
+ },
+ {
+  "slug": "morwenna-of-the-deep",
+  "name": "Morwenna of the Deep",
+  "accent": "Character",
+  "gender": "female",
+  "note": "A sultry, seductive woman in her thirties. Low, husky alto, close to the microphone and almost whispered, slow and languid, purring, with a "
+ },
+ {
+  "slug": "old-mortlake",
+  "name": "Old Mortlake",
+  "accent": "Character",
+  "gender": "male",
+  "note": "An elderly gravedigger in a Victorian churchyard. Low, raspy and half whispered, melancholic, with heavy pauses that let every word settle l"
+ },
+ {
+  "slug": "azgorath",
+  "name": "Azgorath",
+  "accent": "Character",
+  "gender": "male",
+  "note": "An enormous ancient demon. A cavernous, impossibly deep bass voice that rumbles like stone grinding in a crypt, with a dry rasping edge and "
+ },
+ {
+  "slug": "fennick-the-young-elf",
+  "name": "Fennick the Young Elf",
+  "accent": "Character",
+  "gender": "child",
+  "note": "A curious, kind-hearted elf boy of about ten. A natural child's voice in a warm, soft middle range, never squeaky or shrill, earnest and wid"
+ },
+ {
+  "slug": "the-thing-under-the-stairs",
+  "name": "The Thing Under the Stairs",
+  "accent": "Character",
+  "gender": "male",
+  "note": "A monstrous creature lurking in the dark. Gravelly, breathy and pitched near the floor, a threatening growl that stays quiet to stay frighte"
+ },
+ {
+  "slug": "vyrmathrax-the-ancient",
+  "name": "Vyrmathrax the Ancient",
+  "accent": "Character",
+  "gender": "male",
+  "note": "An ancient dragon, thousands of years old. Very low and resonant, deep chest weight with gravel at the bottom of the register, slow and cont"
+ },
+ {
+  "slug": "grub-the-ogre",
+  "name": "Grub the Ogre",
+  "accent": "Character",
+  "gender": "male",
+  "note": "A big, good-natured ogre who lives under a bridge. Gruff and grainy, rumbling low end, heavy chest resonance, slow lumbering rhythm with loo"
+ },
+ {
+  "slug": "master-aldric",
+  "name": "Master Aldric",
+  "accent": "Character",
+  "gender": "male",
+  "note": "A wise old British wizard, around eighty. Rich and resonant with an aged grain, warm and kindly, deliberate pace with weighted pauses before"
+ },
+ {
+  "slug": "the-snow-queen",
+  "name": "The Snow Queen",
+  "accent": "Character",
+  "gender": "female",
+  "note": "A regal, cold-hearted queen of ice. A cool, crystalline mezzo voice, poised and elegant, precise articulation, unhurried and quietly command"
+ },
+ {
+  "slug": "sir-bramwell",
+  "name": "Sir Bramwell",
+  "accent": "Character",
+  "gender": "male",
+  "note": "A brave but pompous English knight, middle-aged. Booming, plummy and theatrical, full of puffed-up self-importance, rolling grand phrases, w"
+ },
+ {
+  "slug": "fairy-godmother",
+  "name": "Fairy Godmother",
+  "accent": "Character",
+  "gender": "female",
+  "note": "A kind fairy godmother, an older woman in her sixties. A low, warm, velvety alto voice, cosy and grandmotherly, unhurried and soothing, with"
+ }
+]

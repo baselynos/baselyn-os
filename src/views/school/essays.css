@@ -1,0 +1,56 @@
+/* School's private writing desk. Inherit the installed skin and core Field Manual tokens. */
+.school-area-entry { padding: 4px var(--gutter) 0; flex: 0 0 auto; }
+.school-essays { display: grid; gap: 16px; max-width: 1260px; width: 100%; min-width: 0; margin-inline: auto; padding-bottom: 100px; box-sizing: border-box; }
+.school-essays > * { min-width: 0; }
+.school-essays .panel { min-width: 0; }
+.school-essays .panel-body > .sec:first-child { margin-top: 0; }
+.school-essays p { line-height: 1.6; }
+.school-essays .banner, .school-essays .set-hint { overflow-wrap: anywhere; }
+.school-essays .banner { line-height: 1.6; align-items: flex-start; }
+.essay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.essay-row { cursor: pointer; }
+.essay-row.selected { background: var(--bg-3); }
+.essay-mark { flex: none; font: 500 13px/1.3 var(--ui); color: var(--text-3); }
+.essay-go { justify-self: start; }
+.essay-editor { display: grid; gap: 16px; scroll-margin-top: 20px; }
+.essay-editor p { margin: 0; }
+.essay-editor > .field { margin: 0; }
+.essay-editor .field > :is(input, textarea, select) { min-width: 0; width: 100%; box-sizing: border-box; resize: vertical; }
+/* the draft is the writing surface: a reading size and line height of its own */
+.essay-text { min-height: 320px; font-family: var(--ui, sans-serif); font-size: 15px; line-height: 1.75; }
+.essay-hash { font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; color: var(--text-3); }
+.essay-check { display: grid; gap: 16px; }
+.essay-check > p { margin: 0; }
+.essay-check > strong { font-size: 20px; font-weight: 600; }
+.essay-consent { display: flex; align-items: flex-start; gap: 12px; padding-block: 8px; line-height: 1.65; cursor: pointer; }
+.essay-consent input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 4px; accent-color: var(--signal); }
+.essay-report { padding-top: 16px; border-top: var(--border-w) solid var(--line); overflow-wrap: anywhere; }
+.essay-report summary { cursor: pointer; min-height: 44px; line-height: 1.6; padding-block: 12px; }
+.essay-report li { margin-block: 12px; line-height: 1.7; }
+.essay-chat > .panel-body { border-bottom: var(--border-w) solid var(--line); }
+.essay-chat-host { height: 700px; min-height: 540px; min-width: 0; }
+.essay-chat-host > .studio { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.essay-chat-host .studio-top { flex-wrap: wrap; gap: 8px; padding: 16px; }
+.essay-chat-host .studio-grid { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 16px; overflow-wrap: anywhere; word-break: normal; }
+.essay-chat-host .studio-grid > div { width: 100%; min-width: 0; max-width: 840px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr); }
+.essay-chat-host .studio-grid > div > div { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.essay-chat-host .studio-grid :is(.markdown, .rich-text) { min-width: 0; max-width: 100%; }
+.essay-chat-host .studio-grid :is(p, a, li, code:not(pre code)) { overflow-wrap: anywhere; word-break: normal; }
+.essay-chat-host .composer { flex: 0 0 auto; min-width: 0; }
+.essay-chat-host .composer-bar { flex-wrap: wrap; gap: 8px; padding: 12px; }
+.essay-chat-host .composer textarea { min-height: 100px; max-height: 230px; font-size: 15px; line-height: 1.5; }
+.essay-chat-host .composer .palette { max-width: calc(100% - 24px); }
+.essay-chat-host .studio-grid img { max-width: 100%; }
+.essay-chat-host .studio-grid pre { max-width: 100%; overflow-x: auto; }
+.essay-use-reply { margin-top: 16px; }
+.school-essays :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .school-essays { gap: 12px; padding: 16px var(--gutter) 110px; }
+  .school-essays .panel-body { padding: 16px; }
+  .essay-actions > .btn { flex: 1 1 150px; }
+  .essay-chat-host { height: 760px; min-height: 600px; }
+  .essay-chat-host .studio-top { padding: 12px; }
+  .essay-chat-host .studio-grid { padding: 12px; }
+  .essay-chat-host .composer-bar .composer-hint { display: none; }
+  .essay-chat-host .composer-bar .btn { flex: 1 1 auto; }
+}

@@ -1,0 +1,193 @@
+# Bridge-only public HTTPS for Bruce Works OS (Route #1). See README.md beside this file before using it.
+#
+# This host answers ONLY:
+#   /os/api/bridge/v1 and /os/api/bridge/v1/*   another OS (or an agent) with a project key (bwp_…)
+#   /share/p/<32 hex> and /share/p/<32 hex>/*   a project's web share link
+#   /ai/p/<20 hex>, /ai/oauth/* and their       a project someone opens in their own ChatGPT or Claude (only while that is
+#   /.well-known pages                          on: Settings → Features → Open in ChatGPT or Claude; else the OS says 404)
+# Every other path (/, /os, /os/*, /os/api/auth/*, /os/api/agent/*, /os/api/app-line/*, /os/login, assets, …) gets a
+# plain 404 from Caddy and never reaches the OS.
+#
+# Replace:
+#   projects.example.com   the public name (add it in the OS's Settings → Web addresses for sharing, or as
+#                          projects.shareBaseUrl; leave it OUT of allowedHosts, so the OS answers only sharing on it).
+#                          More than one name: list them on the site line, "projects.example.com, share.other.example {"
+#   127.0.0.1:3000         where the OS listens, as seen from this Caddy (a LAN or tailnet address works too)
+#   100.101.102.103        ONLY when another proxy sits in front of this Caddy (an edge server on a VPS reaching it over
+#                          Tailscale): that proxy's address as this Caddy sees it. See "Counting real visitors" in the
+#                          README. With visitors connecting straight to this Caddy, leave trusted_proxies out.
+{
+	# keep the admin API on loopback only (Caddy's default); never expose it
+	admin localhost:2019
+	# also redact share tokens and credentials in Caddy's default/error logger so upstream errors never leak them
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>Referer delete
+				request>uri regexp (?i)[a-f0-9]{32,}|[?&]k=[^&\s]+ <token>
+			}
+		}
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+			write 0
+			idle 120s
+		}
+		# a slow or giant header block is refused before routing
+		max_header_size 16KB
+		# Counting real visitors (README): when an edge server sits in front of this Caddy, trust ITS X-Forwarded-For so
+		# the visitor's own address reaches the OS (Caddy then adds the edge's address after it). Only that address:
+		# anyone else's X-Forwarded-For is replaced with the address they connected from.
+		# trusted_proxies static 100.101.102.103
+	}
+}
+
+projects.example.com {
+	# ---- headers on every answer (the OS sets its own CSP, cache and referrer rules on top) ----
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000"
+		# `?`: only where the OS sent none. The OS sends its own on the share link's review pages alone (a site open for
+		# testing, a live link: microphone=(self), for voice notes, never for the site they frame); every other answer
+		# keeps this deny.
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+	}
+
+	# Every route below is matched on the request-target EXACTLY AS SENT ({http.request.orig_uri}: raw, not decoded, not
+	# cleaned), the same text the OS routes on. Caddy's own `path` matchers decode, clean dot segments and ignore case,
+	# so "/share%2Fp%2F<token>", "/OS/API/BRIDGE/V1" or "/os/api/bridge/v1/./x" would match here and then reach the
+	# OS's ordinary routes as some other path. Encoded slashes stay allowed INSIDE a segment (a shared file's path is
+	# one segment: /os/api/bridge/v1/files/Docs%2Fplan.md), never as the route's own separators.
+
+	# ---- 1. anything not written plainly never goes on (the OS refuses these too: server/index.ts plainPath) ----
+	# dot segments, plain or encoded ("/./", "/../", "/%2e%2e/"), any encoded dot, a backslash plain or encoded, an empty
+	# segment ("//"), a NUL; checked on the raw target's path part and on the decoded path both
+	@unplain {
+		expression `{http.request.orig_uri}.matches("^[^?]*(?i:%2e|%5c|%00|\\\\|//|/\\.{1,2}(/|\\?|$))") || {http.request.orig_uri.path}.matches("((?:^|/)\\.{1,2}(?:/|$)|\\\\|//|\\x00)")`
+	}
+	handle @unplain {
+		respond 404
+	}
+
+	# ---- 2. the project bridge: a project key, JSON in and out, shared files (with byte ranges) ----
+	# /os/api/bridge/v1, then at most two plain segments (/project, /files, /files/<one encoded path>, /tasks/<id>, …)
+	@bridge {
+		expression `{http.request.orig_uri}.matches("^/os/api/bridge/v1(/[A-Za-z0-9._~!$&'()*+,;=:@%-]+){0,2}(\\?[^#]*)?$")`
+		method GET HEAD POST PATCH
+	}
+	handle @bridge {
+		header X-Frame-Options "DENY"
+		# build checks are the largest body the bridge takes (server/checks.ts MAX_BODY = 1,000,000 bytes)
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy 127.0.0.1:3000 {
+			# the bridge is a bearer key only: no browser cookie ever rides along
+			header_up -Cookie
+			# no open redirects: the OS never redirects the bridge, and a Location from upstream is dropped
+			header_down -Location
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+			}
+		}
+	}
+
+	# ---- 3. the web share link: the page, its shared files, collaborator sign-in and uploads ----
+	# /share/p/<32 hex>, then plain segments only (a file's path is one encoded segment), an optional trailing slash
+	@share {
+		expression `{http.request.orig_uri}.matches("^/share/p/[a-f0-9]{32}(/[A-Za-z0-9._~!$&'()*+,;=:@%-]+)*/?(\\?[^#]*)?$")`
+		method GET HEAD POST
+	}
+	handle @share {
+		# SAMEORIGIN, not DENY: the share page shows PDFs and interactive pages in iframes from its own origin
+		# (server/project-share.ts); the OS's own CSP frame-ancestors is the rule modern browsers follow
+		header X-Frame-Options "SAMEORIGIN"
+		# collaborator uploads are 25 MB at most (src/lib/project-collab.ts UPLOAD_MAX), plus the form around them
+		request_body {
+			max_size 26MB
+		}
+		reverse_proxy 127.0.0.1:3000 {
+			# the share link's own redirects (after sign-in, after an upload) stay on this host: anything else is dropped
+			@offsite header Location *://*
+			handle_response @offsite {
+				respond 502
+			}
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+			}
+		}
+	}
+
+	# ---- 4. a shared project in someone's own ChatGPT or Claude: the connector, its sign-in pages, and what their app
+	# reads first to find the sign-in (RFC 9728 and 8414 put those under /.well-known). Each may carry a query: Check
+	# again in Settings adds one to every address it tries ----
+	@ai {
+		expression `{http.request.orig_uri}.matches("^/ai/p/[a-f0-9]{20}/?(\\?[^#]*)?$") || {http.request.orig_uri}.matches("^/ai/oauth/(register|authorize|token|revoke)(\\?[^#]*)?$") || {http.request.orig_uri}.matches("^/ai/(fonts/[a-z0-9-]{1,24}\\.woff2|brand/logo(-dark)?)(\\?[^#]*)?$") || {http.request.orig_uri}.matches("^/\\.well-known/(oauth-protected-resource/ai/p/[a-f0-9]{20}|(oauth-authorization-server|openid-configuration)/ai)(\\?[^#]*)?$") || {http.request.orig_uri}.matches("^/ai/\\.well-known/(oauth-authorization-server|openid-configuration)(\\?[^#]*)?$")`
+		method GET HEAD POST DELETE
+	}
+	handle @ai {
+		header X-Frame-Options "DENY"
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy 127.0.0.1:3000 {
+			# a token in a header, or a code typed on the page: no browser cookie ever rides along
+			header_up -Cookie
+			# (the sign-in ends by sending the person back to their app: that Location is off this host on purpose, and the
+			# OS only ever sends to Claude's, ChatGPT's or this computer's own return address: server/project-ai-oauth.ts)
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+			}
+		}
+	}
+
+	# ---- 5. everything else ----
+	handle {
+		header X-Frame-Options "DENY"
+		respond 404
+	}
+
+	# ---- rate limits (optional) ----
+	# Core Caddy has no rate limiter. With the caddy-ratelimit plugin (xcaddy build --with github.com/mholt/caddy-ratelimit),
+	# add inside this site block, before the handles:
+	#   rate_limit {
+	#     zone bridge { match { path /os/api/bridge/v1* } key {client_ip} events 300 window 1m }
+	#     zone share  { match { path /share/p/* }         key {client_ip} events 1500 window 1m }
+	#   }
+	# A share page loads every preview, face and logo again on each view (no-store: about 45 requests for a big project),
+	# so keep the share zone generous. The OS has its own limits per visitor and per link too (server/share-limits.ts),
+	# and slows wrong collaborator PINs per link and address (server/project-collab.ts).
+
+	log {
+		output file /var/log/caddy/projects-bridge.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		# never log the Authorization header (it holds the project key), share cookies, or a share token by another way in:
+		# a page on the share link sends its own address as Referer (Referrer-Policy is same-origin), and a sign-in or an
+		# upload answers with a 303 whose Location is the link
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>Referer delete
+				resp_headers>Set-Cookie delete
+				resp_headers>Location delete
+				# any run of 32 or more hex, wherever it is (a refused "/share%2Fp%2F<token>" is logged too): "/share/p/<token>/…"
+				request>uri regexp (?i)[a-f0-9]{32,}|[?&]k=[^&\s]+ <token>
+			}
+		}
+	}
+}

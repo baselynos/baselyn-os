@@ -1,0 +1,12 @@
+/* Keep playback readable rather than hiding its label in mobile toolbars. Reuse the OS tokens. */
+.dra { display: flex; flex: none; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.dra .dra-play, .dra .dra-stop { min-height: 36px; padding: 0 10px; font-size: 12px; gap: 6px; white-space: nowrap; flex: none; }
+.dra .dra-stop { width: 36px; justify-content: center; }
+.dra-note { font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
+.dra-note:empty { display: none; }
+.dra-row { flex: none; padding: 4px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.read-selection-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+@media (max-width: 700px) {
+  .dra .dra-play, .dra .dra-stop { min-height: 44px; }
+  .dra .dra-stop { width: 44px; }
+}

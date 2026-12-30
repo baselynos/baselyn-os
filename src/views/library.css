@@ -1,0 +1,21 @@
+/* Library: its header, a tile's words, and the panel beside an open picture (views/library.tsx) */
+.lib-find { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.lib-search { width: 220px; }
+/* narrow (a phone, a small iPad with the side panel open): the name and Add files, then search and Filter under them */
+.lib-top { container: libtop / inline-size; flex-wrap: wrap; row-gap: var(--s-2); }
+@container libtop (max-width: 599px) {
+  .lib-top > .grow { display: none; }
+  .lib-top > :first-child { flex: 1 1 0; }
+  .lib-find { order: 2; flex: 1 1 100%; }
+  .lib-search { flex: 1 1 0; width: auto; }
+}
+.file-tile-name { font-size: 12px; max-width: 100%; }
+.tile-by { font-size: 12px; margin-top: var(--s-1); }
+
+.lb-title { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.lb-line { margin-top: var(--s-1); font-size: 13px; color: var(--text-3); }
+.lb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.lb-acts a.btn { text-decoration: none; }
+.lb-said b { display: block; font-size: 13px; font-weight: 600; }
+.lb-said p { margin: var(--s-1) 0 0; font-size: 13px; line-height: 1.55; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.lb-facts { margin-top: var(--s-2); }
