@@ -254,7 +254,11 @@ test("an approval asked for on a reply the OS carries is Needs you, until the ru
   h.send("approval.request", { request_id: "q1", command: "rm -rf logs", description: "Deletes files" });
   await until(mine, (m) => m.ask?.mark === "needs");
   assert.deepEqual((await marks()).agents.default.needs, 1);
+  // (another step of the same reply starting says nothing about the one that waits: an agent runs several at once)
   h.send("tool.started", { tool_name: "terminal" });
+  await sleep(300);
+  assert.equal((await mine()).ask?.mark, "needs");
+  h.send("assistant.delta", { delta: "They're gone." });
   await until(mine, (m) => m.ask?.mark === "working");
   h.send("assistant.completed", { content: "Done." });
   h.send("run.completed", {}, true);

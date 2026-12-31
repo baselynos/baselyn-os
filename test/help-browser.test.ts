@@ -47,10 +47,18 @@ before(async () => {
   await build({ root: REPO, configFile: join(REPO, "vite.config.ts"), logLevel: "error", build: { outDir: dist, emptyOutDir: true, copyPublicDir: false } });
   box = await sandbox();
   configure(box, (c) => {
-    c.features = { ...(c.features ?? {}), music: true, messages: true }; // Music and Messages start off; their answers are walked too
+    c.features = { ...(c.features ?? {}), music: true, messages: true, calendar: true, pages: true, school: true }; // these start off; their answers are walked too
+    // a project of a client's and a folder of files, for the answers that open one
+    const projects = join(box.dir, "help-projects"), files = join(box.dir, "help-files");
+    for (const d of [join(projects, "clients", "Harbor Street Bakery"), join(projects, "mine"), join(files, "Menus")]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(projects, "clients", "Harbor Street Bakery", "project.json"), JSON.stringify({ name: "Harbor Street Bakery", kind: "client", status: "active" }));
+    for (const n of ["Spring menu.md", "Winter menu.md"]) writeFileSync(join(files, "Menus", n), `# ${n.slice(0, -3)}\n\nMade up.\n`);
+    c.projects = { roots: [{ path: join(projects, "clients"), kind: "client" }, { path: join(projects, "mine"), kind: "mine" }] };
+    c.workspaces = [{ name: "Shop", path: files }];
+    c.terminals = true; // (its answer looks for the buttons; nothing here starts one)
     c.hermes = { api: "", profiles: PAGE.profiles }; // The owner's crew, as his config lists it (the page's "Mira")
   });
-  // how-to videos in the Library: two for answers here, one for an area this OS doesn't have (no Family calendar)
+  // how-to videos in the Library: three for answers here, one for an area this OS doesn't have (no Family calendar)
   const lesson = (dir: string, m: object, names: string[]) => {
     const at = join(box.library, "How-to videos", dir);
     mkdirSync(at, { recursive: true });
@@ -61,6 +69,7 @@ before(async () => {
   const all = (n: string) => ["wide.mp4", "wide.jpg", "wide.vtt", "phone.mp4", "phone.jpg", "phone.vtt"].map((k) => `${n}-${k}`);
   lesson("How-to 02 - Where are my files", { id: "t-02-my-files", number: 2, question: "Where are my files?", link: "/?view=library", series: "Test", area: "Getting around", seconds: { wide: 36, phone: 37 }, next: "How do I jot something down?", files: files("how-to-02") }, all("how-to-02"));
   lesson("How-to 04 - How do I jot something down", { id: "t-04-jot", number: 4, question: "How do I jot something down?", series: "Test", area: "Getting around", seconds: { wide: 40 }, files: files("how-to-04") }, all("how-to-04"));
+  lesson("How-to 05 - How do I find something fast", { id: "help-search-anything", number: 5, question: "How do I find something fast?", help: ["search-anything"], series: "Test", area: "Getting around", files: files("how-to-05") }, all("how-to-05"));
   lesson("How-to 09 - Where's the family calendar", { id: "t-09-family", number: 9, question: "Where's the family calendar?", series: "Test", area: "Family", files: files("how-to-09") }, all("how-to-09"));
   log(`built in ${Date.now() - t0} ms`);
   srv = await start(box, { BWOS_DIST: dist });
@@ -93,6 +102,10 @@ async function tab(format: HelpFormat) {
   pages.push(page);
   await page.init(WALK_SCRIPT);
   await page.init(`try { localStorage.clear(); sessionStorage.clear(); } catch {}`); // every load starts with nothing remembered
+  // the Vault opens only where the agents run (never on a Mac): the page is told it's such a machine, wherever this runs
+  // (the keys it writes go to the throwaway OS's own made-up home)
+  await page.init(`{ const real = window.fetch; window.fetch = async (...a) => { const r = await real(...a); if (new URL(r.url || location.href).pathname !== "/os/api/config") return r;
+    return new Response(JSON.stringify({ ...await r.json(), platform: "linux" }), { status: r.status, headers: { "content-type": "application/json" } }); }; }`);
   await page.cookie({ name: "bwos", value: TOKEN, url: box.base });
   return page;
 }
@@ -100,19 +113,32 @@ async function tab(format: HelpFormat) {
 async function fresh(page: Page, link = "", demo = true) {
   await limit(30_000, `opening ${link || "the OS"}`, page.goto(`${box.base}/?${[demo ? "demo" : "", link.replace(/^\?/, "")].filter(Boolean).join("&")}`));
   await page.waitFor(`document.querySelector(".app${demo ? ".demo" : ""} .activity .act-btn")`, "the OS on screen");
+  // (the song comes a moment later and pushes the search box along: on a busy machine a press aimed at Search opened
+  // "What's playing" instead, 2026-12-30)
+  await page.waitFor(`document.querySelector(".titlebar .sp${demo ? "[data-track]" : ""}")`, "the music in the title bar");
   await page.settle();
 }
 
 /** What the page knows that the steps depend on: its switches and which buttons its bar shows. */
 async function ctxOf(page: Page, format: HelpFormat): Promise<HelpCtx> {
   const f = await page.eval<{ features: Record<FeatureKey, boolean> }>(`fetch("/os/api/features").then((r) => r.json())`);
-  const bar = new Set(await page.eval<string[]>(`[...document.querySelectorAll(".activity .act-btn")].filter((b) => b.offsetParent !== null).map((b) => b.getAttribute("aria-label"))`));
+  // (read once it has settled: a phone's bar takes in more buttons a moment after the first ones are up)
+  const inBar = () => page.eval<string[]>(`[...document.querySelectorAll(".activity .act-btn")].filter((b) => b.offsetParent !== null).map((b) => b.getAttribute("aria-label"))`);
+  let names = await inBar();
+  for (let same = 0; same < 4;) { await tick(150); const now = await inBar(); same = q(now) === q(names) ? same + 1 : 0; names = now; }
+  const bar = new Set(names);
   return {
-    format, names: { agent: "Mira", owner: "Bruce", brand: "Bruce Works", agentProfile: "default" }, role: "owner",
+    format, names: { agent: "Mira", owner: "Bruce", brand: "Bruce Works", agentProfile: "default", other: "Apollo" }, role: "owner",
     has: (k) => !!f.features[k], label: (v) => LABEL[v] ?? v,
     place: placeOf(format, bar, (k) => !!f.features[k]),
   };
 }
+
+/** Areas that hide themselves in demo mode: their answers are done on this throwaway OS outside it, saving for real. */
+const PRIVATE = new Set<string>(["jot", "calendar", "finance", "files", "vault"]);
+/** …and so are the ones that need a real project, a real terminal's buttons, a School with no Canvas yet, or a button that is greyed out in demo mode. */
+const REAL = new Set<string>(["start-a-project", "share-a-project", "open-a-terminal", "bring-in-classes", "new-schedule", "connect-computer"]);
+const inDemo = (t: { id: string; view: string }) => !PRIVATE.has(t.view) && !REAL.has(t.id);
 
 /** Press what an expression finds with the mouse, where nothing covers it (fails saying what covers it). */
 async function pressAt(page: Page, element: string, what: string) {
@@ -139,10 +165,12 @@ async function act(page: Page, a: HelpAction, where: string) {
   if (process.env.BWOS_HELP_DEBUG) log(`  ${where}: ${q(a)}`);
   const miss = async (words: string, how: string) => {
     const near = await page.eval<string[]>(`__helpNear(${q(words)})`);
-    return new Error(`${where}: no ${how} “${words}” on screen. Close to it: ${near.length ? near.map((n) => `“${n}”`).join(", ") : "nothing"}`);
+    const on = await page.eval<string>(`[document.querySelector(".app")?.dataset.view, ...[...document.querySelectorAll("dialog[open], [role=dialog], .center h1")].map((e) => (e.getAttribute("aria-label") || e.innerText).trim().split("\\n")[0].slice(0, 40))].filter(Boolean).join(" / ")`);
+    return new Error(`${where}: no ${how} “${words}” on screen. Close to it: ${near.length ? near.map((n) => `“${n}”`).join(", ") : "nothing"}. On screen: ${on}`);
   };
   // (a screen's program comes when it's first opened: the step's own button or box is waited for, as "see" is)
-  const there = (words: string, how: string) => page.waitFor(`__helpFind(${q(words)}, ${q(how)})`, words, 4000).then(() => true, () => false);
+  // (and a button a person would wait for, greyed out until what was typed or picked has landed, is pressed once it's lit)
+  const there = (words: string, how: string) => page.waitFor(`__helpFind(${q(words)}, ${q(how)}) && !(${q(how)} === "click" && window.__helpTarget.matches(":disabled, [aria-disabled=true]"))`, words, 4000).then(() => true, () => false);
   const press = async (words: string) => {
     const at = await page.eval<{ x: number; y: number; ok: boolean; top: string | null }>(`__helpPoint()`);
     if (!at.ok) throw new Error(`${where}: “${words}” is covered by “${at.top}”`);
@@ -152,8 +180,8 @@ async function act(page: Page, a: HelpAction, where: string) {
     if (!(await there(a.click, "click"))) throw await miss(a.click, "button");
     await press(a.click);
   } else if ("areaTab" in a) { // the tabs of the areas that share a sidebar button
-    const tab = `[...document.querySelectorAll(".area-tabs button")].find((b) => b.textContent.trim() === ${q(a.areaTab)})`;
-    await page.waitFor(tab, a.areaTab, 4000).catch(() => { throw new Error(`${where}: no “${a.areaTab}” tab at the top`); });
+    const tab = `[...document.querySelectorAll(".area-tabs button")].find((b) => (b.querySelector(":scope > span:last-of-type") ?? b).textContent.trim() === ${q(a.areaTab)})`; // (the calendar's icon has today's number in it)
+    await page.waitFor(tab, a.areaTab, 4000).catch(async () => { throw new Error(`${where}: no “${a.areaTab}” tab at the top (${await page.eval(`[...document.querySelectorAll(".area-tabs button")].map((b) => b.textContent.trim()).join(", ") || "no tabs on " + document.querySelector(".app").dataset.view`)})`); });
     await page.click(tab, a.areaTab);
   } else if ("see" in a) {
     try { await page.waitFor(`__helpFind(${q(a.see)}, "see")`, a.see, 4000); } catch { throw await miss(a.see, "words"); }
@@ -167,8 +195,9 @@ async function act(page: Page, a: HelpAction, where: string) {
   } else if ("key" in a) {
     // as a keydown on whatever has the focus (the OS's handlers listen for keydown; a DevTools key press can stall
     // headless Chrome while the palette's box has the focus)
+    if (a.key.length === 1) await page.type(a.key); // a character, typed where the cursor is
     const [key, meta] = a.key === "Meta+k" ? ["k", true] : [a.key, false];
-    await page.eval(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: ${q(key)}, metaKey: ${meta}, bubbles: true, cancelable: true })), true`);
+    if (a.key.length > 1) await page.eval(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: ${q(key)}, metaKey: ${meta}, bubbles: true, cancelable: true })), true`);
   } else if ("side" in a) {
     if (!(await there("Show side panel", "click"))) throw await miss("Show side panel", "button");
     await press("Show side panel");
@@ -185,6 +214,7 @@ for (const format of ["wide", "phone"] as HelpFormat[]) {
     const ctx = await ctxOf(page, format);
     log(`${format}: knows the switches`);
     const only = (process.env.BWOS_HELP_ONLY ?? "").split(",").filter(Boolean); // a few answers while writing them
+    assert.deepEqual(only.filter((id) => !HELP_TOPICS.some((t) => t.id === id)), [], "BWOS_HELP_ONLY names answers that exist"); // (a slip there walked none and passed)
     const topics = HELP_TOPICS.filter((t) => shown(t, ctx) && (!only.length || only.includes(t.id)));
     if (!only.length) assert.ok(topics.length >= 18, `most answers show on Bruce's OS (${topics.length})`);
     const failures: string[] = [];
@@ -201,7 +231,7 @@ for (const format of ["wide", "phone"] as HelpFormat[]) {
     for (const t of topics) {
       const t0 = Date.now();
       try {
-        await fresh(page);
+        await fresh(page, "", inDemo(t));
         await openHelp(page); // where the answer is read (a phone's button for the page that's already open is its side list)
         for (const [i, st] of stepsFor(t, ctx).entries()) for (const a of st.actions) await act(page, a, `${t.id} step ${i + 1} (“${st.text}”)`);
         if (format === "phone" && t.id === "my-files") {
@@ -212,8 +242,22 @@ for (const format of ["wide", "phone"] as HelpFormat[]) {
           await act(page, { click: "Inbox" }, "my-files: pick Inbox again");
           await page.waitFor(inboxOpen, "my-files: picking Inbox again uncovers the Inbox heading", 4000);
         }
+        // …and that the presses did what the words say
+        if (t.id === "open-a-folder") {
+          await page.waitFor(`document.querySelector(".pv-title b")?.textContent === "Winter menu.md"`, "open-a-folder: Next file shows the next file", 4000);
+          if (format === "phone") {
+            await act(page, { key: "Escape" }, "open-a-folder: close the menu");
+            await act(page, { css: ".pv-back" }, "open-a-folder: Back");
+            await page.waitFor(`!document.querySelector(".pv-tab") && !!document.querySelector(".side .files-row")?.checkVisibility()`, "open-a-folder: Back lands on the list again", 4000);
+          }
+        }
+        if (t.id === "start-a-project") rmSync(join(box.dir, "help-projects", "mine", "Front window"), { recursive: true }); // (really made: the other screen makes it too)
+        if (t.id === "share-a-project") {
+          const share = await page.eval<{ enabled: boolean; showDecisions: boolean }>(`fetch("/os/api/projects/harbor-street-bakery/collab").then((r) => r.json()).then((r) => r.share)`);
+          assert.deepEqual([share.enabled, share.showDecisions], [false, false], "share-a-project: ticked, turned on, unticked and saved, then off");
+        }
         assert.deepEqual(page.errors.splice(0), [], `${t.id}: no errors in the page`);
-      } catch (e: any) { failures.push(e.message); }
+      } catch (e: any) { failures.push(e.message.startsWith(t.id) ? e.message : `${t.id}: ${e.message}`); }
       log(`${format} ${t.id}: ${failures.at(-1)?.startsWith(t.id) ? "FAIL" : "ok"} (${Date.now() - t0} ms)`);
     }
     assert.deepEqual(failures, [], `${failures.length} answer(s) don't match the screen:\n${failures.join("\n")}`);
@@ -227,8 +271,11 @@ test("Take me there: every answer lands where it says", { skip: SKIP, timeout: 6
     await fresh(page);
     const ctx = await ctxOf(page, format);
     // one page for all of them, the way a person goes back and forth: Help, the question, Take me there
-    for (const t of HELP_TOPICS.filter((x) => shown(x, ctx))) {
+    // (areas hidden in demo mode come last, on the same page outside it)
+    const here = HELP_TOPICS.filter((x) => shown(x, ctx)), own = here.filter((t) => !inDemo(t));
+    for (const t of [...here.filter(inDemo), ...own]) {
       try {
+        if (t === own[0]) await fresh(page, "", false);
         await page.eval(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), document.activeElement?.blur?.(), true`); // a palette or picker left open
         await page.settle();
         await openHelp(page);
@@ -340,7 +387,7 @@ test("Settings → Training: every video this OS can show, each with its steps i
   for (const format of ["wide", "phone"] as HelpFormat[]) {
     const page = await tab(format);
     await fresh(page, "view=settings&section=training", false);
-    await page.waitFor(`document.querySelectorAll(".training-card .help-video-start img").length === 2`, `${format}: two videos on Training`);
+    await page.waitFor(`document.querySelectorAll(".training-card .help-video-start img").length === 3`, `${format}: three videos on Training`);
     assert.equal(await page.eval(`document.querySelectorAll("video").length`), 0, `${format}: no player until one is tapped`);
     const srcs = await page.eval<string[]>(`[...document.querySelectorAll(".training-card .help-video-start img")].map((s) => decodeURIComponent(s.getAttribute("src")))`);
     assert.ok(srcs.some((s) => s.includes("how-to-02-")) && srcs.some((s) => s.includes("how-to-04-")) && !srcs.some((s) => s.includes("how-to-09-")), `${format}: the files and Jot videos, not Family's: ${q(srcs)}`);
@@ -351,6 +398,12 @@ test("Settings → Training: every video this OS can show, each with its steps i
     await pressAt(page, `document.querySelector(".training-card .training-btns .btn")`, "Take me there");
     await page.waitValue(`document.querySelector(".app").dataset.view`, "library", `${format}: Take me there follows the lesson's link`);
     await page.waitFor(`__helpFind("All assets", "see")`, `${format}: on the page the lesson starts on`);
+    // an answer that opens Search instead of a page: its video's button does what Help's own does
+    await fresh(page, "view=settings&section=training", false);
+    const there = `[...document.querySelectorAll(".training-card")].find((c) => c.innerHTML.includes("how-to-05"))?.querySelector(".training-btns .btn")`;
+    await page.waitFor(`(${there})?.textContent.trim() === "Take me there"`, `${format}: the search video has Take me there`);
+    await pressAt(page, there, "Take me there");
+    await page.waitFor(`__helpFind("Type a command", "see")`, `${format}: Take me there opens Search`);
     assert.deepEqual(page.errors.splice(0), [], "no errors in the page");
   }
 });

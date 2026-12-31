@@ -16,12 +16,13 @@ export function fakeHermes(dir: string) {
   db.exec(`
     pragma journal_mode = wal;
     create table sessions (id text primary key, source text not null, title text, started_at real not null, last_activity_at real, message_count integer default 0,
-      parent_session_id text, end_reason text, ended_at real);
+      parent_session_id text, end_reason text, ended_at real, chat_id text);
     create table messages (id integer primary key autoincrement, session_id text not null, role text not null, content text, tool_calls text,
       tool_call_id text, tool_name text, timestamp real not null, codex_message_items text, active integer not null default 1, compacted integer not null default 0);
   `);
-  const session = (id: string, source = "api_server", title: string | null = null) =>
-    db.prepare("insert into sessions (id, source, title, started_at, last_activity_at) values (?, ?, ?, ?, ?)").run(id, source, title, now() - 7200, now() - 7200);
+  /** `room`: the talk it is in the program it came from (a chat on the phone line has one). */
+  const session = (id: string, source = "api_server", title: string | null = null, room: string | null = null, at = now() - 7200) =>
+    db.prepare("insert into sessions (id, source, title, started_at, last_activity_at, chat_id) values (?, ?, ?, ?, ?, ?)").run(id, source, title, at, at, room);
   const say = (sid: string, role: string, content: string, at = now(), calls?: string) => {
     db.prepare("insert into messages (session_id, role, content, tool_calls, timestamp) values (?, ?, ?, ?, ?)").run(sid, role, content, calls ?? null, at);
     db.prepare("update sessions set message_count = message_count + 1, last_activity_at = ? where id = ?").run(at, sid);
@@ -34,6 +35,8 @@ export function fakeHermes(dir: string) {
   /** The newest message id. */
   const top = () => (db.prepare("select max(id) as n from messages").get() as { n: number | null }).n ?? 0;
   const streams = new Set<ServerResponse>();
+  /** The answers given to a run's questions, in order; each question takes one (Hermes answers 409 to the next), unless `refuse` is set (its own status, e.g. it's restarting). */
+  const answers: { run: string; choice: string; request_id?: string }[] = [], refuse: { with: number | null; /** runs once an answer is taken and before Hermes says so */ before?: (() => Promise<void>) | null } = { with: null };
   /** Answers one request (`url` without any /p/<profile> prefix), so a test can put two profiles behind one address. */
   const handle = (req: IncomingMessage, res: ServerResponse, url = req.url ?? "") => {
     if (req.method === "POST" && /\/chat\/stream$/.test(url)) {
@@ -42,6 +45,20 @@ export function fakeHermes(dir: string) {
       res.write(`event: run.started\ndata: ${JSON.stringify({ run_id: "run-1" })}\n\n`);
       streams.add(res);
       res.on("close", () => streams.delete(res));
+      return;
+    }
+    const run = req.method === "POST" ? /\/v1\/runs\/([^/?]+)\/approval$/.exec(url) : null;
+    if (run) {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", async () => {
+        const answer = { run: decodeURIComponent(run[1]), ...JSON.parse(raw || "{}") };
+        const code = refuse.with ?? (answers.some((a) => a.run === answer.run && a.request_id === answer.request_id) ? 409 : 200);
+        if (code === 200) answers.push(answer);
+        await refuse.before?.();
+        res.writeHead(code, { "content-type": "application/json" });
+        res.end(JSON.stringify(code === 200 ? { status: "ok" } : { error: { message: "approval_not_pending", code: "approval_not_pending" } }));
+      });
       return;
     }
     const named = req.method === "PATCH" ? /\/api\/sessions\/([^/?]+)$/.exec(url) : null;
@@ -70,6 +87,6 @@ export function fakeHermes(dir: string) {
   const send = (event: string, data: object = {}, end = false) => { for (const s of streams) { s.write(`event: ${event}\ndata: ${JSON.stringify({ run_id: "run-1", ...data })}\n\n`); if (end) s.end(); } };
   const listen = () => new Promise<string>((r) => server.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(server.address() as any).port}`)));
   const close = () => { for (const s of streams) s.destroy(); server.closeAllConnections?.(); server.close(); db.close(); };
-  return { db, session, say, continued, top, send, streams, handle, listen, close };
+  return { db, session, say, continued, top, send, streams, answers, refuse, handle, listen, close };
 }
 

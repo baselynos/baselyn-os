@@ -1362,7 +1362,8 @@ test("home end through the authenticated local adapter with fake Hermes, calenda
   assert.equal(boot.theme.skin.radius, 16);
   assert.equal(boot.theme.skin.caps, false);
   assert.ok(boot.has.includes("search") && boot.has.includes("hear") && boot.has.includes("calendar"));
-  assert.ok(!boot.has.includes("notes") && !boot.has.includes("approvals") && !("osState" in boot));
+  assert.ok(!boot.has.includes("notes") && !("osState" in boot));
+  assert.ok(boot.has.includes("approvals"), "what an agent asks in a chat needs no approvals plugin");
 
   const indexed = await owner.post("/os/api/crew/search/reindex");
   assert.equal(indexed.status, 200);

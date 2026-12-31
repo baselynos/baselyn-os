@@ -26,6 +26,12 @@ const ADDON_IMPORTS = [
   "src/lib/calendar.ts", "src/lib/family.ts", "src/lib/when.ts",
 ];
 
+/** The same for the browser's side: addons/client.ts is what `src/lib/spaces.ts`, `nav.ts` and the like read the add-ons
+ *  from, and an add-on's client.ts and its samples read these core modules as they load (2026-12-30: the demo pictures
+ *  asked lib/instance.ts whose OS it is, and main + bruce didn't start). */
+const CLIENT = "addons/client.ts";
+const CLIENT_IMPORTS = ["src/lib/addon.ts", "src/lib/demo-helpers.ts", "src/lib/demo-lesson.ts", "src/lib/family.ts", "src/lib/when.ts"];
+
 const cache = new Map<string, string[]>();
 /** A file's static imports that load something at run time, as repo paths (packages and node: built-ins left out). */
 function importsOf(file: string, root: string): string[] {
@@ -76,9 +82,10 @@ function chain(from: string, to: string, root: string): string[] | null {
 }
 const words = (path: string[]) => `${path[0]} imports ${path.slice(1).join(", which imports ")}`;
 
-/** The core modules the add-ons on this branch import (walking from addons/server.ts through the add-ons' own files). */
-function branchAddonImports(root: string): string[] {
-  const core = new Set<string>(), seen = new Set<string>([ADDONS]), queue = [ADDONS];
+/** The core modules the add-ons on this branch import (walking from addons/server.ts, or addons/client.ts, through the
+ *  add-ons' own files). */
+function branchAddonImports(root: string, from = ADDONS): string[] {
+  const core = new Set<string>(), seen = new Set<string>([from]), queue = [from];
   while (queue.length) {
     for (const next of importsOf(queue.shift()!, root)) {
       if (!next.startsWith("addons/")) { core.add(next); continue; }
@@ -88,12 +95,13 @@ function branchAddonImports(root: string): string[] {
   return [...core];
 }
 
-/** Every core module an add-on imports that leads back to addons/server.ts, each with its chain in plain words. */
-export function loops(root = REPO): string[] {
-  const roots = [...new Set([...ADDON_IMPORTS.filter((f) => existsSync(join(root, f))), ...branchAddonImports(root)])].sort();
+/** Every core module an add-on imports that leads back to addons/server.ts (or addons/client.ts), each with its chain in
+ *  plain words. */
+export function loops(root = REPO, to = ADDONS, listed = ADDON_IMPORTS): string[] {
+  const roots = [...new Set([...listed.filter((f) => existsSync(join(root, f))), ...branchAddonImports(root, to)])].sort();
   const out: string[] = [];
   for (const r of roots) {
-    const path = chain(r, ADDONS, root);
+    const path = chain(r, to, root);
     if (path) out.push(`${words(path)}. An add-on that imports ${r} would be loaded before ${r} is ready.`);
   }
   return out;
@@ -104,11 +112,17 @@ test("no core module an add-on imports leads back to the add-ons through its sta
   assert.deepEqual(found, [], `The add-ons would load while a core module they read is still being set up:\n${found.join("\n")}`);
 });
 
+test("nor does one an add-on's browser side reads as it loads", () => {
+  const found = loops(REPO, CLIENT, CLIENT_IMPORTS);
+  assert.deepEqual(found, [], `The add-ons would load while a core module they read is still being set up:\n${found.join("\n")}`);
+  assert.ok(chain("src/lib/instance.ts", CLIENT, REPO), "lib/instance.ts leads to the add-ons: the one these must keep clear of");
+});
+
 test("the walk follows what it should: a real chain is found, a type-only import isn't one", () => {
   // the one importer of the add-ons by design: the server's entry
   assert.ok(chain("server/index.ts", ADDONS, REPO), "server/index.ts loads the add-ons");
   // every listed module is really there on this branch (a rename would quietly leave it unguarded)
-  for (const f of ADDON_IMPORTS) assert.ok(existsSync(join(REPO, f)), `${f} is still there (or the list is updated)`);
+  for (const f of [...ADDON_IMPORTS, ...CLIENT_IMPORTS]) assert.ok(existsSync(join(REPO, f)), `${f} is still there (or the list is updated)`);
   // addons/server.ts on main imports only a type: nothing from it is loaded
   const src = readFileSync(join(REPO, ADDONS), "utf8");
   if (/^import type /m.test(src) && !/^import (?!type )/m.test(src)) assert.deepEqual(importsOf(ADDONS, REPO), []);

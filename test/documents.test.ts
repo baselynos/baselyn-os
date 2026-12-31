@@ -46,7 +46,7 @@ test("an agent makes an invoice: number, files with QR codes on by default, a dr
   assert.match(inv.notes, /Made in the OS by mira/);
   assert.match(inv.notes, /Bruce OKed it/);
   const pdf = inv.files.find((f: any) => f.kind === "pdf"), html = inv.files.find((f: any) => f.kind === "html");
-  assert.ok(pdf.path.includes(`${YEAR}/BW-INV-${YEAR}-001-Rick-Duran`));
+  assert.ok(pdf.path.includes(`${YEAR}/BW-INV-${YEAR}-001-Dale-Porter`));
   assert.equal(new Set(links(pdf.path)).size, 2, "both QR links are on the PDF");
   const page = readFileSync(html.path, "utf8");
   assert.match(page, /"showQr": true/);
@@ -93,7 +93,7 @@ test("a quote has its own ledger, QR codes on, and a new copy never replaces the
   assert.equal(r2.document.revision, 2);
   assert.equal(r2.files.filter((f: any) => f.kind === "pdf").length, 2);
   assert.deepEqual(readFileSync(first), before);
-  assert.ok(r2.files.some((f: any) => f.path.includes(`${q.quote_number}-R2-Rick-Duran.pdf`)));
+  assert.ok(r2.files.some((f: any) => f.path.includes(`${q.quote_number}-R2-Dale-Porter.pdf`)));
   assert.equal((await api.get("/os/api/finance/overview")).status, 200);
 });
 

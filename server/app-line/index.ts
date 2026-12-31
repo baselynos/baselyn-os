@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { config, DATA } from "../config.ts";
 import * as approvals from "../approvals.ts";
+import * as chatApprovals from "../chat-approvals.ts";
 import { onAskChanged } from "../asks.ts";
 import * as secretAsks from "../secret-asks.ts";
 import * as people from "../people.ts";
@@ -40,7 +41,7 @@ import { answerBytes, BYTES } from "./limits.ts";
 import { errorOf, fail, LineFailure, lookup, readJson, requireOn, words, writePrivate } from "./shared.ts";
 import { onFilmPage } from "./project-upload-offer.ts";
 import { defaultTalkFlags, idOf, makeTalks, roster } from "./talks.ts";
-import { approvalsOn, calendarOn, needsCount, today } from "./today.ts";
+import { approvalsHere, calendarOn, needsCount, today } from "./today.ts";
 import { pushForNotification, type PushNote } from "./push.ts";
 import { jotFiles, jotCount } from "./jots.ts";
 import { makeInbox } from "./inbox.ts";
@@ -196,7 +197,7 @@ function available(session?:Session): Boot["has"] {
   }
   if (features.on("rooms")) has.push("rooms");
   if (features.on("crewSearch")) has.push("allTalks");
-  if (approvalsOn()) has.push("approvals");
+  if (approvalsHere()) has.push("approvals");
   if (calendarOn()) has.push("calendar");
   if (features.on("jot")) has.push("jot");
   if (features.on("files")) has.push("files");
@@ -411,7 +412,8 @@ const readToday = () => {
   const needs = needsCount(), secrets = features.on("crew") && people.authOn() ? secretAsks.waitingCards().length : null;
   emitEach((s) => ({ t: "ev", e: "today.changed", p: { needs, ...(secrets !== null && secretCard(s) ? { secrets } : {}) } }));
 };
-approvals.onNewPending(() => { if (features.on("appLine") && features.on("approvals")) readToday(); });
+approvals.onNewPending((a) => { if (!approvals.fromChat(a) && features.on("appLine") && features.on("approvals")) readToday(); });
+chatApprovals.onChange(() => { if (features.on("appLine") && features.on("crew")) readToday(); }); // asked in a chat, answered, or over
 onAskChanged(() => { if (features.on("appLine") && features.on("crew")) readToday(); });
 secretAsks.onSecretsChanged(() => { if (features.on("appLine") && features.on("crew")) readToday(); });
 // The secret card (server/secret-asks.ts, docs/SECRET-CARD.md): only for an app that said at boot it can show one, and

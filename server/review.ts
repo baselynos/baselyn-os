@@ -108,7 +108,7 @@ const CHECKS: Check[] = [
     if (!features.on("approvals")) return [];
     const { pending, status } = approvals.list(), waiting = pending.length;
     return waiting ? [{ id: "approvals:waiting", area: "approvals", level: "look", title: `${waiting} approval${waiting > 1 ? "s" : ""} waiting`, detail: "An agent is waiting on your OK before it goes on.", link: "/?crew=approvals", ask: null,
-      ...(waiting === 1 && status.state === "on" ? { waitingId: pending[0].id } : {}) }] : [];
+      ...(waiting === 1 && (status.state === "on" || approvals.fromChat(pending[0])) ? { waitingId: pending[0].id } : {}) }] : [];
   } },
   { area: "skills", run: () => {
     if (!features.on("crew")) return [];

@@ -9,9 +9,11 @@ import { rowsOf } from "./hermes-mirror.ts";
 import { reread, tableOf } from "./hermes-sessions.ts";
 import { DatabaseSync } from "node:sqlite";
 import { config, hermesKey, HERMES_HOME } from "./config.ts";
+import * as features from "./features.ts";
 import { lookingAt, notify } from "./notify.ts";
 import { chatConnectionFailure } from "./chat-diagnostics.ts";
 import * as activity from "./chat-activity.ts";
+import * as chatApprovals from "./chat-approvals.ts";
 import { BRIEF_END as BLOCK_BRIEF_END, blockTitle, briefHead, storedWords, stripBlocksIn } from "./chat-blocks.ts";
 import { knownNotes } from "./chat-note.ts";
 import { apiForwardRow, firstForwardTitle, forwardReader, keepRename, recordForward, readable } from "./forward-history.ts";
@@ -458,8 +460,60 @@ export function didntWork(content: unknown): boolean {
 export const steer = (profile: string, runId: string, input: string) =>
   call(profile, `/v1/runs/${encodeURIComponent(runId)}/steer`, { method: "POST", body: JSON.stringify({ input }) });
 
-export const approve = (profile: string, runId: string, choice: string, requestId?: string) =>
-  call(profile, `/v1/runs/${encodeURIComponent(runId)}/approval`, { method: "POST", body: JSON.stringify({ choice, ...(requestId ? { request_id: requestId } : {}) }) });
+// An agent stopped to ask in a chat the OS carries. The answer goes to that run and that one question of it; the place that
+// holds every waiting question (server/chat-approvals.ts) hears of it whichever screen it was given on.
+const approvalKey = (profile: string, runId: string, requestId: string) => `stream:${profile}:${runId}:${requestId}`;
+const answerRun = (profile: string, runId: string, choice: string, requestId?: string, signal?: AbortSignal) =>
+  call(profile, `/v1/runs/${encodeURIComponent(runId)}/approval`, { method: "POST", signal, body: JSON.stringify({ choice, ...(requestId ? { request_id: requestId } : {}) }) });
+/** The buttons in the chat itself, where Hermes also offers a yes for the whole chat. (Its yes for good isn't given from
+ *  the OS: nothing is allowed for ever by one press.) What was given is what the record says. An answer names its question
+ *  whenever the OS holds one of that reply's (Hermes would otherwise give it to whichever waits first), and a step nobody
+ *  could read is only ever told no. */
+export async function approve(profile: string, runId: string, choice: unknown, requestId?: unknown) {
+  const no = (code: number, message: string) => Object.assign(new Error(message), { code, plain: true });
+  if (choice === "always") throw no(409, "“Always allow” is gone. Pick Allow once, or Allow for this chat."); // (a page from before)
+  if (choice !== "once" && choice !== "session" && choice !== "deny") throw no(400, "Choose one of the buttons on the card.");
+  const request = typeof requestId === "string" ? requestId : "", key = approvalKey(profile, runId, request);
+  if (!request && chatApprovals.waitsUnder(approvalKey(profile, runId, ""))) throw no(409, "Open this chat again, then answer the question on the card.");
+  if (choice !== "deny" && request && chatApprovals.find(chatApprovals.idOf(key))?.whole === false) throw no(409, chatApprovals.CANT_ALLOW);
+  const send = () => took(answerRun(profile, runId, choice, request || undefined));
+  try {
+    if (request && chatApprovals.waits(chatApprovals.idOf(key))) await chatApprovals.give(chatApprovals.idOf(key), choice, send);
+    else if (!await send()) throw no(409, "The agent isn't waiting on this one any more.");
+    else if (request) chatApprovals.answered(key, choice);
+  } catch (error) {
+    if ((error as { plain?: unknown }).plain === true) throw error;
+    console.error("crew chat: an answer didn't reach the agent:", (error as Error).message);
+    throw no(502, "Your answer didn't reach the agent. Try again.");
+  }
+  return { ok: true };
+}
+/** Did that question take the answer? No: it wasn't waiting any more. */
+async function took(sent: Promise<unknown>) {
+  try { await sent; return true; }
+  catch (error) { const status = (error as { status?: number }).status; if (status === 409 || status === 404) return false; throw error; }
+}
+/** Holds a stream's approval.request for every screen, and gives back the key it's held under. */
+function approvalAsked(profile: string, session: string, p: any): string | null {
+  const run = typeof p?.run_id === "string" ? p.run_id : "", request = typeof p?.request_id === "string" ? p.request_id : "";
+  if (!run || !request) { // an older Hermes: only the buttons in the chat itself can answer it, so the owner is sent there
+    activity.stands(profile, session, true);
+    if (features.on("approvals") && !lookingAt(`comms:${profile}:${session}`)) notify({
+      category: "approvals", urgency: "high", owner: true, key: `crew-approval:comms:${profile}:${session}:${request || run}`,
+      title: `${config.hermes.profiles.find((x) => x.id === profile)?.name ?? profile} wants your OK`, body: "In your Crew chat. Open it to allow or deny.",
+      url: `/?crew=chat&profile=${encodeURIComponent(profile)}&session=${encodeURIComponent(session)}`,
+    });
+    return null;
+  }
+  const key = approvalKey(profile, run, request), now = Date.now();
+  const wait = typeof p.timeout_s === "number" && p.timeout_s > 0 ? p.timeout_s * 1000 : chatApprovals.WAIT_MS;
+  chatApprovals.ask({
+    key, profile, session, request, at: now, expires: now + wait, whole: typeof p.command === "string",
+    command: typeof p.command === "string" ? p.command : "", reason: String(p.description ?? p.reason ?? ""),
+    answer: (choice, signal) => took(answerRun(profile, run, choice, request, signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : undefined)),
+  });
+  return key;
+}
 
 export const rename = (profile: string, id: string, title: string) =>
   call(profile, `/api/sessions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ title }) }).then((d) => { reread(stateDb(profile), id); renamed(profile, id, title); return d; });
@@ -650,6 +704,7 @@ export async function readChatStream(profile: string, id: string, r: Response, o
   if (!r.body) return;
   const dec = new TextDecoder();
   let buf = "", event = "";
+  const asked: string[] = []; // the questions this reply stopped on (server/chat-approvals.ts)
   if (r.ok) activity.begin(profile, id); // the Crew list shows the chat working, and waiting on an approval (server/chat-activity.ts)
   try {
     for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
@@ -667,17 +722,20 @@ export async function readChatStream(profile: string, id: string, r: Response, o
             const data = JSON.parse(line.slice(5));
             const name = event || data?.event || data?.type || "";
             try { onEvent(name, data); } catch {}
-            activity.event(profile, id, name);
+            // its own words again, or its end: whatever it asked is settled. (Another step starting or ending isn't: an
+            // agent runs several at once, and one can still be waiting on the owner.)
+            if (asked.length && /^(assistant\.|run\.(completed|failed|cancelled)$)/.test(name)) for (const key of asked.splice(0)) chatApprovals.over(key);
+            if (name !== "approval.request" && /^(tool|assistant|run|approval)\./.test(name)) activity.stands(profile, id, false);
             // (`quiet`: the reply is on screen somewhere other than its chat, e.g. the channel it was sent from)
             if ((name === "run.completed" || name === "run.failed") && !opts.quiet?.()) replied(profile, id, name === "run.completed");
-            if (name === "approval.request") waitingOnYou(profile, id, data);
+            if (name === "approval.request") { const key = approvalAsked(profile, id, data); if (key) asked.push(key); }
           } catch {}
         }
       }
       // (`between`: the stream is between two events here, everything handed on so far whole)
       if (!buf && !event) opts.between?.();
     }
-  } catch {} finally { if (r.ok) activity.end(profile, id); }
+  } catch {} finally { for (const key of asked) chatApprovals.over(key); if (r.ok) activity.end(profile, id); }
 }
 
 /** The same notice for a reply that came back during a live call and wasn't heard before it ended (server/call-asks.ts). */
@@ -689,22 +747,6 @@ function replied(profile: string, id: string, ok: boolean) {
   notify({
     category: "crew", title: ok ? `${name} replied` : `${name}'s reply didn't finish`, key: `crew:${where}`, windowMs: 60_000,
     body: ok ? "There's a new answer in your Crew chat." : "The run failed. Open the chat to see why.",
-    url: `/?crew=chat&profile=${encodeURIComponent(profile)}&session=${encodeURIComponent(id)}`,
-  });
-}
-
-// The turn stopped on an approval (the chat shows Allow / Deny) while no focused OS tab is showing it: an Approvals ping,
-// so the owner gets back before Hermes gives up (approvals.timeout). Who, and the kind of command Hermes flagged; never the
-// command itself.
-function waitingOnYou(profile: string, id: string, p: any) {
-  const where = `comms:${profile}:${id}`;
-  if (lookingAt(where)) return; // the buttons are on his screen
-  const name = config.hermes.profiles.find((x) => x.id === profile)?.name ?? profile;
-  const what = typeof p?.description === "string" ? p.description : typeof p?.reason === "string" ? p.reason : "";
-  notify({
-    // (the owner's alone: it says what an agent of theirs is doing, and leads to a chat nobody else can open)
-    category: "approvals", urgency: "high", owner: true, key: `crew-approval:${where}:${String(p?.request_id ?? p?.run_id ?? "")}`,
-    title: `${name} wants your OK`, body: what ? `In your Crew chat: ${what}` : "In your Crew chat. Open it to allow or deny.",
     url: `/?crew=chat&profile=${encodeURIComponent(profile)}&session=${encodeURIComponent(id)}`,
   });
 }

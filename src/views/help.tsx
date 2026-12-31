@@ -14,18 +14,19 @@ import { spaceDef, spaceForView, viewInSpace } from "../lib/spaces";
 import { isPhone, usePhone } from "../lib/viewport";
 import { HELP_TOPICS, LESSON_AREAS } from "../lib/help-topics";
 import {
-  AREAS, goLink, lessonShown, lessonTopic, question, search, shown, stepsFor, videoFor,
+  AREAS, fill, goLink, lessonShown, lessonTopic, question, search, shown, stepsFor, videoFor,
   type HelpCtx, type HelpLesson, type HelpPart, type HelpRole, type HelpTopic,
 } from "../lib/help";
 import { helpTopics } from "../lib/help-mine";
+import { useData } from "../lib/data";
 import { titleCase } from "../lib/title-case";
 import "./help.css";
-import { Button, IconButton, PageHead, Sec } from "../components/ui";
+import { Button, IconButton, LinkButton, PageHead, Sec } from "../components/ui";
 import { ADDON_CLIENTS } from "../../addons/client";
 import type { AddonClient } from "../lib/addon";
 import { ReadSelection } from "../preview/read-selection";
 
-type Lessons = { folder: string; lessons: HelpLesson[]; note: string | null };
+type Lessons = { folder: string; lessons: HelpLesson[]; note: string | null; standard?: true };
 
 // who's signed in (server/people.ts): the owner on any OS without separate sign-ins. A caller gets their own screen
 // instead of the OS (views/portal), with its own Learn page; a view-only sign-in has no Help, and neither has a family
@@ -90,7 +91,7 @@ export function useLessons() {
 
 export function HelpSide() {
   const { d } = useStore();
-  const topics = helpTopics();
+  const topics = helpTopics(useData().config);
   const jump = (id: string) => {
     d({ type: "help", q: "" });
     if (isPhone()) d({ type: "side", open: false }); // the list covers a phone's page
@@ -110,7 +111,7 @@ export function HelpMain() {
   const { s, d } = useStore();
   const ctx = useHelpCtx();
   const lessons = useLessons();
-  const topics = helpTopics();
+  const topics = helpTopics(useData().config);
   const q = s.helpQuery;
   const found = useMemo(() => (q.trim() ? search(topics, q, ctx) : topics), [q, topics.length, ctx.format, s.space]);
   // which video goes with which answer; a video for an area this OS doesn't have stays out, one that fits no answer
@@ -240,7 +241,10 @@ function tell(lesson: string, file: string, event: string, el: HTMLVideoElement)
 export function Video({ l, ctx }: { l: HelpLesson; ctx: HelpCtx }) {
   const [on, setOn] = useState(false); // the player is made on the tap, as the Library's lightbox makes its own
   const [cc, setCc] = useState(false); // the captions join once it's playing
+  const [missed, setMissed] = useState(false); // it didn't load: said under it, with a way to try again
+  const [go, setGo] = useState(0); // each try is a new player: one that failed never loads again by itself
   const told = useRef(new Set<string>());
+  const q = fill(l.question, ctx.names), next = fill(l.next, ctx.names); // a standard video's words use this OS's own names
   const v = videoFor(l, ctx.format);
   if (!v) return null;
   const tall = !!l.video.phone && v === l.video.phone;
@@ -261,16 +265,17 @@ export function Video({ l, ctx }: { l: HelpLesson; ctx: HelpCtx }) {
         // (2026-11-05, 11-06) while a Safari tab played them: 00:00 / 00:00 with preload="none", the crossed-out play
         // with preload="metadata". The captions are added once it plays, for ⋯ → Subtitles.
         : on
-          ? <video src={fileUrl(v.mp4)} controls autoPlay playsInline poster={poster} aria-label={`How-to video: ${l.question}`}
+          ? <video key={go} src={fileUrl(v.mp4)} controls autoPlay playsInline poster={poster} aria-label={`How-to video: ${q}`}
               onPlaying={(e) => { setCc(true); once("playing", e.currentTarget); }}
-              onError={(e) => once("error", e.currentTarget)} onStalled={(e) => once("stalled", e.currentTarget)}>
+              onError={(e) => { once("error", e.currentTarget); setMissed(true); }} onStalled={(e) => once("stalled", e.currentTarget)}>
               {cc && v.vtt && <track kind="captions" srcLang="en" label="English" src={fileUrl(v.vtt)} />}
             </video>
-          : <button type="button" className="help-video-start" onClick={() => setOn(true)} aria-label={`Play the how-to video: ${l.question}`}>
-              {poster && <img src={poster} alt="" />}
+          : <button type="button" className="help-video-start" onClick={() => setOn(true)} aria-label={`Play the how-to video: ${q}`}>
+              {poster && <img src={poster} alt="" loading="lazy" />}
               <span className="help-video-play" aria-hidden><Play size={26} fill="currentColor" /></span>
             </button>}
-      <figcaption><span>{l.question}{len && <span className="muted"> · {len}</span>}</span>{l.next && <span className="muted">Watch next: {l.next}</span>}</figcaption>
+      <figcaption><span>{q}{len && <span className="muted"> · {len}</span>}</span>
+        {missed ? <span role="status">That video didn't load. <LinkButton onClick={() => { setMissed(false); setCc(false); setGo(go + 1); }}>Try again</LinkButton></span> : next && <span className="muted">Watch next: {next}</span>}</figcaption>
     </figure>
   );
 }

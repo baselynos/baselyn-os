@@ -9,7 +9,7 @@
 import * as approvals from "../../approvals.ts";
 import * as asks from "../../asks.ts";
 import { config } from "../../config.ts";
-import { askLine, needId } from "../today.ts";
+import { approvalRows, askLine, needId } from "../today.ts";
 import { count, cut, definePage, doc, fail, fields, finder, lookup, pathTo, row, say, section, slice, text, to, type PageBlock, type PageCtx } from "./kit.ts";
 
 type Request = approvals.Item;
@@ -20,6 +20,8 @@ type Line = { path: string; need?: string; title: string; who: string; face: str
 const answerRow = (need: string) => row("Answer in Today", { open: to.need(need) });
 // how a request ended, in a word or two (never the store's own status)
 const WENT: Record<approvals.Outcome, string> = { waiting: "Waiting", approved: "Allowed", denied: "Declined", expired: "Ran out", gone: "Not needed", closed: "Closed" };
+// (a yes given in the chat itself can be for longer than the one step: this page says so)
+const went = (item: Request) => item.lasts === "chat" ? "Allowed for the chat" : WENT[item.outcome];
 const WHERE: Record<string, string> = { discord: "on Discord", imessage: "by text", os: "on your OS", other: "somewhere else" };
 const ms = (at: string | null) => { const found = at ? Date.parse(at) : NaN; return Number.isFinite(found) ? found : null; };
 
@@ -28,11 +30,11 @@ function faceOf(agentId: string) {
   const known = (id: string | null | undefined) => config.hermes.profiles.find((profile) => profile.id === id)?.id ?? null;
   return known(agentId) ?? known(asks.profileOf(agentId)) ?? known(config.approvals.profile);
 }
-const requestTitle = (item: Request) => item.outcome === "waiting" ? item.title : approvals.historyTitle(item);
+const requestTitle = (item: Request) => item.outcome === "waiting" || item.chat ? item.title : approvals.historyTitle(item);
 const ofRequest = (item: Request): Line => ({
-  path: pathTo("ok", item.id), title: requestTitle(item), who: item.agent, face: faceOf(item.agentId), asked: item.created, settled: item.outcome === "waiting" ? null : item.answeredAt ?? item.created,
+  path: pathTo("ok", item.id), title: requestTitle(item), who: item.agent, face: item.chat?.profile ?? faceOf(item.agentId), asked: item.created, settled: item.outcome === "waiting" ? null : item.answeredAt ?? item.created,
   need: item.outcome === "waiting" ? needId("approval", item.id) : undefined,
-  ends: item.outcome === "waiting" ? item.expires : null, went: WENT[item.outcome], where: item.where && (item.outcome === "approved" || item.outcome === "denied") ? WHERE[item.where] : "",
+  ends: item.outcome === "waiting" ? item.expires : null, went: went(item), where: item.where && (item.outcome === "approved" || item.outcome === "denied") ? WHERE[item.where] : "",
 });
 const askWent = (ask: Ask) => ask.status === "waiting" ? "Waiting" : ask.status === "closed" ? "Closed" : ask.kind === "go" && ask.answer === "go" ? "Go" : ask.answer === asks.NOT_NOW ? "Not now" : "Answered";
 const ofAsk = (ask: Ask): Line => ({
@@ -44,8 +46,8 @@ const ofAsk = (ask: Ask): Line => ({
 /** Both lists, as the OS's own Approvals screen has them. (Asks belong to Crew, and Approvals is only on while Crew is.) */
 function read() {
   const store = approvals.list(), crew = asks.list();
-  // (Today only offers a request while the agent asks through this OS, so only then does one wait here)
-  const pending = store.status.state === "on" ? store.pending : [];
+  // (only what Today offers waits here: the plugin's while the agent asks through this OS, and what is asked in a chat)
+  const pending = approvalRows();
   return {
     state: store.status.state, agent: store.status.agent, unread: !!store.error,
     waiting: [...pending.map(ofRequest), ...crew.waiting.map(ofAsk)].sort((a, b) => (a.ends ?? Infinity) - (b.ends ?? Infinity) || a.asked - b.asked),
@@ -61,8 +63,8 @@ const lineRow = (line: Line): PageBlock => row(cut(line.title, 140), {
 });
 
 // why nothing would show here, when the agent does not ask through this OS
-const stateNote = (state: string, agent: string) => state === "off" ? `Approvals are off for ${agent}, so nothing stops to ask you first.`
-  : state === "elsewhere" ? `${agent} asks somewhere else, so those requests do not show up here.`
+const stateNote = (state: string, agent: string) => state === "off" ? `Approvals are off for ${agent}, so ${agent} never stops to ask you first. Any other agent that stops to ask shows up here.`
+  : state === "elsewhere" ? `What an agent stops to ask in a chat shows up here. One ${agent} asks on Discord or in a terminal is answered there.`
   : state === "unknown" ? `It is not clear whether approvals are on for ${agent}. Look at Approvals on your OS.` : "";
 
 function list(ctx: PageCtx) {
@@ -83,7 +85,7 @@ function list(ctx: PageCtx) {
 }
 
 function request(id: string) {
-  const { pending, history, status } = approvals.list();
+  const { pending, history } = approvals.list();
   const item = lookup([...pending, ...history].find((found) => found.id === id), "That request is no longer kept.");
   const waiting = item.outcome === "waiting";
   const sent = [item.discord === "sent" ? "Discord" : "", item.imessage === "sent" ? "a text to you" : ""].filter(Boolean).join(" and ");
@@ -95,14 +97,14 @@ function request(id: string) {
       { label: "Who asks", value: item.agent },
       { label: "Asked", value: say.when(item.created) },
       { label: "Runs out", value: waiting ? say.when(item.expires) : null },
-      { label: "How it went", value: waiting ? null : WENT[item.outcome] },
+      { label: "How it went", value: waiting ? null : went(item) },
       { label: "Answered", value: item.answeredAt ? [say.when(item.answeredAt), item.where ? WHERE[item.where] : ""].filter(Boolean).join(" · ") : null },
       { label: `${cut(item.agent, 30)} picked it up`, value: item.pickedUp ? say.when(item.pickedUp) : null },
       { label: "Also sent to", value: sent },
     ),
     after ? text(after, "quiet") : null,
-    waiting && status.state === "on" ? answerRow(needId("approval", item.id)) : text("What it wanted to run is in Approvals on your OS.", "quiet"),
-  ], { sub: waiting ? `${item.agent} asks · runs out ${say.clock(item.expires)}` : `${item.agent} · ${WENT[item.outcome]}`, ...(waiting ? { every: 15 } : {}) });
+    waiting && approvalRows().some((row) => row.id === item.id) ? answerRow(needId("approval", item.id)) : text("What it wanted to run is in Approvals on your OS.", "quiet"),
+  ], { sub: waiting ? `${item.agent} asks · runs out ${say.clock(item.expires)}` : `${item.agent} · ${went(item)}`, ...(waiting ? { every: 15 } : {}) });
 }
 
 function ask(id: string) {

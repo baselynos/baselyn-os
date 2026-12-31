@@ -466,7 +466,7 @@ test("an OK a given task needs is the owner's alone to see", async () => {
   await started(robin, id);
   robin.h.send("approval.request", { request_id: "r-own", description: "restart a service" });
   const owners = await until(() => allBells(robin), (all) => all.some((n) => n.title === "Scout wants your OK"));
-  assert.equal(owners.find((n) => n.title === "Scout wants your OK").body, "In your Crew chat: restart a service");
+  assert.equal(owners.find((n) => n.title === "Scout wants your OK").body, "Stop or restart a service");
   const viewer = await fetch(`${robin.box.base}/os/api/notify?limit=200`, { headers: { cookie: `bwos=${VIEWER}` } });
   assert.equal(viewer.status, 200);
   assert.doesNotMatch(await viewer.text(), /wants your OK|restart a service|crew=chat/);

@@ -269,6 +269,10 @@ export type Approval = {
   status: string; outcome: ApprovalOutcome; where: "discord" | "imessage" | "os" | "other" | null;
   answeredAt: number | null; pickedUp: number | null; live: boolean | null;
   title: string; impact: string; why: string; command: string; truncated: boolean; preview: string; details: string;
+  /** asked in a chat (server/chat-approvals.ts), not through the approvals plugin: whose, which one (null: not known yet), and the agent's own id for it */
+  chat: { profile: string; session: string | null; request: string } | null;
+  /** a yes given in the chat itself that covers more than the one step: for that chat, or from then on */
+  lasts: "chat" | null;
 };
 export type ApprovalStatus = {
   state: "on" | "off" | "elsewhere" | "unknown"; on: boolean; agent: string; profile: string; mode: string | null; timeout: number | null;

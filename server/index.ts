@@ -27,7 +27,7 @@ import * as signins from "./signins.ts"; // Settings → Sign-ins; its check loo
 import * as tools from "./image-tools.ts";
 import * as motion from "./motion.ts";
 import * as library from "./library.ts";
-import * as help from "./help.ts"; // the Help view's how-to videos, read from the Library
+import * as help from "./help.ts"; // the Help view's how-to videos
 import * as content from "./content.ts";
 import { ContentError, DESTS, listProject } from "./content-files.ts";
 import { handleShare } from "./share.ts";
@@ -90,6 +90,7 @@ import * as review from "./review.ts"; // Command → Overnight review: the morn
 import * as skills from "./skills.ts"; // Crew → Skills: each agent's skills and their use (read-only)
 import * as scheduleActions from "./schedule-actions.ts"; // Crew → Schedules' buttons: Hermes' own cron commands
 import * as approvals from "./approvals.ts";
+import * as chatApprovals from "./chat-approvals.ts";
 import * as notify from "./notify.ts";
 import "./watch.ts"; // cron runs, a stalled ticker, the Hermes gateway → notify()
 import "./crew-live.ts"; // an open Crew chat hears each step Hermes saves, about a second later (notify stream)
@@ -1244,9 +1245,20 @@ on("POST", "/os/api/approvals/:id/decide", async (req, res, _u, [id]) => {
 });
 // a new request → the bell, a banner and a push (high: it gets through quiet hours). The body is the short, already
 // redacted title, never the command itself, since it can show on a lock screen.
+// One asked in a chat opens that chat, and is the owner's alone (it says what an agent of theirs is doing). With that chat
+// open in front of them the buttons are on screen, so it waits a little first: still unanswered, they may have walked off,
+// and the agent only waits so long.
+const LOOKING_MS = Number(process.env.BWOS_APPROVAL_LOOKING_MS) || 30_000;
 approvals.onNewPending((a) => {
-  try { notify.notify({ category: "approvals", urgency: "high", key: `approval:${a.id}`, url: "/?crew=approvals", title: `${a.agent} wants your OK`, body: a.title }); }
-  catch (e: any) { console.error(`bwos: approval notification: ${e?.message ?? e}`); }
+  const chat = a.chat?.session ? { profile: a.chat.profile, session: a.chat.session } : null;
+  const tell = () => {
+    try {
+      notify.notify({ category: "approvals", urgency: "high", key: `approval:${a.id}`, title: `${a.agent} wants your OK`, body: a.title, ...(a.chat ? { owner: true } : {}),
+        url: chat ? `/?crew=chat&profile=${encodeURIComponent(chat.profile)}&session=${encodeURIComponent(chat.session)}` : "/?crew=approvals" });
+    } catch (e: any) { console.error(`bwos: approval notification: ${e?.message ?? e}`); }
+  };
+  if (chat && notify.lookingAt(`comms:${chat.profile}:${chat.session}`)) setTimeout(() => { if (chatApprovals.waits(a.id) && features.on("approvals")) tell(); }, LOOKING_MS).unref();
+  else tell();
 });
 // Notifications (server/notify.ts): the bell, the live channel open tabs listen on, and the devices that get Web Push.
 // The owner-only (cookie). Agents have no route here: they reach the owner on Discord, never through his phone.
@@ -1277,9 +1289,10 @@ on("PATCH", "/os/api/notify/devices/:id", deviceGate(async (req, res, _u, [id]) 
 on("DELETE", "/os/api/notify/devices/:id", deviceGate((_q, res, _u, [id]) => json(res, 200, notify.removeDevice(id))));
 on("POST", "/os/api/notify/devices/:id/test", deviceGate(async (_q, res, _u, [id]) => json(res, 200, await notify.testDevice(id))));
 
-// Help: the how-to videos in the Library (server/help.ts); only the files a lesson.json lists are served
-on("GET", "/os/api/help/lessons", (_q, res) => json(res, 200, help.lessons()));
-on("GET", "/os/api/help/file", (req, res, u) => {
+// Help: the how-to videos in the Library, or the standard ones from baselynos.app (server/help.ts, help-pack.ts); only the
+// files their lists name are served
+on("GET", "/os/api/help/lessons", async (_q, res) => json(res, 200, await help.shown()));
+on("GET", "/os/api/help/file", async (req, res, u) => {
   const path = u.searchParams.get("path") ?? "";
   // a video or its captions: what the phone asked for and how it went, in the report (server/help.ts report)
   if (/\.(mp4|vtt)$/i.test(path)) {
@@ -1289,7 +1302,8 @@ on("GET", "/os/api/help/file", (req, res, u) => {
     res.on("close", () => help.report({ kind: "file", file: help.fileName(path), range: String(req.headers.range ?? "").slice(0, 40), status: res.statusCode,
       sent, done: res.writableFinished, ms: Date.now() - t0, ua: String(req.headers["user-agent"] ?? "").slice(0, 200) }));
   }
-  sendFile(req, res, help.lessonFile(path), "no-cache", true);
+  const file = await help.videoFile(path);
+  if (!res.destroyed) sendFile(req, res, file, "no-cache", true); // (a phone may have gone while a first play was fetched)
 });
 // the Help and Training players' report-back (src/views/help.tsx): what the player said, into the same report
 on("POST", "/os/api/help/report", async (req, res) => { help.report(help.playerSaid(await body(req, 8_000), req.headers["user-agent"])); json(res, 200, { ok: true }); });
@@ -1983,7 +1997,7 @@ on("POST", "/os/api/comms/:profile/runs/:run/steer", async (req, res, _u, [p, ru
 });
 on("POST", "/os/api/comms/:profile/runs/:run/approval", async (req, res, _u, [p, run]) => {
   const b = await body(req);
-  json(res, 200, await comms.approve(p, run, String(b.choice ?? ""), b.request_id));
+  json(res, 200, await comms.approve(p, run, b.choice, b.request_id));
 });
 on("PATCH", "/os/api/comms/:profile/sessions/:id", async (req, res, _u, [p, id]) => {
   const sid = decodeURIComponent(id), title = String((await body(req)).title ?? "");

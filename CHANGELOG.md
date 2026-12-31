@@ -2,6 +2,14 @@
 
 Plain-English notes for each OS Core update. Newest releases appear first.
 
+## 2026-12-30 — Your Agent's "Allow Once?" Finds You
+- When an agent stops before a risky step to ask for your OK, the question is on your phone's **Today**, in **Approvals**, under **Needs You** in Crew and in the chat itself, wherever you started that chat. Before, it showed only in the chat it came from, and an agent you weren't watching was told no when its time ran out.
+- It says what the step does in plain words, with the whole step under it. **Allow once** lets that one step run one time, and nothing is remembered for the next. A step too long to show in full can only be told no.
+- Answer it on any screen and it's gone from the others. If your answer didn't get through, it says so and you can press again.
+- The card inside a chat on your computer also offers **Allow for this chat**, and **Answered Lately** says so when you gave that. **Always allow** is gone: nothing is allowed for good by one press.
+- With **Approvals** switched off in Settings, none of this comes to you. Only the card in the open chat is left.
+- For a chat on your phone, this needs the phone line and the agents' Baselyn plug-in updated too. Until then those chats work as they did.
+
 ## 2026-12-30 — Safer Messages, and as Many Tabs as You Like
 - **Messages**: open a person's three dots to **Block** or **Report** them. A report goes to the people who run Baselyn Messages, with only the texts you pick. **Blocked People** and **Delete My Messages Account** are in **Message Privacy**.
 - Search finds a project's open tasks and your Jot notes, not only names and chats.

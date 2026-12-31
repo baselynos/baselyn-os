@@ -28,7 +28,7 @@ export const DEFAULT_INSTANCE: Instance = { product: "Baselyn OS", owner: "Owner
   profiles: [], stock: false,
 };
 /** The owner's own OS: its config says `"stock": true` in `instance`. */
-export const isStock = (i: Instance) => i.stock === true;
+export const isStock = (i: Pick<Instance, "stock">) => i.stock === true;
 
 // ── The feature registry ─────────────────────────────────
 // Every switchable area of the core OS, in the order Settings → Features lists it. To add one: add an entry here, give its
@@ -162,7 +162,6 @@ export function present(on: Features, absent: readonly FeatureKey[] = []): Featu
 }
 /** Why an area isn't on this host at all (AGENTS.md §4): it isn't offered in Settings → Features and stays off. */
 export const ABSENT_WHY: Partial<Record<FeatureKey, string>> = {
-  approvals: "the agent here has no approvals plugin",
   rooms: "group chats need two members or more: a second agent, Claude or Codex installed here, or an AI connected in Settings → Connect an AI",
   family: "there's no family calendar connected here (family.calendar), and it isn't a copy of another OS's (family.replica)",
   kitchen: "it's turned on in the config (family.kitchen) where Family has a calendar of its own; on a family copy it comes over from the owner's OS",
@@ -262,7 +261,7 @@ export function featureOff(pathname: string, f: Features): FeatureKey | null {
 
 /** GET / PUT /os/api/features: what Settings → Features shows. `settings` is each switch as set; `features` is what's
  *  really on (a child is off while its parent is); `locked` can't be changed here; `absent` isn't on this host at all
- *  (no approvals plugin, a single agent) and isn't shown. */
+ *  (no song service, a single agent) and isn't shown. */
 export type FeaturesState = { features: Features; settings: Features; defaults: Features; locked: FeatureKey[]; absent: FeatureKey[]; registry: readonly FeatureDef[] };
 
 // What a skin hands the UI (the server validates skin.json and fills this in; null = the built-in Field Manual look).

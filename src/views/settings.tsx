@@ -320,7 +320,7 @@ export function SettingsMain() {
             {allViews().filter((v) => v.id !== "settings").map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
           </select>
         </Row>
-        {has("demo") && <Row label="Demo Mode" hint="Sample data for recordings and screenshots. No real names, hosts or numbers.">
+        {has("demo") && <Row label="Demo Mode" hint="Made-up projects, files and numbers, for recordings and screenshots. Your name and your agents' names still show.">
           <Switch label="Demo Mode" checked={s.demo} onChange={(on) => d({ type: "demo", on })} />
         </Row>}
         {ME.role === "owner" && <Row label="Setup walkthrough" hint="Tailor your workspace track, starter blocks, AI agent connection, and look.">

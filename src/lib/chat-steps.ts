@@ -513,3 +513,14 @@ export function finishing(tools: readonly (Pick<StepTool, "name" | "state"> & { 
   // (a bridged call finishes under the bridge's name or the call's own)
   return tools.findIndex((t) => (t.name === name || (!!t.via && t.via === name)) && t.state === "running" && !(typeof id === "string" && id && t.id && t.id !== id));
 }
+
+/** The step an agent stops on, as the chat's own card shows it: covered the same way as on every other screen. */
+export const shownStep = (command: unknown) => typeof command === "string" ? redact(command) : undefined;
+
+/** The buttons of an "Allow once?" card in a chat, in the order every approval has them: Deny first, Allow once (the main
+ *  one) last. Hermes also offers a yes for good; the OS never does (server/comms.ts approve refuses it). A step nobody
+ *  can read (`blank`) is only ever told no. */
+export function cardChoices(offered: string[], blank: boolean) {
+  const order = ["deny", "session", "once"], at = (choice: string) => { const i = order.indexOf(choice); return i < 0 ? 1.5 : i; };
+  return blank ? ["deny"] : offered.filter((choice) => choice !== "always").sort((a, b) => at(a) - at(b));
+}

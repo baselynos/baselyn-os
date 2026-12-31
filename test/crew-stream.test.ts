@@ -110,7 +110,7 @@ test("a turn that stops on an approval while nobody's looking pings Approvals: w
   for (let i = 0; i < 20 && !got.length; i++) { got = await approvalNotes("ap1"); if (!got.length) await new Promise((res) => setTimeout(res, 100)); }
   assert.equal(got.length, 1);
   assert.equal(got[0].title, "Mira wants your OK");
-  assert.equal(got[0].body, "In your Crew chat: stop/restart system service");
+  assert.equal(got[0].body, "Stop or restart a service", "in plain words, never the reason Hermes writes for itself");
   assert.equal(got[0].urgency, "high", "kept on screen and through quiet hours, like any approval");
   assert.equal(got[0].url, "/?crew=chat&profile=default&session=ap1");
   assert.ok(!JSON.stringify(got[0]).includes("systemctl"), "the command itself never goes into a notification");

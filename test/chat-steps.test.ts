@@ -1,10 +1,11 @@
 // The steps of a Crew reply in plain words (src/lib/chat-steps.ts): each step's sentence, what it was about, the one
 // line for a long run, the head line over a reply, what shows when, and the owner's message split from the files block
 // the OS writes. Pure functions, look-alikes included.
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  backText, finishing, folds, startedStep, turnPictures, sentFilesBook, stepInput, ownerMessage, resultText, headLine, minutes, ranFor, runKind, runNow, runSummary, scrub, splitOwnerMessage, stepAbout, stepItems, stepKind, stepNow, stepsShown, stepTime, stepTitle,
+  backText, cardChoices, finishing, folds, startedStep, turnPictures, sentFilesBook, stepInput, ownerMessage, resultText, headLine, minutes, ranFor, runKind, runNow, runSummary, scrub, shownStep, splitOwnerMessage, stepAbout, stepItems, stepKind, stepNow, stepsShown, stepTime, stepTitle,
 } from "../src/lib/chat-steps.ts";
 import { credentialName, redact } from "../server/redact.ts";
 import { livePictures } from "../src/lib/step-pictures.ts";
@@ -335,4 +336,20 @@ test("one long unbroken token, a colon-joined dump or a query string thousands o
     assert.ok(took < 1000, `${fn.name} took ${Math.round(took)} ms on ${text.slice(0, 12)}…`);
     assert.ok(!out.includes("abcd1234efgh5678"), `${fn.name}: the buried credential is hidden`);
   }
+});
+
+test("the step on the chat's own Allow once card is covered as on every other screen", () => {
+  const key = "sk-ant-api03-MADEUPmadeupMADEUPmadeup0000";
+  const shown = shownStep(`curl -H 'Authorization: Bearer ${key}' https://files.example.test`)!;
+  assert.ok(!shown.includes(key) && shown.startsWith("curl -H"));
+  assert.equal(shownStep("rm -rf old-menus\necho done"), "rm -rf old-menus\necho done");
+  assert.equal(shownStep(undefined), undefined);
+  assert.match(readFileSync(new URL("../src/views/comms.tsx", import.meta.url), "utf8"), /command: shownStep\(p\.command\)/); // (the card takes it from here)
+});
+
+test("the card in a chat: Deny first, Allow once last, never a yes for good, and only Deny for a step nobody can read", () => {
+  assert.deepEqual(cardChoices(["once", "session", "always", "deny"], false), ["deny", "session", "once"]);
+  assert.deepEqual(cardChoices(["once", "deny"], false), ["deny", "once"]);
+  assert.deepEqual(cardChoices(["once", "session", "always", "deny"], true), ["deny"]);
+  assert.match(readFileSync(new URL("../src/views/comms.tsx", import.meta.url), "utf8"), /cardChoices\(a\.choices, blank\)\.map/); // (the card takes them from here)
 });

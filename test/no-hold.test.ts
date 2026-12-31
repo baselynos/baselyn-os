@@ -132,8 +132,13 @@ test("whoever leaves while their file is being opened leaves nothing open behind
   const left = () => (process.platform === "linux"
     ? readdirSync(`/proc/${srv.pid}/fd`).flatMap((fd) => { try { return [readlinkSync(`/proc/${srv.pid}/fd/${fd}`)]; } catch { return []; } })
     : execFileSync("lsof", ["-Fn", "-p", String(srv.pid)]).toString().split("\n")).filter((x) => /page\.html|style\.css|chat-page-fit\.js|note\.md/.test(x));
-  // (a slow machine is still working through them: all of them are let go of in the end)
-  for (const end = Date.now() + 15_000; Date.now() < end && left().length;) await new Promise((r) => setTimeout(r, 200));
-  assert.deepEqual(left(), []);
+  // (a slow machine is still working through them, and may open one more just after a look that found none: all of them are
+  // let go of in the end, for three looks in a row)
+  let none = 0;
+  for (const end = Date.now() + 15_000; Date.now() < end && none < 3;) {
+    none = left().length ? 0 : none + 1;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.equal(none, 3, `still open: ${left().join(", ")}`);
   assert.equal((await api.get("/os/api/health")).status, 200);
 });

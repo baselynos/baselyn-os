@@ -15,10 +15,16 @@ import type { DontForget, Methods, Need, TodayEvent } from "./protocol/messages.
 
 export const calendarOn = () => features.on("family") && !!family.configured();
 export const approvalsOn = () => features.on("approvals") && approvals.status().state === "on";
+/** The one switch for every waiting yes, the plugin's and a chat's: Approvals (which goes off with Crew). Off, none of it
+ *  is on the phone, in a notice or on the OS's own Approvals; only the buttons in the chat itself are left. */
+export const approvalsHere = () => features.on("approvals");
 export const needId = (source: "approval" | "ask", id: string) => `${source}:${id}`;
 
-function approvalRows() {
-  return approvalsOn() ? approvals.list().pending : [];
+/** What waits for a yes on something to run: the approvals plugin's requests while the agent asks through it, and
+ *  whatever an agent stopped on in a chat of the owner's, plugin or not. */
+export function approvalRows() {
+  const plugin = approvalsOn();
+  return approvalsHere() ? approvals.list().pending.filter((a) => plugin || approvals.fromChat(a)) : [];
 }
 const waiting = () => features.on("crew") ? asks.list().waiting : [];
 export const needsCount = () => approvalRows().length + waiting().length;
@@ -49,6 +55,7 @@ async function calendar(signal?: AbortSignal): Promise<TodayEvent[]> {
 const ROUTE = /^([ \t]*(?:GET|POST|PUT|PATCH|DELETE)[ \t]+)\/(?=[A-Za-z0-9_])/gm;
 export const reviewElsewhere = (given: string, text = given.replace(ROUTE, "$1")) => /https?:\/\/|(?:^|\s)(?:~?\/|\.\.?\/)|MEDIA:|\.(pdf|docx?|xlsx?|pptx?|zip|md|png|jpe?g)\b|\[redacted[^\]]*\]|\*{3,}/im.test(text);
 const CUT_SHORT = "This request was cut short on its way to your phone. Open Approvals on your OS to read all of it.";
+const ONLY_NO = "This step can't be shown in full, on your OS either, so it can only be declined.";
 const APPROVALS_FIRST = "Open Approvals on your OS to look at this one first.";
 const GO_COVERED = "A step is waiting for your go";
 const HEAVY = 60_000; // (bytes: a need heavier than this is looked at on the OS)
@@ -119,12 +126,12 @@ export const today = {
       if (canReview) stamps.set(id, approvalStamp(a));
       const exact = canReview ? exactCommand(a) : null;
       const why = [a.why, a.impact && "Impact: " + a.impact].filter(Boolean).join("\n");
-      needs.push({ kind: "approval", id, agent: approvalProfile(a.agentId), at: new Date(a.created).toISOString(),
+      needs.push({ kind: "approval", id, agent: a.chat?.profile ?? approvalProfile(a.agentId), at: new Date(a.created).toISOString(),
         // (an app that reads `here` and `where` is told once; the old words are for a build that reads neither)
         title: a.title, detail: canReview ? redact(description) : pieces ? "" : "Open Approvals in your OS to review this request before you allow it.",
         files: [], mustOpen: [], yes: canReview ? "Allow once" : "Review in your OS", no: "Decline",
         expires: new Date(a.expires).toISOString(),
-        ...(canReview ? { here: true } : { here: false, where: a.truncated ? CUT_SHORT : APPROVALS_FIRST }),
+        ...(canReview ? { here: true } : { here: false, where: approvals.fromChat(a) ? ONLY_NO : a.truncated ? CUT_SHORT : APPROVALS_FIRST }),
         ...(exact ? { exact } : {}),
         ...(why && (exact || (!canReview && !a.truncated && !reviewElsewhere(why))) ? { why } : {}) });
     }
@@ -179,11 +186,18 @@ export const today = {
   async answer(p: Methods["needs.answer"]["p"], seen: Seen, handoff: (profile: string, text: string, key: string) => Promise<void>, signal: AbortSignal) {
     if (typeof p.id !== "string") fail("not-found", "That request is no longer waiting.");
     if (p.id.startsWith("approval:")) {
-      requireOn(approvalsOn());
+      requireOn(approvalsHere());
       const a = lookup(approvalRows().find((row) => row.id === p.id.slice(9)), "That request is no longer waiting.");
       if (p.answer === "yes" && seen.get(p.id) !== approvalStamp(a)) fail("failed", "Review this request in Approvals in your OS before you allow it.");
       if (p.answer !== "yes" && p.answer !== "no") fail("failed", "Choose Allow once or Decline.");
-      await approvals.decide(a.id, p.answer === "yes" ? "once" : "deny", signal);
+      try { await approvals.decide(a.id, p.answer === "yes" ? "once" : "deny", signal); }
+      catch (error) {
+        // (a chat's answer says in plain words why it couldn't count)
+        const { code, message } = error as { code?: unknown; message: string };
+        if (approvals.fromChat(a) && (code === 404 || code === 409)) fail("not-found", message);
+        if (approvals.fromChat(a) && code === 502) fail("busy", message);
+        throw error;
+      }
     } else {
       requireOn(features.on("crew"));
       const a = lookup(p.id.startsWith("ask:") ? asks.find(p.id.slice(4)) : null, "That question is no longer waiting.");

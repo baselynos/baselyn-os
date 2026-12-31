@@ -5,7 +5,7 @@
 import { profileName } from "../../config.ts";
 import * as review from "../../review.ts";
 import { plainLabel } from "../phone-words.ts";
-import { approvalsOn, needId } from "../today.ts";
+import { approvalRows, needId } from "../today.ts";
 import { count, cut, definePage, doc, fail, fields, lookup, pathTo, row, say, section, text, to, type PageBlock, type PageCtx, type PageLink } from "./kit.ts";
 
 type Finding = review.Finding;
@@ -40,7 +40,7 @@ function linkOf(finding: Finding, ctx: PageCtx): PageLink | null {
   }
   if (finding.waitingId && ctx.on("crew")) {
     if (finding.area === "asks") return to.need(needId("ask", finding.waitingId));
-    if (finding.area === "approvals" && approvalsOn()) return to.need(needId("approval", finding.waitingId));
+    if (finding.area === "approvals" && approvalRows().some((row) => row.id === finding.waitingId)) return to.need(needId("approval", finding.waitingId));
   }
   if (waitsOnOwner(finding) && ctx.on("approvals")) return to.path("", "approvals");
   if (finding.area === "skills" && ctx.on("skills")) return to.path(query.get("profile") ? pathTo("agent", query.get("profile")!) : "", "skills");

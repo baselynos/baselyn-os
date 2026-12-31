@@ -119,7 +119,7 @@ test("a harder question gets a card, its answer opens over the call, and Approve
     await page.waitFor(card("working"), "the card");
     assert.match(await page.eval(`${card("working")}.textContent`), /^Looking it up0:0\d/);
     assert.equal(await page.eval('document.querySelector(".rtv-tool-pill")'), null, "no pill beside its card");
-    assert.equal(await page.eval('document.querySelector(".rtv-status-label").textContent'), "Listening", "the call isn't stuck thinking");
+    await page.waitValue('document.querySelector(".rtv-status-label")?.textContent', "Listening", "the call isn't stuck thinking"); // (it may still be saying its last word)
     await until(() => asked.length === 1, "the agent was asked");
     assert.match(asked[0].input, /^Did Tomas send[^\n]+\n\n\(I asked this on a live voice call/);
     turn("What else is waiting on me?", "Two asks. The window card proof, and a quote for the bakery.");

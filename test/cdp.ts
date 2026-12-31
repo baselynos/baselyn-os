@@ -103,6 +103,11 @@ export async function launch(bin: string, args: string[] = []) {
     ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
   });
 
+  // what a page saves lands in this Chrome's own folder and goes with it: headless Chrome on a Mac otherwise saves to the
+  // Downloads folder of whoever is signed in, whatever HOME says (205 made-up files in the owner's, 2026-12-30)
+  const downloads = join(profile, "downloads");
+  await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
+
   /** A new tab (its own page, its own connections), at a desktop size unless told otherwise. */
   async function newPage(size = { width: 1280, height: 900 }, look: { scale?: number; mobile?: boolean } = {}) {
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -357,5 +362,5 @@ export async function launch(bin: string, args: string[] = []) {
     ws.terminate();
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  return { newPage, close, pid: proc.pid };
+  return { newPage, close, pid: proc.pid, downloads };
 }

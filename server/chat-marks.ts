@@ -246,7 +246,7 @@ function marksOf(now: number, until: number | null): Marks {
     }, look ? Math.max(0, until - Date.now()) : undefined);
     // (not read yet, or its database isn't there now: what was last read stands, and it's said to be out of reach)
     if (mirror.serving() && (mirror.copyOf(stateDb(profile))?.gone || (!read?.v && existsSync(stateDb(profile))))) away.push(profile);
-    const v = read?.v ?? null, act = activity.of(profile, now), head = `h:${profile}:`;
+    const v = read?.v ?? null, act = activity.of(profile), head = `h:${profile}:`;
     const root = (sid: string) => v?.rootOf.get(sid) ?? sid;
     const working = new Set([...act.working].map(root)), waiting = new Set([...act.waiting].map(root));
     const ended = new Map<string, number>();

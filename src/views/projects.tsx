@@ -80,7 +80,7 @@ export function NewProject({ kind: first, close }: { kind: ProjectKind; close: (
       close();
       scopeTo(d, p, true);
       d({ type: "open", tab: projectPage(p) });
-      toast(d, `${p.name} is set up on the NAS, and the OS is scoped to it`);
+      toast(d, `${p.name} is ready, and the OS is scoped to it`);
     } catch (e: any) { toast(d, e.message, true); }
     setBusy(false);
   };
@@ -100,7 +100,7 @@ export function NewProject({ kind: first, close }: { kind: ProjectKind; close: (
       <div className="field"><span className="label">Colour</span><Swatches value={f.color} onChange={(color) => setF({ ...f, color })} /></div>
       <label className="field"><span className="label">Notes</span>
         <textarea className="textarea" rows={2} value={f.notes} maxLength={4000} placeholder="Optional" onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
-      {!root ? <p className="pj-say">No folder is configured for this kind of project (projects.roots).</p>
+      {!root ? <p className="pj-say">This OS has no folder for this kind of project yet.</p>
         : root.online ? <p className="pj-say">It gets a folder of its own in {root.name}.</p>
         : <p className="pj-say alert-text" role="alert">{root.name} isn't reachable right now, so a project can't be made there.</p>}
     </Dialog>

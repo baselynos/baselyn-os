@@ -166,7 +166,7 @@ test("nothing asked yet: one calm line; approvals off for the agent: the page sa
   } finally { await none.stop(); }
   const off = await phone(demoWith({ off: true }));
   try {
-    assert.deepEqual((await off.page("approvals")).blocks, [{ kind: "text", text: "Approvals are off for Juno, so nothing stops to ask you first.", look: "quiet" }]);
+    assert.deepEqual((await off.page("approvals")).blocks, [{ kind: "text", text: "Approvals are off for Juno, so Juno never stops to ask you first. Any other agent that stops to ask shows up here.", look: "quiet" }]);
   } finally { await off.stop(); }
 });
 

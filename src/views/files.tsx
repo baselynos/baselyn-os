@@ -257,7 +257,9 @@ function OneFile({ ws, path, edit: startEdit }: { ws: WsId; path: string; edit?:
   };
   const here = (agent: "claude" | "codex") => () => { void newTerminal(d, reloadSessions, agent, { ws, path: dir }); };
   const agents = [{ label: "Claude Code in this folder", onClick: here("claude") }, { label: "Codex in this folder", onClick: here("codex") }];
-  const go = (e?: Entry) => (e ? () => { openFile(d, ws, e.path); close(); } : null); // the next file takes this tab's place
+  // the next file takes this tab's place (never close(): on a phone that opens the file list, under the file, and with the
+  // list open nothing on the page can be pressed, Back included)
+  const go = (e?: Entry) => (e ? () => { openFile(d, ws, e.path); d({ type: "close", id }); } : null);
   const isMd = /\.(md|mdx|markdown)$/i.test(path);
   const dirty = draft !== null && draft !== (f?.content ?? "");
   const save = async () => {

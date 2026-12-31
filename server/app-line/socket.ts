@@ -7,6 +7,7 @@ import { events, exportFile, fileReceivedUpload, handle, homeDevices, finishUplo
 import { phoneForward, phoneForwardViews } from "./forwards.ts";
 import { ownerLink } from "./owner-send.ts";
 import { brainLink } from "./brain.ts";
+import { asksLink } from "./line-asks.ts";
 import * as lineFiling from "./line-filing.ts";
 import { filingErrorOf } from "./filing.ts";
 import { CHUNK, MAX_RANGE_CHUNK } from "./files.ts";
@@ -29,6 +30,7 @@ export function attach(ws: WebSocket, development: boolean, pushAck = false) {
   };
   const owner = development ? undefined : ownerLink(send, exportFile);
   const brain = development ? undefined : brainLink(send);
+  const asks = development ? undefined : asksLink(send);
   // The phone line's read / unread / done door (line-filing.ts): only on the line's own socket, never a phone's.
   const filingDoor = development ? undefined : lineFiling.door(send);
   let filings: Promise<unknown> = Promise.resolve();
@@ -90,6 +92,7 @@ export function attach(ws: WebSocket, development: boolean, pushAck = false) {
     for (const { settle } of pushAcks.values()) settle(false);
     owner?.close();
     brain?.close();
+    asks?.close();
     filingDoor?.stop();
     for (const controller of requests.values()) controller.abort(aborted());
     for (const [device, { controller }] of sessions) {
@@ -119,6 +122,8 @@ export function attach(ws: WebSocket, development: boolean, pushAck = false) {
       }
       if (owner && frame.t === "agent.say.result") { owner.result(frame); return; }
       if (brain && frame.t === "agent.control.result") { brain.result(frame); return; }
+      if (asks && frame.t === "agent.asks") { asks.asks(frame); return; }
+      if (asks && frame.t === "agent.answer.result") { asks.result(frame); return; }
       if (owner && frame.t === "cancel" && id) { requests.get(id)?.abort(aborted()); return; }
       if (!development && frame.t === "cancel" && typeof frame.device === "string") { cancel(frame.device); return; }
       if (pending > 64) fail("busy", "Your OS is busy. Try again in a moment.");

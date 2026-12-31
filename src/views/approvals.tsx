@@ -1,6 +1,6 @@
 // Approvals: what an agent is waiting on the owner to OK before it runs something risky (server/approvals.ts reads the
-// owner-action-center plugin's store). The same request pings Discord at once and texts at 5 minutes; answer wherever
-// you see it first, the first answer counts. Command → Needs you shows the cards; Crew → Approvals adds whether
+// owner-action-center plugin's store, and what any agent stops on in a chat, here or on the phone). One from the plugin
+// pings Discord at once and texts at 5 minutes; answer wherever you see it first, the first answer counts. Command → Needs you shows the cards; Crew → Approvals adds whether
 // approvals are on at all, and the history. Agents can't answer these, by design.
 import { useEffect, useState, type ReactNode } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
@@ -32,6 +32,7 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60_000)}m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}s`);
 export function countdown(a: Approval, now: number) {
   const left = `expires in ${mmss(a.expires - now)}`;
+  if (a.chat) return left;
   if (a.imessage === "sent") return `Texted you · ${left}`;
   if (a.imessage === "failed" || a.imessage === "skipped") return `Text didn't go out · ${left}`;
   if (a.imessageAt && now < a.imessageAt) return `iMessage in ${mmss(a.imessageAt - now)} · ${left}`;
@@ -40,12 +41,17 @@ export function countdown(a: Approval, now: number) {
 }
 const WHERE: Record<string, string> = { discord: "on Discord", imessage: "by iMessage", os: "in the OS", other: "elsewhere" };
 const OUTCOME: Record<Approval["outcome"], string> = { waiting: "Waiting", approved: "Approved", denied: "Denied", expired: "Expired", gone: "Agent left", closed: "Closed" };
+/** A yes, in words: for the one step, or for longer when that was the button given in the chat itself. */
+export const allowed = (a: Approval) => a.lasts === "chat" ? "Allowed for the whole chat" : "Allowed once";
+export const ONLY_NO = "This step can't be shown in full here, so it can only be told no.";
 const discordSay = (a: Approval) => a.discord === "sent" ? "On Discord too" : a.discord === "sending" ? "Asking on Discord…" : null;
 
 export function ApprovalCard({ a, now }: { a: Approval; now: number }) {
   const { decideApproval, answered } = useData();
   const phone = usePhone();
-  const done = answered[a.id];
+  const said = answered[a.id];
+  // (an answer to one from a chat that didn't reach the agent can be given again: it still waits)
+  const again = !!said && !said.ok && !!a.chat && said.item.outcome === "waiting", done = again ? undefined : said;
   const [busy, setBusy] = useState<"once" | "deny" | null>(null);
   const [armed, setArmed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -58,6 +64,7 @@ export function ApprovalCard({ a, now }: { a: Approval; now: number }) {
   };
   const left = a.expires - now;
   // answered somewhere else first is still an answer; too late or refused is the one to flag
+  const whole = !a.chat || !a.truncated; // (one from a chat that can't be shown in full can only be told no)
   const settled = done && (done.ok || done.item.outcome === "approved" || done.item.outcome === "denied");
   return (
     <article className={`ap-card ${done ? (settled ? "done" : "missed") : ""}`} aria-label={`${a.agent} needs your OK: ${a.title}`}>
@@ -76,25 +83,27 @@ export function ApprovalCard({ a, now }: { a: Approval; now: number }) {
           {a.impact && <span><b>Impact</b> {a.impact}</span>}
         </div>
       )}
-      <pre className="ap-cmd code">{a.command || a.preview}</pre>
+      {(a.command || a.preview) && <pre className="ap-cmd code">{a.command || a.preview}</pre>}
+      {!whole && !done && <p className="ap-foot muted">{ONLY_NO}</p>}
       {open && <>
         <pre className="ap-details">{a.details || a.preview}</pre>
-        <p className="ap-foot muted">{[discordSay(a), !done && countdown(a, now), `The same ask is ${a.id} in the ping and the text`].filter(Boolean).join(" · ")}</p>
+        <p className="ap-foot muted">{[discordSay(a), !done && countdown(a, now), !a.chat && `The same ask is ${a.id} in the ping and the text`].filter(Boolean).join(" · ")}</p>
       </>}
       <div className="ap-acts">
         {done ? (
           <span className={`ap-result ${settled ? "" : "missed"}`} role="status">{settled ? <ShieldCheck size={15} /> : <ShieldAlert size={15} />} {done.message}</span>
         ) : (
           <>
+            {again && <span className="ap-result missed" role="status"><ShieldAlert size={15} /> {said.message}</span>}
             <Button kind="ghost" className="ap-more" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide details" : "Details"}</Button>
             {/* the same order as every approval (a Crew chat's too): Deny, then Allow once, the main one, at the right */}
             <Button className="ap-btn" disabled={!!busy} onClick={() => answer("deny")} title={`${a.agent} is told no and doesn't run it.`}>
               {busy === "deny" ? "Denying…" : "Deny"}
             </Button>
-            <Button kind="primary" className={`ap-btn ${armed ? "armed" : ""}`} disabled={!!busy} onClick={() => answer("once")}
+            {whole && <Button kind="primary" className={`ap-btn ${armed ? "armed" : ""}`} disabled={!!busy} onClick={() => answer("once")}
               title="Lets this one command run, one time. Nothing is remembered for next time.">
               {busy === "once" ? "Allowing…" : armed ? "Tap again to allow" : "Allow once"}
-            </Button>
+            </Button>}
           </>
         )}
       </div>
@@ -112,12 +121,23 @@ export function ApprovalCards({ empty }: { empty?: ReactNode }) {
   return <div className="ap-list">{shown.map((a) => <ApprovalCard key={a.id} a={a} now={now} />)}</div>;
 }
 
+/** What this chat's agent has stopped to ask in it, under its messages, wherever it was asked from: a chat on the phone
+ *  opened here, or one opened again. `shown`: the ones a message on screen has its own card for. */
+export function ChatApprovals({ profile, session, shown }: { profile: string; session: string | null; shown: string[] }) {
+  const { pendingApprovals, answered } = useData();
+  const mine = (a: Approval) => !!session && a.chat?.profile === profile && a.chat.session === session && !shown.includes(a.chat.request);
+  const recent = Object.values(answered).filter((x) => mine(x.item) && Date.now() - x.at < 8_000 && !pendingApprovals.some((p) => p.id === x.item.id));
+  const waiting = pendingApprovals.filter(mine), now = useServerNow(waiting.length > 0 || recent.length > 0);
+  const cards = [...waiting.filter((a) => a.expires > now), ...recent.map((x) => x.item)].sort((a, b) => a.expires - b.expires);
+  return <>{cards.map((a) => <ApprovalCard key={a.id} a={a} now={now} />)}</>;
+}
+
 /** What was answered, newest first: the approvals and the asks in one list. A row opens on what was asked and how it went. */
 function Answered({ approvals, asks }: { approvals: Approval[]; asks: Ask[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const rows = [
     ...approvals.map((a) => ({
-      id: a.id, at: a.created, title: a.title, by: a.agent, end: OUTCOME[a.outcome],
+      id: a.id, at: a.created, title: a.title, by: a.agent, end: a.outcome === "approved" && a.lasts ? allowed(a) : OUTCOME[a.outcome],
       more: <>
         <pre className="ap-cmd code">{a.command || a.preview}</pre>
         <pre className="ap-details">{a.details || a.preview}</pre>
@@ -164,7 +184,7 @@ export function ApprovalsMain() {
   return (
     <div className="page ap-page">
       <PageHead title="Approvals"
-        help={<>When an agent wants to run something risky, it stops and asks you: on Discord right away, by text at 5 minutes, and here. Answer wherever you see it first; the first answer counts. Agents can't answer these.<br />
+        help={<>When an agent wants to run something risky, it stops and asks you here and on your phone. Answer wherever you see it first; the first answer counts. Agents can't answer these.<br />
           An ask comes from a run that can't stop and wait (a scheduled sweep): the agent wants your go on a step, or an answer. A Go or an answer opens a chat with it, where the step runs and any approval shows up.
           {st?.on && <><br />{st.message}</>}</>}
         actions={<Menu label="More for Approvals" align="end" items={[{ label: "Check again now", disabled: s.demo, onClick: reloadApprovals }]} />} />

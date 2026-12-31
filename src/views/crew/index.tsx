@@ -47,11 +47,13 @@ export function CrewDesk() {
 
   const people = useMemo(() => (prof?.profiles ?? []).filter((p) => p.ok), [prof]);
   const nameOf = useCallback((id: string) => prof?.profiles.find((p) => p.id === id)?.name ?? agents.find((a) => a.id === agentId(id) || a.id === id)?.name ?? id, [prof, agents]);
+  // (one asked in a chat that's on the list is that chat, under Needs You: never a second line for the same thing)
+  const listed = useMemo(() => new Set((chats ?? []).map((c) => `${c.profile}/${c.id}`)), [chats]);
   const waiting = useMemo<Waiting[]>(() => [
-    ...pendingApprovals.map((a) => ({ id: `ap-${a.id}`, agent: a.agent, agentId: a.agentId, profile: people.find((p) => agentId(p.id) === a.agentId)?.id ?? null, title: a.title, what: "go", at: a.created })),
+    ...pendingApprovals.filter((a) => !a.chat?.session || !listed.has(`${a.chat.profile}/${a.chat.session}`)).map((a) => ({ id: `ap-${a.id}`, agent: a.agent, agentId: a.agentId, profile: people.find((p) => agentId(p.id) === a.agentId)?.id ?? null, title: a.title, what: "go", at: a.created })),
     ...pendingAsks.map((a) => ({ id: `ask-${a.id}`, agent: a.agent, agentId: a.agentId, profile: a.profile, title: a.title, what: a.kind, at: Date.parse(a.created) || 0 })),
     ...pendingSecrets.map((a) => ({ id: `key-${a.id}`, agent: a.agent, agentId: a.agent.toLowerCase(), profile: a.profile, title: a.name, what: "key", at: Date.parse(a.created) || 0 })),
-  ], [pendingApprovals, pendingAsks, pendingSecrets, people]);
+  ], [pendingApprovals, pendingAsks, pendingSecrets, people, listed]);
   // the OS on one project: its chats only, by every id a long chat has had. While which are its isn't known yet the list
   // is still loading: never everybody's, with a Mark All Read that would reach them all
   const on = scope?.id ?? (has("projects") && (!projectsLoaded || projectsError) ? s.project : null), sorted = !on || chatsLoaded;

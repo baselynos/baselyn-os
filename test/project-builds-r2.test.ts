@@ -231,6 +231,8 @@ test("a copy that doesn't match is read once and refused at once after; a reques
   assert.equal(verifies(), start + 2, "twenty at once: one read");
   const served = await download();
   assert.ok(Buffer.from(await served.arrayBuffer()).equals(good));
+  // (the last bytes arrive a moment before the server has let go of the copy)
+  for (const end = Date.now() + 5000; Date.now() < end && (await serverCopyFds());) await sleep(50);
   assert.equal(await serverCopyFds(), 0);
 });
 

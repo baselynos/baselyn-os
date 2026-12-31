@@ -151,7 +151,8 @@ test("final round 11: something bought this evening says it was bought today, no
   writeFileSync(file, JSON.stringify(s), { mode: 0o600 });
   await bump();
   const words = await page.waitFor(`[...document.querySelectorAll(".kit-clean-line")].find((l) => l.querySelector(".list-row-title")?.textContent === "Strawberries")?.querySelector(".list-row-meta")?.textContent`, "Strawberries in the clean-out");
-  assert.equal(words, `Fridge · in since ${dayLabel(today)} · use by ${dayLabel(tomorrow)}`);
+  const year = tomorrow.slice(0, 4) === today.slice(0, 4) ? "" : `, ${tomorrow.slice(0, 4)}`; // a day in another year says which: this ran red all of New Year's Eve
+  assert.equal(words, `Fridge · in since ${dayLabel(today)} · use by ${dayLabel(tomorrow)}${year}`);
 });
 
 // ── round two: in the house ──

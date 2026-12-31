@@ -130,6 +130,11 @@ test("instance names reach the UI config, the shell, the login page and the mani
   assert.equal(man.share_target.action, "/os/jot/share-target", "the share target is kept");
   assert.ok(!/bruce/i.test(JSON.stringify(man)));
 
+  // what the owner does in Finance is written down under their own name (2026-12-30: every OS said "reserved by bruce")
+  const inv = (await api.post("/os/api/finance/invoices", { client_name: "Harbor Street Bakery", amount: "640" })).data;
+  assert.match(inv.notes, /^Number reserved by Kira \d{4}-/);
+  assert.match((await api.put(`/os/api/finance/invoices/${inv.id}`, { status: "paid", notes_append: "Paid by check" })).data.notes, /\d Kira: Paid by check$/);
+
   // no Mission Control on this host: the roster is the Hermes profiles (the API is off here, so the one agent is offline)
   const fleet = (await api.get("/os/api/fleet")).data;
   assert.equal(fleet.error, null);

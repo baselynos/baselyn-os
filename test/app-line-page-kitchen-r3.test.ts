@@ -177,7 +177,8 @@ test("B1: a form after a scan, only for an app that says details; Confirm saves 
   assert.deepEqual(f.fields.map((x) => [x.key, x.kind]), [["name", "text"], ["how", "choice"], ["count", "count"], ["level", "choice"], ["useBy", "date"], ["place", "choice"], ["note", "text"]]);
   assert.equal((f.fields[0] as any).required, true);
   assert.deepEqual([f.confirm, f.skip], ["Confirm", "Skip"]);
-  const fields = { name: "Lantern granola", how: "count", count: "2", level: "full", useBy: "Dec 30", place: "pantry", note: "Top shelf" };
+  const out = new Date(Date.now() + 21 * 86_400_000), date = `${out.getMonth() + 1}/${out.getDate()}`; // (a fixed Dec 30 was past its date on Dec 31, and a past lot asks again)
+  const fields = { name: "Lantern granola", how: "count", count: "2", level: "full", useBy: date, place: "pantry", note: "Top shelf" };
   const ok = await os.page("kitchen", { path: "house/pantry", can: NEXT, act: { id: f.act, row: f.row, fields } });
   assert.equal(ok.say, "Lantern granola: saved. Ready for the next one.");
   const g = thing("Lantern granola");

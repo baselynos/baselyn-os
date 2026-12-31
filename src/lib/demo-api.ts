@@ -20,6 +20,7 @@ import {
 import { DEMO_PROJECT_CHATS, DEMO_PROJECTS, demoProjectsOverview } from "./demo-projects.ts";
 import { DEMO_ASSIGNMENT_IDS, demoAssignment, demoSchool, demoSchoolSettings } from "./demo-school.ts";
 import { demoFeatures, getFeatures, has, STOCK } from "./instance.ts";
+import { plainJson } from "./demo-plain.ts";
 import { FEATURE_OFF, featureOff } from "./instance-defs.ts";
 import { demoOfficeFolders, demoOfficeRecent } from "./demo-office.ts";
 import { DEMO_MUSIC_LIST, demoMusic } from "./demo-music.ts";
@@ -430,7 +431,7 @@ export function demoRoute(method: string, pathAndQuery: string, body?: unknown):
     const v = h(hit.slice(1), u.searchParams);
     if (v === NOT_FOUND) break;
     if (v && typeof v === "object" && "__svg" in v) return { status: 200, body: (v as { __svg: string }).__svg, type: "image/svg+xml" };
-    return { status: 200, json: v };
+    return { status: 200, json: plainJson(v) };
   }
   return { status: 404, json: { error: DEMO_HIDDEN, demo: true } };
 }

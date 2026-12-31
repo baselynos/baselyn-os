@@ -6,6 +6,7 @@ import { api, post } from "../lib/api";
 import { ago, cap } from "../lib/format";
 import { ME, OWNER } from "../lib/instance";
 import { toast, useStore } from "../lib/store";
+import { isPhone } from "../lib/viewport";
 import { Button, copyText as copyToClipboard, EmptyLine, Loading, Markdown, Menu, PageHead, Sec } from "../components/ui";
 import { SideTop } from "../components/SideSection";
 import type { MenuItem } from "../components/ContextMenu";
@@ -37,6 +38,8 @@ const day = (iso: string) => {
 export function MemorySide() {
   const f = useMemFilter();
   const buckets = useMemBuckets();
+  const { d } = useStore();
+  const pick = (x: Parameters<typeof setFilter>[0]) => { setFilter(x); if (isPhone()) d({ type: "side", open: false }); }; // the notes it leaves are under this panel there
   return (
     <>
       <SideTop help="What your AIs keep between chats. Any AI connected in Settings, AI Access can save notes here, and so can you." />
@@ -45,15 +48,15 @@ export function MemorySide() {
         <input className="input" type="search" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} placeholder="Search notes" aria-label="Search memory notes" />
       </label>
       {(["all", ...MEMORY_KINDS] as const).map((k) => (
-        <button key={k} className={`row ${f.kind === k ? "selected" : ""}`} onClick={() => setFilter({ kind: k })}><span>{KIND_LABELS[k] ?? k}</span></button>
+        <button key={k} className={`row ${f.kind === k ? "selected" : ""}`} onClick={() => pick({ kind: k })}><span>{KIND_LABELS[k] ?? k}</span></button>
       ))}
-      <button className={`row ${f.archived ? "selected" : ""}`} aria-pressed={f.archived} onClick={() => setFilter({ archived: !f.archived })}><span>Archived</span></button>
+      <button className={`row ${f.archived ? "selected" : ""}`} aria-pressed={f.archived} onClick={() => pick({ archived: !f.archived })}><span>Archived</span></button>
 
       {buckets.length > 0 && <>
         <div className="side-section"><span className="label">Written By</span></div>
-        <button className={`row ${f.ai === "all" ? "selected" : ""}`} onClick={() => setFilter({ ai: "all" })}><span>Anyone</span><span className="count">{buckets.reduce((a, b) => a + b.count, 0)}</span></button>
+        <button className={`row ${f.ai === "all" ? "selected" : ""}`} onClick={() => pick({ ai: "all" })}><span>Anyone</span><span className="count">{buckets.reduce((a, b) => a + b.count, 0)}</span></button>
         {buckets.map((b) => (
-          <button key={b.ai} className={`row ${f.ai === b.ai ? "selected" : ""}`} onClick={() => setFilter({ ai: b.ai })}><span>{writer(b.ai)}</span><span className="count">{b.count}</span></button>
+          <button key={b.ai} className={`row ${f.ai === b.ai ? "selected" : ""}`} onClick={() => pick({ ai: b.ai })}><span>{writer(b.ai)}</span><span className="count">{b.count}</span></button>
         ))}
       </>}
     </>

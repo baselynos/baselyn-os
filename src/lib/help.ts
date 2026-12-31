@@ -14,7 +14,8 @@
 //   - {agent}, {owner} and {brand} are this OS's names (Mira and the owner here, Alix and Kira on Kira's), so every OS
 //     reads its own.
 //   - Who sees an answer: `needs` (feature switches, so an area that's off or absent here has no help either) and
-//     `for` (the signed-in person's role on a team space; everyone when it isn't given).
+//     `for` (the signed-in person's role on a team space; everyone when it isn't given). `host` is for the few that wait
+//     on the machine itself: no terminals in its config, or no agents on it for the Vault.
 import type { FeatureKey } from "./instance-defs.ts";
 import type { ViewId } from "./store.tsx";
 import { placeInto, type AddonClient } from "./addon.ts";
@@ -28,7 +29,7 @@ export type HelpAction =
   | { click: string } | { areaTab: string } | { see: string } | { css: string } | { type: string; into: string } | { key: string } | { side: true };
 export type HelpStepDef =
   | string
-  | { say: string; phone?: string; do?: HelpAction[]; phoneDo?: HelpAction[]; only?: HelpFormat }
+  | { say: string; phone?: string; do?: HelpAction[]; phoneDo?: HelpAction[]; only?: HelpFormat; needs?: FeatureKey[] } // (needs: a step about an area this OS may not have)
   | { open: ViewId; then?: string }
   | { side: true; only?: HelpFormat };
 export type HelpAreaId = "start" | "agent" | "files" | "notes" | "music" | "work" | "setup" | (string & {}); // an add-on can bring its own
@@ -38,6 +39,7 @@ export type HelpTopic = {
   also?: string[]; // other ways to ask it (search, and matching a how-to video by its question)
   area: HelpAreaId;
   needs?: FeatureKey[];
+  host?: keyof HelpHost; // what the machine the OS runs on has to offer, whatever the switches say
   for?: HelpRole[];
   view: ViewId; // where "Take me there" lands
   go: string; // the link "Take me there" follows: "?leads=list", "?crew=approvals"; "palette" / "spaces" open those
@@ -48,10 +50,15 @@ export type HelpTopic = {
 };
 export type HelpArea = { id: HelpAreaId; label: string };
 
+/** What the machine has: a config that lets browsers open terminals, and agents on it for the Vault to hand keys to. */
+export type HelpHost = { terminals: boolean; vault: boolean };
+/** …from the OS's own settings for the page (nothing said yet: the answers show, as the areas do). */
+export const hostOf = (c?: { terminals?: boolean; platform?: string } | null): HelpHost => ({ terminals: c?.terminals !== false, vault: c?.platform !== "darwin" });
+
 /** Who's reading, on what, and what this OS has. */
 export type HelpCtx = {
   format: HelpFormat;
-  names: { agent: string; owner: string; brand: string; agentProfile: string };
+  names: { agent: string; owner: string; brand: string; agentProfile: string; other?: string }; // other: a second agent, for what a test or a film presses
   has: (k: FeatureKey) => boolean;
   role: HelpRole;
   label: (v: ViewId) => string; // a view's name in the bar ("Crew" for agents)
@@ -68,9 +75,9 @@ export type HelpStep = { parts: HelpPart[]; text: string; actions: HelpAction[] 
 export const isOpen = (s: HelpStepDef): s is { open: ViewId; then?: string } => typeof s === "object" && "open" in s;
 export const isSide = (s: HelpStepDef): s is { side: true; only?: HelpFormat } => typeof s === "object" && "side" in s;
 
-/** {agent}, {owner}, {brand}, {agentProfile} → this OS's names. Keys ({⌘K}) are left for parse(). */
+/** {agent}, {owner}, {brand}, {agentProfile}, {other} (a second agent, else the first) → this OS's names. Keys ({⌘K}) are left for parse(). */
 export function fill(text: string, names: HelpCtx["names"]) {
-  return text.replace(/\{(agent|owner|brand|agentProfile)\}/g, (_m, k: keyof HelpCtx["names"]) => names[k]);
+  return text.replace(/\{(agent|owner|brand|agentProfile|other)\}/g, (_m, k: keyof HelpCtx["names"]) => names[k] ?? names.agent);
 }
 /** "Click" → "Tap" for a phone, outside the [button words] (a button that says Click stays as it is). */
 export function tapWords(text: string) {
@@ -133,7 +140,7 @@ export function stepsFor(t: HelpTopic, ctx: HelpCtx): HelpStep[] {
       if (phone) out.push(step("Tap <Show side panel> at the top to open the list.", [{ side: true }]));
       continue;
     }
-    if (s.only && s.only !== ctx.format) continue;
+    if ((s.only && s.only !== ctx.format) || !(s.needs ?? []).every((k) => ctx.has(k))) continue;
     const text = words(phone && s.phone ? s.phone : s.say);
     out.push(step(text, (phone && s.phoneDo ? s.phoneDo : s.do)?.map((a) => fillAction(a, ctx.names))));
   }
@@ -142,7 +149,7 @@ export function stepsFor(t: HelpTopic, ctx: HelpCtx): HelpStep[] {
 const fillAction = (a: HelpAction, names: HelpCtx["names"]): HelpAction => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === "string" ? fill(v, names) : v])) as HelpAction;
 
 /** Is this answer for this OS and this person? */
-export const shown = (t: HelpTopic, ctx: Pick<HelpCtx, "has" | "role">) => (t.needs ?? []).every((k) => ctx.has(k)) && (!t.for || t.for.includes(ctx.role));
+export const shown = (t: HelpTopic, ctx: Pick<HelpCtx, "has" | "role"> & { host?: HelpHost }) => (t.needs ?? []).every((k) => ctx.has(k)) && (!t.host || !ctx.host || ctx.host[t.host]) && (!t.for || t.for.includes(ctx.role));
 /** The question with this OS's names in it. */
 export const question = (t: HelpTopic, names: HelpCtx["names"]) => fill(t.q, names);
 /** "Take me there", with this OS's names in it. */

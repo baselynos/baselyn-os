@@ -284,7 +284,7 @@ test("timers: a gated loop runs nothing while its area is off, isn't listed, and
   on = false;
 });
 
-test("another person's OS: what it has nothing behind (no approvals plugin, one agent, no song service) is off and not offered", async () => {
+test("another person's OS: what it has nothing behind (one agent, no song service) is off and not offered", async () => {
   const b = await sandbox();
   configure(b, (c) => {
     c.instance = { product: "Kira OS", owner: "Kira", pronoun: "she" };
@@ -298,18 +298,18 @@ test("another person's OS: what it has nothing behind (no approvals plugin, one 
   try {
     const a = client(b);
     let st = (await a.get("/os/api/features")).data;
-    assert.deepEqual(coreOnly(st.absent.sort()), ["approvals", "chatComplete", "desktopLine", "family", "googleImages", "kitchen", "rooms", "songs", "spaces", "video"]);
-    assert.deepEqual([st.features.approvals, st.features.rooms, st.features.crewSearch, st.features.usage], [false, false, true, true]);
-    for (const k of ["approvals", "rooms"] as const) assert.ok(gone(await a.get(ROUTE[k]!)), `${k} isn't on this OS`);
+    assert.deepEqual(coreOnly(st.absent.sort()), ["chatComplete", "desktopLine", "family", "googleImages", "kitchen", "rooms", "songs", "spaces", "video"]);
+    assert.deepEqual([st.features.approvals, st.features.rooms, st.features.crewSearch, st.features.usage], [true, false, true, true]);
+    assert.equal((await a.get(ROUTE.approvals!)).status, 200, "Approvals needs no plugin: what an agent stops to ask in a chat is answered there (server/chat-approvals.ts)");
+    assert.ok(gone(await a.get(ROUTE.rooms!)), "rooms isn't on this OS");
     const r = await a.put("/os/api/features", { rooms: true });
     assert.equal(r.status, 409); assert.match(r.data.error, /isn't on this OS: group chats need two members or more/);
     const html = await (await fetch(b.base + "/", { headers: { cookie: `bwos=${TOKEN}` } })).text();
-    assert.deepEqual(coreOnly(JSON.parse(html.match(/"absent":(\[[^\]]*\])/)![1])), ["approvals","rooms","songs","video","family","googleImages","kitchen","desktopLine","chatComplete","spaces"], "the page knows before any script runs");
+    assert.deepEqual(coreOnly(JSON.parse(html.match(/"absent":(\[[^\]]*\])/)![1])), ["rooms","songs","video","family","googleImages","kitchen","desktopLine","chatComplete","spaces"], "the page knows before any script runs");
     await stop(s);
 
-    // a second agent, the approvals plugin, a song service and a bid board: Rooms, Approvals, Songs and Government are offered
+    // a second agent, a song service and a bid board: Rooms, Songs and Government are offered
     configure(b, (c) => { c.hermes.profiles.push({ id: "bea", name: "Bea" }); c.studio = { ...(c.studio ?? {}), songsUrl: "http://127.0.0.1:9" }; });
-    mkdirSync(join(b.dir, "hermes", "plugins", "owner-action-center"), { recursive: true });
     s = await start(b, e);
     st = (await a.get("/os/api/features")).data;
     assert.deepEqual(coreOnly(st.absent), ["video", "family", "googleImages", "kitchen", "desktopLine", "chatComplete", "spaces"], "areas without services or configuration stay hidden");

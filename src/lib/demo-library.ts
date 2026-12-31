@@ -3,6 +3,7 @@
 // the NAS. Served by lib/demo-api.ts; checked by test/demo-guard.test.ts.
 import type { Asset, Folder, Job, MotionJob, MotionNote, MotionRun, MotionState } from "./api";
 import { artUrl } from "./demo-art.ts";
+import { plain } from "./demo-plain.ts";
 import { has, INSTANCE, STOCK } from "./instance.ts";
 
 const ago = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString();
@@ -37,7 +38,7 @@ const SPECS: Spec[] = [
 // The owner's crew folders or his name.
 const CREW = ["apollo", "jade", "mira", "otto", "vulcan"];
 const OWN = { agent: INSTANCE.profiles[0]?.name ?? INSTANCE.agent, id: INSTANCE.agentId, owner: INSTANCE.owner };
-const ownPath = (p: string) => (STOCK ? p : p.split("/").map((seg) =>
+const ownPath = (p: string) => (STOCK ? p : plain(p).split("/").map((seg) =>
   CREW.includes(seg.toLowerCase()) ? OWN.agent : seg === "Bruce" ? OWN.owner : seg === "From Bruce" ? `From ${OWN.owner}`
     : seg.replace(new RegExp(CREW.join("|"), "g"), OWN.id)).join("/")); // file names: crew-portrait_mira__mira.png → …_alix__alix.png
 const ownWho = (a: unknown) => (STOCK || typeof a !== "string" ? a : CREW.includes(a) ? OWN.id : a === "bruce" ? OWN.owner.toLowerCase() : a);

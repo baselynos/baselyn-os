@@ -42,7 +42,7 @@ const chromeBin = () => [config.browser.chrome, CHROME_MAC].find((p) => p && exi
 /** Whether this OS can make documents, and if not, why. */
 export function makerStatus(): { on: boolean; why?: string } {
   const p = studioPath();
-  if (!p) return { on: false, why: "finance.documentStudio isn't set on this OS" };
+  if (!p) return { on: false, why: "The page that makes invoices isn't set up on this OS." /* config finance.documentStudio */ };
   if (!existsSync(p)) return { on: false, why: `the Document Studio page isn't at ${p}` };
   if (!chromeBin()) return { on: false, why: "no Chrome on this machine (browser.chrome)" };
   const src = readFileSync(p, "utf8");

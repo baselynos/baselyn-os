@@ -144,7 +144,8 @@ body { background: var(--wall-0); background-image: var(--wall); background-size
     background: var(--pane-ground); box-shadow: var(--glass-edge);
   }
   .activity[data-lens]::after, .side[data-lens]::after, .search-trigger[data-lens]::after { background: none; }
-  .activity { padding: 6px 0; }
+  .activity { padding: 6px 0; z-index: 2; } /* a button's name comes up over the side panel, not behind it */
+  .tooltip[data-tip]:hover::after { background: var(--float-ground); border-color: transparent; border-radius: var(--radius-sm); padding: 6px 10px; box-shadow: var(--shadow-2); }
   .act-btn { width: 52px; color: var(--text-2); }
   .act-btn.active::before { display: none; }
   .act-btn.active { color: var(--signal-text); }

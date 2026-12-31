@@ -230,8 +230,9 @@ test("Talk It Out: a save that fails says so, sends nothing and revises nothing,
   assert.equal(await page.eval(`!!document.querySelector(".take-draft [role=alert]") && ${draft}.value`), "Not saved yet.", "still there, still marked unsaved");
   await page.eval(`window.__fail.length = 0`);
   await page.click(button("Try again", `document.querySelector(".take-draft")`), "Try again");
-  await page.waitFor(`!document.querySelector(".take-draft [role=alert]")`, "saved");
-  assert.equal((await versions())[0].editedDraft, "Not saved yet.");
+  // (the alert goes as the saving starts, a moment before the words are in)
+  await page.waitFor(`!document.querySelector(".take-draft [role=alert]")`, "no alert");
+  await until("the words saved", versions, (v) => v[0].editedDraft === "Not saved yet.");
 });
 
 test("Talk It Out: switching versions saves the words first, and typing in the other one doesn't lose them", { skip: SKIP }, async () => {

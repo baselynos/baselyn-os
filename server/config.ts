@@ -236,8 +236,10 @@ type RawConfig = {
   // The overnight review (server/review.ts, Command): at is when the morning's review is made, "HH:MM" in jot.timezone
   review?: { at?: string };
   // Help (server/help.ts, the Help view): lessons is the Library folder the how-to videos are in (default "How-to
-  // videos"), one folder per lesson with its lesson.json, as tutorials/make.ts --deliver writes them
-  help?: { lessons?: string };
+  // videos"), one folder per lesson with its lesson.json, as tutorials/make.ts --deliver writes them. standard is who shows
+  // the standard videos from baselynos.app (server/help-pack.ts): unset, an OS with none of its own; true, always, its own
+  // first; false, never. standardUrl is another place to get them (https, or this machine)
+  help?: { lessons?: string; standard?: boolean; standardUrl?: string };
   // Self-service OS updates (server/updates.ts, Settings → Updates): pull-based check and one-click update from a
   // core git remote (e.g. a private GitHub core-release repo). Auto-enabled when the running folder is a git clone;
   // set managed: true on push-deployed hosts (like the owner's Mira VM) or enabled: false to hide the updater.

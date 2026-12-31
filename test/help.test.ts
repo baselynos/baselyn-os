@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { HELP_TOPICS, LESSON_AREAS } from "../src/lib/help-topics.ts";
 import {
-  AREAS, buttons, isOpen, isSide, lessonShown, lessonTopic, norm, parse, search, shown, stepsFor, tapWords, videoFor,
-  type HelpCtx, type HelpFormat, type HelpLesson, type HelpRole, type HelpTopic,
+  AREAS, buttons, hostOf, isOpen, isSide, lessonShown, lessonTopic, norm, parse, search, shown, stepsFor, tapWords, videoFor,
+  type HelpAction, type HelpCtx, type HelpFormat, type HelpHost, type HelpLesson, type HelpRole, type HelpTopic,
 } from "../src/lib/help.ts";
 import { FEATURE_KEYS, present, resolveFeatures, type FeatureKey } from "../src/lib/instance-defs.ts";
 import { SPACE_IDS, setSpaceViews, viewInSpace } from "../src/lib/spaces.ts";
@@ -91,7 +91,8 @@ test("plain Field Manual words: short sentences, no jargon, no hype", () => {
   for (const t of HELP_TOPICS) {
     const texts = [t.q, t.intro ?? "", t.tip ?? "", ...(["wide", "phone"] as HelpFormat[]).flatMap((f) => stepsFor(t, ctx(f)).map((s) => s.text))];
     for (const text of texts.filter(Boolean)) {
-      assert.doesNotMatch(text, JARGON, `${t.id}: plain words in “${text}”`);
+      assert.doesNotMatch(text.replace(/\[[^\]]+\]/g, ""), JARGON, // (a button's own words are the button's: [Just a note])
+        `${t.id}: plain words in “${text}”`);
       assert.doesNotMatch(text, /!|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u, `${t.id}: no exclamation marks or emoji in “${text}”`);
       for (const sentence of text.split(/(?<=[.?])\s+/)) assert.ok(sentence.split(/\s+/).length <= 20, `${t.id}: a short sentence, not “${sentence}”`);
     }
@@ -126,11 +127,59 @@ function uiSource() {
     .join("\n");
 }
 
+// An answer whose words tell someone to press something, with nothing pressing it here, goes out of date unseen (nine had
+// by 2026-12-30). So each step that names a button is pressed by test/help-browser.test.ts, but for these, and why.
+const UNPRESSED: Record<string, string> = {
+  "update-os": "a newer version has to be waiting",
+  "add-a-file": "demo mode takes no uploads (the step names where the file went)",
+  "new-document": "demo mode makes no files",
+  "give-a-task": "a sample project's tasks can't be given to an agent",
+  "preview-a-site": "a sample project has no built site",
+  "open-in-ai": "a sample project has no Share window",
+  "security-check": "a sample project has no Security Check",
+};
+/** …and these buttons of a step that is walked: they're there only after something the walk doesn't do. */
+const LATER: Record<string, string[]> = {
+  "bring-in": ["Start the room"], // (it says Start and deliberate once Deliberate is picked, which the walk does)
+  "signed-out": ["Hide the terminal"], // (only once Sign in opened one, and everything is signed in in demo mode)
+  "message-someone": ["Copy"], // (after an invite is made, and demo mode makes none)
+};
+test("every button a step names is pressed or looked for by the browser test, on each screen, or is on a short list that says why not", () => {
+  // what an action covers: the words it names; a css one stands for one button that has no words of its own to find
+  const said = (a: HelpAction) => ("click" in a ? a.click : "see" in a ? a.see : "areaTab" in a ? a.areaTab : "type" in a ? a.into : "side" in a ? "Show side panel" : null);
+  const loose: string[] = [], used = new Set<string>();
+  const theirs = new Set((ADDON_CLIENTS as readonly AddonClient[]).flatMap((c) => c.help?.topics ?? []).map((t) => t.id)); // an add-on's answers are its own to walk
+  for (const f of ["wide", "phone"] as HelpFormat[]) for (const t of HELP_TOPICS.filter((x) => !theirs.has(x.id))) stepsFor(t, ctx(f)).forEach((st, i) => {
+    const have = st.actions.map(said), free = have.filter((h) => h === null).length;
+    const missing = st.parts.filter((p) => p.t === "button" || p.t === "icon").map((p) => p.v).filter((b) => !have.some((h) => h && (h === b || h.startsWith(b))));
+    const left = missing.filter((b) => { const ok = LATER[t.id]?.includes(b); if (ok) used.add(`${t.id}: ${b}`); return !ok; });
+    if (left.length <= free) return;
+    if (UNPRESSED[t.id]) { used.add(t.id); return; }
+    loose.push(`${t.id} step ${i + 1} on a ${f === "wide" ? "computer" : "phone"}: [${left.join("], [")}] in “${st.text}”`);
+  });
+  assert.deepEqual(loose, [], "give the step the click or the look (do:, phoneDo:) for each button it names, or say above why it can't be pressed");
+  assert.deepEqual([...Object.keys(UNPRESSED), ...Object.entries(LATER).flatMap(([id, l]) => l.map((b) => `${id}: ${b}`))].filter((k) => !used.has(k)), [], "pressed now: take it off the list");
+});
+
+test("an answer about the machine shows only where the machine can do it: a terminal, the Vault; a step about an area that's off stays out", () => {
+  const all = (host?: HelpHost) => HELP_TOPICS.filter((t) => shown(t, { has: () => true, role: "owner", host })).map((t) => t.id);
+  assert.deepEqual(hostOf({ terminals: false, platform: "darwin" }), { terminals: false, vault: false });
+  assert.deepEqual(hostOf({ terminals: true, platform: "linux" }), { terminals: true, vault: true });
+  assert.deepEqual(hostOf(undefined), { terminals: true, vault: true }, "nothing said yet");
+  const bare = all({ terminals: false, vault: false });
+  assert.deepEqual(all().filter((id) => !bare.includes(id)).sort(), ["give-a-key", "open-a-terminal"]);
+  const first = HELP_TOPICS.find((t) => t.id === "first-things")!, text = (has: (k: FeatureKey) => boolean) => stepsFor(first, ctx("wide", { has })).map((s) => s.text).join(" ");
+  assert.match(text(() => true), /Start a project/);
+  assert.doesNotMatch(text((k) => k !== "projects"), /project/i);
+});
+
 test("every [button] an answer names is words the OS shows: renamed or gone, the answer fails here", () => {
   const src = uiSource();
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // (a count is worked out on the screen, so only the words after it are looked for: "2 notes match")
-  const shows = (said: string, words = said.replace(/^\d+ (?=\S)/, "")) => new RegExp(`(["'\`>]|\\s)${esc(words)}(["'\`<…(,$]|\\s|$)`, "m").test(src);
+  const seen = (words: string) => new RegExp(`(["'\`>]|\\s)${words}(["'\`<…(,$]|\\s|$)`, "m").test(src);
+  // (…and a name or a kind the screen fills in is looked for as the gap it's written with: "More for Sam", "Make document")
+  const shows = (said: string, words = esc(said.replace(/^\d+ (?=\S)/, ""))) => seen(words) || (/ (Sam|Apollo|document)\b/.test(words) && seen(words.replace(/(?<= )(Sam|Apollo|document)\b/, "\\$?\\{[^}]+\\}")));
   const missing: string[] = [];
   for (const t of HELP_TOPICS) {
     const words = new Set<string>();
@@ -139,7 +188,9 @@ test("every [button] an answer names is words the OS shows: renamed or gone, the
       else if (isOpen(s)) { if (s.then) buttons(s.then).forEach((b) => words.add(b)); }
       else if (!isSide(s)) {
         [s.say, s.phone ?? ""].flatMap(buttons).forEach((b) => words.add(b));
+        const typed = t.steps.flatMap((x) => typeof x !== "string" && !isOpen(x) && !isSide(x) ? (x.do ?? []).flatMap((a) => "type" in a ? [a.type] : []) : []);
         for (const a of s.do ?? []) {
+          if (typed.some((x) => x.startsWith("click" in a ? a.click : "see" in a ? a.see : "\0"))) continue; // words the answer itself typed
           if ("click" in a) words.add(a.click); else if ("see" in a) words.add(a.see); else if ("type" in a) words.add(a.into);
         }
       }

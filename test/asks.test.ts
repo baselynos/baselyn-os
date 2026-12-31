@@ -74,7 +74,7 @@ test("Otto asks for a go: his phone gets who and the one line (never the detail)
   assert.equal(n.title, "Otto needs your go");
   assert.equal(n.body, "TASK-20261015-01: Restart whisper-stt.service to load word timestamps");
   assert.equal(n.urgency, "high");
-  // Crew → Approvals where that page is on (it's absent on a host with no approvals plugin), else Command
+  // Crew → Approvals where that page is on (it goes off with Crew), else Command
   const approvalsOn = (await api.get("/os/api/features")).data.features.approvals === true;
   assert.equal(n.url, approvalsOn ? "/?crew=approvals" : "/?view=command");
   assert.ok(!JSON.stringify(n).includes("Roll back"), "the detail stays in the OS");

@@ -1,8 +1,13 @@
-// Sample pictures for demo mode, drawn from a seed: flat Field Manual posters, thumbnails, crew bots, gear shots and
-// landscapes as SVG data URIs. They stand in for every Library, Studio, Motion, Instagram and link-preview image, so no
-// real file is ever requested while demo mode is on. Same seed, same picture.
-const C = { night: "#15181C", ink: "#0F1114", signal: "#FEB019", bone: "#E8E4DA", olive: "#3A4139", steel: "#8A8F94", rust: "#C7392B", sky: "#5B7BD6", teal: "#3FA37A", plum: "#8E6C9E" };
-const GROUNDS = [C.night, C.olive, "#1F2A38", "#2B2320", C.bone, "#233029"];
+// Sample pictures for demo mode, drawn from a seed: flat posters, thumbnails, crew bots, gear shots and landscapes as SVG
+// data URIs, in Field Manual colours on the owner's OS and in plain ones (no hazard stripes) on anyone else's. They stand in
+// for every Library, Studio, Motion, Instagram and link-preview image, so no real file is ever requested while demo mode
+// is on. Same seed, same picture.
+import { STOCK } from "./stock.ts";
+
+const C = STOCK
+  ? { night: "#15181C", ink: "#0F1114", signal: "#FEB019", bone: "#E8E4DA", olive: "#3A4139", steel: "#8A8F94", rust: "#C7392B", sky: "#5B7BD6", teal: "#3FA37A", plum: "#8E6C9E" }
+  : { night: "#1C2436", ink: "#121826", signal: "#FFC95C", bone: "#F3EEE4", olive: "#2C4A52", steel: "#93A1B5", rust: "#F0785A", sky: "#6FA8F5", teal: "#5CC4A0", plum: "#A78BDB" };
+const GROUNDS = STOCK ? [C.night, C.olive, "#1F2A38", "#2B2320", C.bone, "#233029"] : [C.night, C.olive, "#22386B", "#4A2B45", C.bone, "#1F4A43"];
 const ACCENTS = [C.signal, C.rust, C.sky, C.teal, C.bone, C.plum];
 export type ArtKind = "poster" | "thumb" | "bot" | "gear" | "photo";
 const KINDS: ArtKind[] = ["poster", "thumb", "photo", "gear", "poster", "bot"];
@@ -26,7 +31,7 @@ export function artSvg(seed: string, opts: { kind?: ArtKind; aspect?: string; la
   const accent = pick(ACCENTS.filter((a) => a !== ground && !(light && a === C.bone)));
   const m = Math.min(w, h), cx = w * (0.3 + r() * 0.4), cy = h * (0.3 + r() * 0.35);
   const parts: string[] = [`<rect width="${w}" height="${h}" fill="${ground}"/>`];
-  const stripes = (y: number, hh: number) => `<g clip-path="url(#c)"><rect y="${y}" width="${w}" height="${hh}" fill="url(#hz)"/></g>`;
+  const stripes = (y: number, hh: number) => !STOCK ? "" : `<g clip-path="url(#c)"><rect y="${y}" width="${w}" height="${hh}" fill="url(#hz)"/></g>`;
   if (kind === "poster") {
     for (let i = 0; i < 6; i++) parts.push(`<line x1="0" y1="${(h / 6) * i}" x2="${w}" y2="${(h / 6) * i}" stroke="${light ? C.night : C.bone}" stroke-opacity=".06"/>`);
     parts.push(`<circle cx="${cx}" cy="${cy}" r="${m * (0.18 + r() * 0.12)}" fill="${accent}"/>`);
@@ -72,7 +77,7 @@ export function artSvg(seed: string, opts: { kind?: ArtKind; aspect?: string; la
   }
   if (opts.label) {
     const fs = Math.round(m * (kind === "thumb" ? 0.16 : 0.12));
-    parts.push(`<text x="${w * 0.06}" y="${h * (kind === "thumb" ? 0.52 : 0.2)}" font-family="Big Shoulders Display, Barlow Condensed, sans-serif" font-weight="800" font-size="${fs}" fill="${light ? C.night : C.bone}" letter-spacing="2">${esc(opts.label.toUpperCase())}</text>`);
+    parts.push(`<text x="${w * 0.06}" y="${h * (kind === "thumb" ? 0.52 : 0.2)}" font-family="${STOCK ? "Big Shoulders Display, Barlow Condensed" : "Bricolage Grotesque, Inter, system-ui"}, sans-serif" font-weight="800" font-size="${fs}" fill="${light ? C.night : C.bone}" letter-spacing="2">${esc(opts.label.toUpperCase())}</text>`);
   }
   const defs = `<defs><pattern id="hz" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="28" fill="${C.signal}"/><rect x="14" width="14" height="28" fill="${C.night}"/></pattern><clipPath id="c"><rect width="${w}" height="${h}"/></clipPath></defs>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defs}${parts.join("")}</svg>`;

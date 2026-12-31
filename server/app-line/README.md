@@ -190,6 +190,26 @@ can deliver it to Hermes while the OS is offline. The line can ask the OS to
 stage any supplied OS file references under `handoff/exports/`. The OS clears
 that copy after the receipt and prunes abandoned exports after 24 hours.
 
+### What an agent stops to ask in a phone talk
+
+An agent can stop before a step for the owner's yes. The line sends the OS the
+whole list of what waits each time it changes, and once on every link:
+`{t:"agent.asks",asks:[{agent,id,talk,command,description,at,expires,whole}]}`.
+`line-asks.ts` hands it to `server/chat-approvals.ts`, which holds these beside
+the questions asked in the OS's own chats, so Today, Approvals, Needs You and
+the notice are the same for both. One that leaves the list is over. A dropped
+link changes nothing: the agent still waits, and the next link tells the list.
+The owner's answer goes back as
+`{t:"agent.answer",id,agent,talk,ask,choice}` with `once` or `deny`, and the
+line says `{t:"agent.answer.result",id,ok,taken}`. `taken:false` means that
+question wasn't waiting any more. Only the line's own link carries these, never
+a phone's frames. `whole:false` is a step the line or the agent couldn't give in
+full, or one with nothing in it to read: it can only be told no. The line may
+give the rest of that step on a later list, and it is filled in then with no
+second notice. `more:true` beside the list says more wait than it had room for:
+then none that's missing is over. All of it needs Approvals switched on. An older line never sends
+the list.
+
 ### Folders the line can also write
 
 The line can create, rename and replace anything in the hand-off and in the

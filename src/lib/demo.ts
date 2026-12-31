@@ -220,7 +220,7 @@ export function demoApprovals(): ApprovalsData {
   const a = (n: number, o: Partial<Approval> & { created: number; title: string; command: string; why: string; impact: string }): Approval => ({
     id: `OA-0DE${String(n).padStart(21, "0")}`, agent: leadName, agentId: leadId, expires: o.created + 10 * M, imessageAt: o.created + 5 * M,
     discord: "sent", discordNote: null, imessage: null, imessageNote: null, status: "pending", outcome: "waiting", where: null,
-    answeredAt: null, pickedUp: null, live: true, truncated: false,
+    answeredAt: null, pickedUp: null, live: true, truncated: false, chat: null, lasts: null,
     preview: `Action: ${o.title}.\nImpact: ${o.impact}\nWhy this paused: ${o.why}\nExact command (secrets redacted):\n    ${o.command}`,
     details: `Approval details\nRequested operations: ${o.title}.\nImpact: ${o.impact}\nWhy this paused: ${o.why}\nExact command (secrets redacted):\n    ${o.command}\nRecovery/backup: unknown unless the command itself shows one.`,
     ...o,
@@ -233,15 +233,24 @@ export function demoApprovals(): ApprovalsData {
     now: t, error: null,
     status: { state: "on", on: true, agent: leadName, profile: "default", mode: "smart", timeout: 600, transport: "owner-action-center", pluginEnabled: true,
       message: `On: ${leadName} asks on Discord first, texts you at 5 min, and anything unanswered is denied at 10 min.`, store: { dir: "", exists: true } },
-    pending: [
+    // The owner's are a server's; on anyone else's OS they're the kind a shop's agent asks about
+    pending: STOCK ? [
       a(2, { created: t - 5.5 * M, imessage: "sent", title: "Delete /tmp/demo-cache", command: "rm -rf /tmp/demo-cache/renders", why: "Free up space before the next render", impact: "data deletion" }),
       a(1, { created: t - 70 * S, title: "Restart demo-worker", command: "systemctl --user restart demo-worker.service", why: "Load the new render settings", impact: "service availability" }),
+    ] : [
+      a(2, { created: t - 5.5 * M, imessage: "sent", title: "Send the spring menu to the print shop", command: "send-email --to orders@printshop.example --attach spring-menu.pdf", why: "They need it by Friday to print 200 copies", impact: "sends a file outside this computer" }),
+      a(1, { created: t - 70 * S, title: "Delete last year's draft flyers", command: "rm -r ~/drafts/flyers-last-year", why: "You asked for more room on the drive", impact: "data deletion" }),
     ],
-    history: [
+    history: STOCK ? [
       done(3, 50 * M, 38 * S, { status: "consumed_approved", outcome: "approved", where: "discord", title: "Update system packages", command: "sudo apt-get upgrade -y", why: "Weekly patch window", impact: "packages/network" }),
       done(4, 3 * 60 * M, 5 * M + 20 * S, { status: "consumed_denied", outcome: "denied", where: "imessage", imessage: "sent", title: "Contact a network target [address withheld]", command: "curl -X POST https://demo.example/api/publish", why: "Publish the draft post", impact: "network/remote effects; some effects could not be classified" }),
       done(5, 26 * 60 * M, null, { status: "expired", outcome: "expired", imessage: "sent", title: "Restart demo-queue", command: "systemctl --user restart demo-queue.service", why: "Queue looked stuck", impact: "service availability" }),
       done(6, 2 * 24 * 60 * M, 12 * S, { status: "consumed_approved", outcome: "approved", where: "os", title: "Create /tmp/demo-export", command: "mkdir -p /tmp/demo-export", why: "Stage the export", impact: "None identified by the command projection." }),
+    ] : [
+      done(3, 50 * M, 38 * S, { status: "consumed_approved", outcome: "approved", where: "discord", title: "Update this computer's software", command: "sudo apt-get upgrade -y", why: "The weekly update", impact: "packages/network" }),
+      done(4, 3 * 60 * M, 5 * M + 20 * S, { status: "consumed_denied", outcome: "denied", where: "imessage", imessage: "sent", title: "Post the weekend hours", command: "post-update --to website --file weekend-hours.md", why: "The hours change on Saturday", impact: "network/remote effects" }),
+      done(5, 26 * 60 * M, null, { status: "expired", outcome: "expired", imessage: "sent", title: "Restart the photo sorter", command: "systemctl --user restart photo-sorter.service", why: "It looked stuck", impact: "service availability" }),
+      done(6, 2 * 24 * 60 * M, 12 * S, { status: "consumed_approved", outcome: "approved", where: "os", title: "Make a folder for the new photos", command: "mkdir -p ~/photos/spring", why: "The photographer sent 40 pictures", impact: "None identified by the command projection." }),
     ],
   };
 }
@@ -258,10 +267,18 @@ export function demoAsks(): AsksData {
   return {
     now: t,
     waiting: [
-      k({ id: "ASK-0DE00001", ...(STOCK ? { agent: "Otto", agentId: "otto" } : own), kind: "go", task: "TASK-DEMO-01", created: ago(4), title: "Restart demo-worker to load the new render settings",
-        detail: "Command: systemctl --user restart demo-worker.service\nChanges: the worker stops for about 5 seconds; queued renders wait.\nRoll back: restore demo-worker.conf.bak and restart again." }),
-      k({ id: "ASK-0DE00002", ...(STOCK ? { agent: "Jade", agentId: "jade" } : own), kind: "question", created: ago(22), title: "The tasking says \"Demo portals\". I found \"Demo Credentials\". Use that one?",
-        detail: "Best guess: Demo Credentials is the shared one; it holds the two sample portal logins.", choices: ["Use Demo Credentials", "No, wait for the right one"] }),
+      // (somebody else's OS: things anyone would be asked, no commands on screen)
+      ...(STOCK ? [
+        k({ id: "ASK-0DE00001", agent: "Otto", agentId: "otto", kind: "go", task: "TASK-DEMO-01", created: ago(4), title: "Restart demo-worker to load the new render settings",
+          detail: "Command: systemctl --user restart demo-worker.service\nChanges: the worker stops for about 5 seconds; queued renders wait.\nRoll back: restore demo-worker.conf.bak and restart again." }),
+        k({ id: "ASK-0DE00002", agent: "Jade", agentId: "jade", kind: "question", created: ago(22), title: "The tasking says \"Demo portals\". I found \"Demo Credentials\". Use that one?",
+          detail: "Best guess: Demo Credentials is the shared one; it holds the two sample portal logins.", choices: ["Use Demo Credentials", "No, wait for the right one"] }),
+      ] : [
+        k({ id: "ASK-0DE00001", ...own, kind: "go", created: ago(4), title: "Send the spring flyer to the print shop",
+          detail: "200 copies, ready Friday.\nNothing is paid until you see their bill." }),
+        k({ id: "ASK-0DE00002", ...own, kind: "question", created: ago(22), title: "Which picture goes on the front page?",
+          detail: "I'd go with the storefront. It's the sharpest one.", choices: ["The storefront", "The team picture"] }),
+      ]),
     ],
     recent: [
       k({ id: "ASK-0DE00003", ...(STOCK ? { agent: "Mira", agentId: "mira", profile: "default" } : own), kind: "go", created: ago(180), title: "Send the sample newsletter draft", status: "answered", answer: "go", answeredAt: ago(176) }),

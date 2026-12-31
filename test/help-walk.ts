@@ -4,7 +4,7 @@
 //     click: a button, link, tab, menu item or row that shows these words (its text, its aria-label or its hint), or a
 //            card whose own words they are (the click lands on the card, as a mouse would)
 //     see:   anything on screen showing these words
-//     input: a box whose aria-label is these words, or whose placeholder starts with them
+//     input: a box whose aria-label or label is these words, or whose placeholder starts with them
 //   __helpNear(words) → what's on screen that looks a bit like them (for the failure message)
 // Help's own page never counts: its answers show every button's words.
 export const WALK_SCRIPT = String.raw`
@@ -40,7 +40,8 @@ export const WALK_SCRIPT = String.raw`
     const all = inMenu.length ? inMenu : found;
     const w = low(words);
     if (mode === "input") {
-      return all.find((el) => /^(INPUT|TEXTAREA)$/.test(el.tagName) && (low(el.getAttribute("aria-label")) === w || low(el.getAttribute("placeholder")).startsWith(w))) ?? null;
+      const boxes = [...document.querySelectorAll("input, textarea")].filter(shown), name = (el) => [...(el.labels ?? [])].map((l) => low((l.querySelector(".label") ?? l).textContent));
+      return boxes.find((el) => low(el.getAttribute("aria-label")) === w || low(el.getAttribute("placeholder")).startsWith(w)) ?? boxes.find((el) => name(el).includes(w)) ?? null;
     }
     const text = new Map();
     const own = (el) => { if (!text.has(el)) text.set(el, low(el.innerText)); return text.get(el); };

@@ -21,6 +21,7 @@ import { holdsPrivateReplyLine, holdsSecretLine, ON_THE_BOX, SECRET_NOT_CHAT, se
 import { useData } from "../lib/data";
 import { api, ApiError, mediaUrl, post, put, thumbUrl } from "../lib/api";
 import { plainError } from "../lib/plain-error";
+import { allowed, ChatApprovals, ONLY_NO } from "./approvals";
 import { boxSaved, SecretBox, SecretCards, SecretReceipt } from "./secret-card";
 import { CrewRuntimePick, NO_CHOICE, EFFORT_LABEL, contextLines, effective, useCrewCatalog, useCrewSession, type CrewChoice } from "../components/CrewRuntime";
 import { Button, Empty, IconButton, LinkButton, Markdown, Menu, Portrait, ToolHead, copyLater, copyText } from "../components/ui";
@@ -35,6 +36,7 @@ import { insertFileRefs, removeFileRef, type TextSelection } from "../lib/compos
 import { elapsed } from "../lib/format";
 import { isChat, ProjectDot, projectPage, useProjects } from "../lib/projects";
 import { LeftOffOpener } from "./left-off";
+import { plainStep, readable } from "../lib/plain-step";
 import { AGENT, Agent, agentId, has, INSTANCE, OWNER, PRODUCT, stock } from "../lib/instance";
 import { BringIn } from "./bring-in";
 import { RealtimeVoiceButton } from "./realtime-voice-call";
@@ -48,7 +50,7 @@ import { useChatMarks } from "../lib/chat-marks";
 import { Choices, LivePages, ReplyText, type ChoiceState } from "./chat-extras";
 import { bindSaved, livePages, mediaLines, mergeSaved, newestReply, splitChoices } from "../lib/chat-extras";
 import { ChatSteps, OwnerMessage, underWay } from "./chat-steps";
-import { finishing, sentFilesBook, startedStep, type OwnerFile, type StepTool } from "../lib/chat-steps";
+import { cardChoices, finishing, sentFilesBook, shownStep, startedStep, type OwnerFile, type StepTool } from "../lib/chat-steps";
 import { LIVE_PICTURES, livePictures } from "../lib/step-pictures";
 import { onViewClick, viewable } from "./chat-media";
 // voice mode's mic: Documents' dictation button (Whisper), loaded only once voice mode is on
@@ -311,10 +313,6 @@ const COMMANDS = [
   { cmd: "/help", hint: "show commands" },
 ];
 
-// an approval's choices in the order every approval shows them: Deny first, Allow once (the main one) last
-const CHOICE_ORDER = ["deny", "always", "session", "once"];
-const choiceAt = (c: string) => { const i = CHOICE_ORDER.indexOf(c); return i < 0 ? 2.5 : i; };
-
 // Turns this page started that are still running ("profile:session" → when). send() keeps going after the chat view
 // unmounts (switching views), so a chat opened again knows its reply is still coming and follows along.
 const inFlight = new Map<string, number>();
@@ -351,7 +349,7 @@ export function CommsMain(props: CommsWorkspaceProps = {}) {
 function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: CommsWorkspaceProps) {
   const { s, d } = useStore();
   const sendModes = has("sendModes"); // Settings → Features → Send modes
-  const { agents, config, bumpLibrary } = useData();
+  const { agents, config, bumpLibrary, approvals: held } = useData();
   const prof = useProfiles();
   const rev = useRev();
   const sessions = useSessions(s.commsProfile, rev);
@@ -1241,7 +1239,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
             if (got) patchAssistant((m) => ({ ...m, tools: (m.tools ?? []).map((t) => (t.seq === got.step ? { ...t, pics: got.pics, ...(got.chat ? { chat: got.chat } : {}) } : t)) }));
           }
           else if (name === "approval.request") patchLive((m) => ({ ...m, approvals: [...(m.approvals ?? []), {
-            runId: p.run_id ?? me.id, requestId: p.request_id, command: p.command, description: p.description ?? p.reason ?? p.title, choices: p.choices ?? ["once", "deny"],
+            runId: p.run_id ?? me.id, requestId: p.request_id, command: shownStep(p.command), description: p.description ?? p.reason ?? p.title, choices: p.choices ?? ["once", "deny"],
           }] }));
           else if (name === "assistant.completed") { speechText = typeof p.content === "string" && p.content ? p.content : speechText; patchLive((m) => ({ ...m, content: p.content || m.content, model: p.runtime?.model || m.model })); }
           else if (name === "run.failed" || name === "run.cancelled") patchLive((m) => ({ ...m, failed: true, content: m.content || (name === "run.cancelled" ? "Stopped." : p.error?.message ?? p.error ?? "Run failed.") }));
@@ -1450,12 +1448,16 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
     try {
       await post(`/os/api/comms/${p}/runs/${a.runId}/approval`, { choice, request_id: a.requestId });
       edit(p, sid, (list) => list.map((m) => (m.approvals?.some(same) ? { ...m, approvals: m.approvals.map((x) => (same(x) ? { ...x, resolved: choice } : x)) } : m)));
-    } catch (e: any) { toast(d, `Approval failed: ${e.message}`, true); }
+    } catch (e: any) { toast(d, e.status === 409 ? e.message : "Your answer didn't go through. Try again.", true); } // (409: the OS says why, in plain words)
   }
+  // how one ended, when it was answered on another screen or ran out (Approvals has it: server/chat-approvals.ts)
+  const endedElsewhere = (a: Approval) => a.requestId ? held?.history.find((x) => x.chat?.request === a.requestId && x.chat?.profile === s.commsProfile) : undefined;
 
   if (prof && !prof.enabled) return <Empty title="Crew Chat Is Off">{`The Hermes API isn't configured on this host.${stock(" It runs on the Mira VM.", "")}`}</Empty>;
   const readOnly = !writable(current);
-  const CHOICE_LABEL: Record<string, string> = { once: "Allow once", session: "Allow for this chat", always: "Always allow", deny: "Deny" };
+  const CHOICE_LABEL: Record<string, string> = { once: "Allow once", session: "Allow for this chat", deny: "Deny" };
+  const ENDED: Record<string, string> = { denied: "Told no", expired: "Time ran out, so it was told no" };
+  const howItEnded = (x: NonNullable<ReturnType<typeof endedElsewhere>>) => x.outcome === "approved" ? allowed(x) : ENDED[x.outcome] ?? "Not waiting any more";
   // the agents a reply can go to (Send to agent): every one with a working key on this OS
   const sendTo = (prof?.profiles ?? []).filter((p) => p.ok);
   const menuBelow = (el: HTMLElement, items: MenuItem[], title: string) => openMenuFrom(el, items, title);
@@ -1555,18 +1557,24 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
                   {steps(m, i)}
                   {/* the same card as Crew → Approvals (src/views/approvals.tsx): Deny at the left, Allow once (the main
                       one) at the right, the stronger allows between */}
-                  {m.approvals?.map((a, j) => (
-                    <article key={j} className={`ap-card crew-ap ${a.resolved ? "done" : ""}`} aria-label={`${profile?.name ?? "Agent"} needs your OK`}>
-                      <div className="ap-head"><ShieldAlert size={14} className="signal-text" /><span className="ap-who">{a.resolved ? `Answered: ${CHOICE_LABEL[a.resolved] ?? a.resolved}` : `${profile?.name ?? "Agent"} needs your OK`}</span></div>
-                      {a.description && <div className="ap-title">{a.description}</div>}
-                      {a.command && <pre className="ap-cmd code">{a.command}</pre>}
-                      {!a.resolved && (
+                  {m.approvals?.map((a, j) => {
+                    const end = a.resolved ? `Answered: ${CHOICE_LABEL[a.resolved] ?? a.resolved}` : endedElsewhere(a) ? howItEnded(endedElsewhere(a)!) : null;
+                    const step = plainStep(a.description ?? "");
+                    const blank = !readable(a.command); // (nothing to read: only ever told no, as everywhere else)
+                    return (
+                    <article key={j} className={`ap-card crew-ap ${end ? "done" : ""}`} aria-label={`${profile?.name ?? "Agent"} needs your OK: ${step.title}`}>
+                      <div className="ap-head"><ShieldAlert size={14} className="signal-text" /><span className="ap-who">{end ?? `${profile?.name ?? "Agent"} needs your OK`}</span></div>
+                      <div className="ap-title">{step.title}</div>
+                      {step.why && <div className="ap-meta"><span>{step.why}</span></div>}
+                      {!blank && <pre className="ap-cmd code">{a.command}</pre>}
+                      {!end && blank && <p className="ap-foot muted">{ONLY_NO}</p>}
+                      {!end && (
                         <div className="ap-acts">
-                          {[...a.choices].sort((x, y) => choiceAt(x) - choiceAt(y)).map((c) => <Button key={c} kind={c === "once" ? "primary" : "default"} className="ap-btn" onClick={() => answer(a, c)}>{CHOICE_LABEL[c] ?? c}</Button>)}
+                          {cardChoices(a.choices, blank).map((c) => <Button key={c} kind={c === "once" ? "primary" : "default"} className="ap-btn" onClick={() => answer(a, c)}>{CHOICE_LABEL[c] ?? c}</Button>)}
                         </div>
                       )}
                     </article>
-                  ))}
+                  ); })}
                   {m.role === "assistant"
                     ? <div className="crew-reply" style={{ opacity: m.failed ? 0.8 : 1 }} {...(!m.pending && !m.failed && m.content.trim() !== "" ? { "data-ctx": "", onContextMenu: (e: React.MouseEvent) => replyHold(e, m.content, sayId(i), speaking.id === sayId(i) || (speaking.id === autoId && i === lastAsst)) } : {})}>
                         {m.content ? <div className="crew-reply-body"><RichText text={m.content} from={chat} crew={reply(m, i)} /></div> : null}
@@ -1574,7 +1582,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
                         {m.pending && !followLine && !listSays(m) && (
                           <div className={`crew-working ${m.content ? "after" : ""}`}>
                             <span className="dot working" />
-                            {m.approvals?.some((a) => !a.resolved) ? "Waiting for your OK" : m.thinking ? "Thinking" : underWay(m) ?? (m.content ? "Writing" : "Working")}
+                            {m.approvals?.some((a) => !a.resolved && !endedElsewhere(a)) ? "Waiting for your OK" : m.thinking ? "Thinking" : underWay(m) ?? (m.content ? "Writing" : "Working")}
                             {/* (with steps, the running time is on the steps' own line above, never twice) */}
                             {started && !m.tools?.length ? ` · ${elapsed(started)}` : ""}
                           </div>
@@ -1623,6 +1631,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
           {/* the secret card: this agent's requests for a key, raised in this chat or anywhere, above the working line; once
               saved, the OS tells the agent itself and its receipt is in the history (a request's quiet row here goes then) */}
           {has("crew") && <SecretCards profile={s.commsProfile} session={s.commsSession} shown={receipts} />}
+          {has("approvals") && <ChatApprovals profile={s.commsProfile} session={s.commsSession} shown={msgs.flatMap((m) => m.approvals?.flatMap((a) => a.requestId ?? []) ?? [])} />}
           {followLine && (
             <div className="crew-following">
               <span className="dot working" />

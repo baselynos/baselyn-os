@@ -66,6 +66,8 @@ const num = (v: unknown) => {
   const n = parseFloat(String(v ?? "").replace(/[$,\s]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
+/** Who did it, as a note says it: the owner is "bruce" in the code of every OS, and their own name in what they read. */
+const named = (who: string) => (who === "bruce" && !config.instance.stock ? config.instance.owner : who);
 const audit = (action: string, who: string, detail: string) =>
   db.prepare("insert into audit_log (at, action, provider, status, detail) values (?,?,?,?,?)").run(now(), action, who, "ok", detail);
 
@@ -456,7 +458,7 @@ export function reserveInvoice(input: { client_name?: string; notes?: string; am
     const number = nextNumber();
     const id = "inv_" + randomUUID().replace(/-/g, "").slice(0, 16);
     const stamp = now();
-    const note = [`Number reserved by ${who} ${stamp.slice(0, 16).replace("T", " ")}Z.`, input.notes].filter(Boolean).join("\n");
+    const note = [`Number reserved by ${named(who)} ${stamp.slice(0, 16).replace("T", " ")}Z.`, input.notes].filter(Boolean).join("\n");
     db.prepare(`insert into business_invoices (id, client_name, invoice_number, amount, status, due_date, notes, created_at, updated_at)
       values (?,?,?,?,'draft',?,?,?,?)`).run(id, client, number, String(num(input.amount ?? 0).toFixed(2)), input.due_date ?? null, note, stamp, stamp);
     audit("business_invoice_reserved", `bruce-works-os:${who}`, `${number} for client (${id})`);
@@ -481,7 +483,7 @@ export function updateInvoice(ref: string, input: any, who: string) {
   }
   for (const k of ["issued_date", "due_date", "paid_date"]) if (input[k] !== undefined) next[k] = input[k] || null;
   if (input.notes !== undefined) next.notes = String(input.notes);
-  if (input.notes_append) next.notes = [next.notes, `${today()} ${who}: ${input.notes_append}`].filter(Boolean).join("\n");
+  if (input.notes_append) next.notes = [next.notes, `${today()} ${named(who)}: ${input.notes_append}`].filter(Boolean).join("\n");
   next.updated_at = now();
   db.prepare(`update business_invoices set client_name=?, amount=?, status=?, issued_date=?, due_date=?, paid_date=?, notes=?, updated_at=? where id=?`)
     .run(next.client_name, next.amount, next.status, next.issued_date, next.due_date, next.paid_date, next.notes, next.updated_at, inv.id);
@@ -591,7 +593,7 @@ async function makeNumbered(kind: Docs.DocKind, data: Docs.DocData, next: () => 
 }
 
 const madeBy = (who: string, number: string, log?: unknown) =>
-  [`Made in the OS by ${who} ${now().slice(0, 16).replace("T", " ")}Z (${number}).`, log ? String(log).trim() : ""].filter(Boolean).join("\n");
+  [`Made in the OS by ${named(who)} ${now().slice(0, 16).replace("T", " ")}Z (${number}).`, log ? String(log).trim() : ""].filter(Boolean).join("\n");
 
 /** Make an invoice: the number, the PDF and page with the QR codes, the ledger row. Always a draft: nothing is sent. */
 export async function makeInvoice(input: any, who: string) {
@@ -628,7 +630,7 @@ export async function remakeInvoice(ref: string, input: any, who: string) {
   fileDocument(inv.id, "invoice", inv.invoice_number, data, made, revision);
   saveDocument(inv.id, "invoice", data, revision);
   db.prepare("update business_invoices set client_name=?, amount=?, issued_date=?, due_date=?, notes=?, updated_at=? where id=?").run(data.client, Docs.totalOf(data).toFixed(2), data.date, data.due || null,
-    [inv.notes, `${today()} ${who}: revision ${revision}${input?.log ? ` (${String(input.log).trim()})` : ""}`].filter(Boolean).join("\n"), now(), inv.id);
+    [inv.notes, `${today()} ${named(who)}: revision ${revision}${input?.log ? ` (${String(input.log).trim()})` : ""}`].filter(Boolean).join("\n"), now(), inv.id);
   audit("business_invoice_remade", `bruce-works-os:${who}`, `${inv.invoice_number} revision ${revision}`);
   return { ...invoice(inv.id), warnings: made.warnings, pages: made.pages };
 }
@@ -730,7 +732,7 @@ export async function remakeQuote(ref: string, input: any, who: string) {
   fileDocument(q.id, "quote", q.quote_number, data, made, revision);
   saveDocument(q.id, "quote", data, revision);
   db.prepare("update bwos_quotes set client_name=?, amount=?, issued_date=?, valid_until=?, notes=?, updated_at=? where id=?").run(data.client, Docs.totalOf(data).toFixed(2), data.date, data.valid || null,
-    [q.notes, `${today()} ${who}: revision ${revision}${input?.log ? ` (${String(input.log).trim()})` : ""}`].filter(Boolean).join("\n"), now(), q.id);
+    [q.notes, `${today()} ${named(who)}: revision ${revision}${input?.log ? ` (${String(input.log).trim()})` : ""}`].filter(Boolean).join("\n"), now(), q.id);
   audit("business_quote_remade", `bruce-works-os:${who}`, `${q.quote_number} revision ${revision}`);
   return { ...quote(q.id), warnings: made.warnings, pages: made.pages };
 }
@@ -744,7 +746,7 @@ export function updateQuote(ref: string, input: any, who: string) {
     next.status = input.status;
   }
   if (input.notes !== undefined) next.notes = String(input.notes);
-  if (input.notes_append) next.notes = [next.notes, `${today()} ${who}: ${input.notes_append}`].filter(Boolean).join("\n");
+  if (input.notes_append) next.notes = [next.notes, `${today()} ${named(who)}: ${input.notes_append}`].filter(Boolean).join("\n");
   db.prepare("update bwos_quotes set status=?, notes=?, updated_at=? where id=?").run(next.status, next.notes, now(), q.id);
   audit("business_quote_updated", `bruce-works-os:${who}`, `${q.quote_number}: ${Object.keys(input).join(", ")}`);
   return quote(q.id);
@@ -765,7 +767,7 @@ export function addQuote(input: any, who: string) {
   const paths = [["pdf", input.pdf_path], ["html", input.html_path]].filter(([, p]) => p).map(([kind, p]) => [kind, allowedFile(p)]);
   db.prepare(`insert into bwos_quotes (id, quote_number, client_name, amount, status, issued_date, valid_until, notes, created_at, updated_at) values (?,?,?,?,?,?,?,?,?,?)`).run(
     id, number, client, (data ? Docs.totalOf(data) : num(input.amount)).toFixed(2), status, input.date || null, input.valid || null,
-    [`Logged by ${who} ${stamp.slice(0, 16).replace("T", " ")}Z; made outside the OS.`, input.log ? String(input.log).trim() : ""].filter(Boolean).join("\n"), stamp, stamp);
+    [`Logged by ${named(who)} ${stamp.slice(0, 16).replace("T", " ")}Z; made outside the OS.`, input.log ? String(input.log).trim() : ""].filter(Boolean).join("\n"), stamp, stamp);
   for (const [kind, p] of paths) linkFile(id, kind, p);
   if (data) saveDocument(id, "quote", data, 1);
   audit("business_quote_logged", `bruce-works-os:${who}`, `${number} for client (${id})`);

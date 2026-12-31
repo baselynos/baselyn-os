@@ -72,7 +72,7 @@ function PaletteBody() {
       ...(has("content") ? data.projects : []).map((p) => ({ group: "Videos", label: `${p.code} // ${p.title}`, hint: (data.content?.statuses.find((x) => x.id === p.status)?.label ?? p.status).toUpperCase(), icon: Clapperboard, warm: "tab:project", run: () => d({ type: "open", tab: projectTab(p) }) })),
       ...addonItems, // an add-on's own (addons/ui.ts `palette`: taskings)
       // Help's answers (views/help): typing "call list" or "readme" offers "Where's the call list?"
-      ...helpTopics().map((t) => ({ group: "Help", label: question(t, { agent: AGENT, owner: OWNER, brand: BRAND, agentProfile: INSTANCE.agentProfile }), hint: "Help", icon: CircleHelp, warm: "view:help", words: (t.also ?? []).join(" "), run: () => d({ type: "help", topic: t.id }) })),
+      ...helpTopics(data.config).map((t) => ({ group: "Help", label: question(t, { agent: AGENT, owner: OWNER, brand: BRAND, agentProfile: INSTANCE.agentProfile }), hint: "Help", icon: CircleHelp, warm: "view:help", words: (t.also ?? []).join(" "), run: () => d({ type: "help", topic: t.id }) })),
     ];
     return out.filter((i) => !i.needs || has(i.needs)).map((i) => ({ ...i, run: () => { close(); i.run(); } }));
   }, [data, addonItems, bw.projects, office.rows, s.project, s.demo, s.sideOpen, s.bottomOpen, s.tabs, s.active, s.space, d]);

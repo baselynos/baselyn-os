@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { config, DATA, expand, HERMES_HOME } from "./config.ts";
+import { config, DATA, expand } from "./config.ts";
 import * as timers from "./timers.ts";
 import { desktopAgentKeys } from "./desktop-line-keys.ts";
 import {
@@ -32,7 +32,7 @@ function load(): FeatureChoices {
 let saved = load();
 
 // What this host has nothing behind, whatever the switches say: another person's OS with
-// no approvals plugin on its agent (Approvals), a single agent (Rooms), no Secure Intake portal (Intake) or no class signup
+// a single agent (Rooms), no Secure Intake portal (Intake) or no class signup
 // service (Class signups) or no song service (Songs). Those areas stay off and Settings doesn't offer them. The owner's own OS has all three, so
 // nothing is ever absent there, except Family, which needs a Family calendar in the config on every OS (family.calendar,
 // or family.replica: a copy of another OS's Family, kept in step by that OS),
@@ -60,8 +60,6 @@ function absentHere(): FeatureKey[] {
   if (isStock(config.instance)) return tail;
   if (!config.spaces) tail.push("spaces");
   const out: FeatureKey[] = [];
-  const a = config.approvals, home = a.profile === "default" ? HERMES_HOME : join(HERMES_HOME, "profiles", a.profile);
-  if (![a.store && join(a.store, "routing.sqlite3"), a.plugin, join(home, "plugins", "owner-action-center"), join(home, "owner_action_center_v2", "routing.sqlite3")].some((p) => p && existsSync(p))) out.push("approvals");
   // Rooms needs two members or more: the Hermes agents, plus Claude and Codex where they're installed, plus each AI the
   // owner connected in Settings → Connect an AI (Robin's agent and Claude make a room: seats.members(), set by
   // server/index.ts), each one counted once (an agent whose profile id is "claude" and Claude installed are one member,

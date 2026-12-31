@@ -310,8 +310,7 @@ test("approvals off and no store yet: the status says so plainly instead of look
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.equal(r.data.status.state, "off");
     assert.equal(r.data.status.on, false);
-    assert.equal(r.data.status.message.split(" — ")[0], "Approvals are off for Mira");
-    assert.match(r.data.status.message, /TASK-20260928-19 turns them on/);
+    assert.equal(r.data.status.message, "Approvals are off for Mira, so Mira never stops to ask you first. Any other agent that stops to ask shows up here.");
     assert.equal(r.data.status.store.exists, false);
     assert.deepEqual([r.data.pending, r.data.history, r.data.error], [[], [], null]);
     const d = await c.post(`/os/api/approvals/OA-${"A".repeat(24)}/decide`, { choice: "once" });

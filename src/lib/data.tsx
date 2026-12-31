@@ -85,6 +85,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // approvals: every 4 s while one is waiting or Crew → Approvals is open (a request lives 10 min at most), else 20 s
   const [approvalsFast, setApprovalsFast] = useState(false);
   const approvals = usePoll<ApprovalsData>("/os/api/approvals", approvalsFast ? 4_000 : 20_000, !s.demo && has("approvals"));
+  // (an agent that stops in a chat to ask, or is answered there: the Crew list's own signal, so it's here at once)
+  useEffect(() => {
+    if (s.demo || !has("approvals")) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { clearTimeout(t); t = setTimeout(() => void approvals.reload(), 300); };
+    addEventListener("crew-chats-live", soon);
+    return () => { clearTimeout(t); removeEventListener("crew-chats-live", soon); };
+  }, [s.demo, approvals.reload]);
   const [skew, setSkew] = useState(0);
   useEffect(() => { if (approvals.data) setSkew(approvals.data.now - Date.now()); }, [approvals.data]);
   const demoAp = useMemo(() => (s.demo && has("approvals") ? demoApprovals() : null), [s.demo, rev]);

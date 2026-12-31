@@ -5,6 +5,9 @@
 // approvals-decide.py runs that code with Hermes' Python, handed the request_id + digest this server just read from the
 // row (the browser only ever names the OA- id). The store itself is only ever opened read-only here.
 // The owner-only: cookie routes outside /os/api/agent/*, and a request carrying any Authorization header is refused.
+//
+// Beside those, what an agent stops on in a chat (on this OS or on the phone line) is listed and answered here the same
+// way, plugin or not: server/chat-approvals.ts holds it, under a CH- id. Those come from any agent, not only the one above.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -15,8 +18,8 @@ import { config, expand, HERMES_HOME, profileName, ROOT } from "./config.ts";
 import { redact } from "./redact.ts";
 import { every } from "./timers.ts";
 import * as features from "./features.ts";
-import { STOCK } from "./instance.ts";
 import { childEnv } from "./child-env.ts";
+import * as chatApprovals from "./chat-approvals.ts";
 
 const PLUGIN = "owner-action-center";
 const ID = /^OA-[A-F0-9]{24}$/; // routing.py: 'OA-' + secrets.token_hex(12).upper()
@@ -92,9 +95,9 @@ export function status() {
   const ttl = timeout ? Math.min(timeout, 600) : null;
   const state = !y ? "unknown" : off ? "off" : transport === PLUGIN && enabled ? "on" : "elsewhere";
   const mins = (s: number) => `${Math.round(s / 6) / 10} min`.replace(".0 ", " ");
-  const message = state === "unknown" ? `Can't read ${AGENT}'s Hermes config on this host, so it's not clear whether approvals are on.`
-    : state === "off" ? (STOCK ? `Approvals are off for ${AGENT} — TASK-20260928-19 turns them on. Until then nothing stops to ask you first, so nothing shows up here.` : `Approvals are off for ${AGENT}, so nothing stops to ask you first and nothing shows up here.`)
-    : state === "elsewhere" ? `${AGENT} asks through Hermes' ${transport || "built-in"} prompt${enabled ? "" : ` (the ${PLUGIN} plugin isn't enabled)`}, not the ${PLUGIN} plugin, so those requests don't show up here${STOCK ? " — TASK-20260928-19 switches that over" : ""}.`
+  const message = state === "unknown" ? `The OS can't read ${AGENT}'s settings, so it can't say whether ${AGENT} stops to ask you first. What an agent stops to ask in a chat still shows up here.`
+    : state === "off" ? `Approvals are off for ${AGENT}, so ${AGENT} never stops to ask you first. Any other agent that stops to ask shows up here.`
+    : state === "elsewhere" ? `What an agent stops to ask in a chat, here or on your phone, shows up here. One ${AGENT} asks on Discord or in a terminal is answered there.`
     : ttl && ttl > TEXT_AFTER ? `On: ${AGENT} asks on Discord first, texts you at 5 min, and anything unanswered is denied at ${mins(ttl)}.`
     : `On: ${AGENT} asks on Discord first, and anything unanswered is denied at ${ttl ? mins(ttl) : "the timeout"}, before a text would go out.`;
   return { state, on: state === "on", agent: AGENT, profile, mode: mode || null, timeout, transport: transport || null, pluginEnabled: enabled, message, store: { dir: p.store, exists: existsSync(p.file) } };
@@ -198,14 +201,32 @@ export function item(r: Row, answer: Answer | null, now = Date.now()) {
     discord: sendState(r.discord), discordNote: sendNote(r.discord), imessage: sendState(r.imessage), imessageNote: sendNote(r.imessage),
     status: r.status, outcome: outcomeOf(r, now), where, answeredAt: answer ? Math.round(answer.at * 1000) : null,
     pickedUp: r.consumed ? Math.round(r.consumed * 1000) : null, live: live.get(r.id)?.v ?? null,
+    chat: null as { profile: string; session: string | null; request: string } | null, lasts: null as chatApprovals.Held["lasts"],
     ...describe(r.primary_text, r.details),
   };
 }
 export type Item = ReturnType<typeof item>;
 
+/** A question from a chat (server/chat-approvals.ts), as one of these. Its step is written out the way the plugin writes
+ *  one (an indented block that ends with the text), so Today's rule for showing all of it reads both the same. */
+function chatItem(held: chatApprovals.Held): Item {
+  const block = `Exact command (secrets redacted):\n${held.command.split("\n").map((line) => `    ${line}`).join("\n")}`;
+  return {
+    id: held.id, agent: nameOf(held.profile), agentId: held.profile === "default" ? config.instance.agentId : held.profile, created: held.at, expires: held.expires, imessageAt: null,
+    discord: null, discordNote: null, imessage: null, imessageNote: null, status: held.outcome === "waiting" ? "pending" : held.outcome, outcome: held.outcome,
+    where: held.answeredAt ? "os" : null, answeredAt: held.answeredAt, pickedUp: held.answeredAt, live: held.outcome === "waiting" ? true : null,
+    chat: { profile: held.profile, session: held.session, request: held.request }, lasts: held.lasts,
+    title: held.title, impact: "", why: held.why, command: held.command, truncated: !held.whole, preview: "", details: held.command ? block : "",
+  };
+}
+/** Is the owner's answer to this one taken here, without the plugin? */
+export const fromChat = (a: Item) => a.chat !== null;
+
 export function list() {
-  const now = Date.now();
-  const st = status();
+  const now = Date.now(), st = status(), chat = chatApprovals.list(), asked = chat.waiting.map(chatItem), past = chat.past.map(chatItem);
+  const out = (pending: Item[], history: Item[], error: string | null) => ({ now, status: st, error,
+    pending: [...pending, ...asked].sort((a, b) => a.expires - b.expires),
+    history: [...history, ...past].sort((a, b) => b.created - a.created).slice(0, HISTORY) });
   let got;
   try {
     got = read((db) => {
@@ -214,17 +235,12 @@ export function list() {
       const rest = db.prepare(`select ${c} from routing_requests where status != 'pending' order by created desc limit ${HISTORY}`).all() as Row[];
       return { pending, rest, answers: answers(db, [...pending, ...rest].map((r) => r.id)) };
     });
-  } catch (e: any) { return { now, status: st, pending: [], history: [], error: `Couldn't read the approval store: ${e?.message ?? e}` }; }
-  if (!got) return { now, status: st, pending: [], history: [], error: null };
+  } catch (e: any) { return out([], [], `Couldn't read the approval store: ${e?.message ?? e}`); }
+  if (!got) return out([], [], null);
   const waiting = got.pending.filter((r) => now < r.expires * 1000);
   probe(waiting.map((r) => r.id));
   const all = [...got.pending, ...got.rest].map((r) => item(r, got.answers.get(r.id) ?? null, now));
-  return {
-    now, status: st,
-    pending: all.filter((i) => i.outcome === "waiting").sort((a, b) => a.expires - b.expires),
-    history: all.filter((i) => i.outcome !== "waiting").sort((a, b) => b.created - a.created).slice(0, HISTORY),
-    error: null,
-  };
+  return out(all.filter((i) => i.outcome === "waiting"), all.filter((i) => i.outcome !== "waiting"), null);
 }
 
 // ── running the plugin's code ────────────────────────────
@@ -278,8 +294,19 @@ export function explain(reason: string, i: Item) {
 }
 
 export async function decide(id: string, choice: unknown, signal?: AbortSignal) {
-  if (!ID.test(id)) throw fail(400, "That isn't an approval id.");
+  if (!ID.test(id) && !chatApprovals.isId(id)) throw fail(400, "That isn't an approval id.");
   if (choice !== "once" && choice !== "deny") throw fail(400, 'Answer "once" (approve this one time) or "deny".');
+  if (chatApprovals.isId(id)) {
+    try {
+      const done = chatItem(await chatApprovals.decide(id, choice, signal));
+      return { ok: true, choice, outcome: done.outcome, message: choice === "once" ? "Allowed once" : "Told no", item: done };
+    } catch (error) {
+      const held = chatApprovals.find(id), e = error as { code?: unknown; plain?: unknown; message: string };
+      if (e.plain === true && typeof e.code === "number") throw fail(e.code, e.message, held ? { item: chatItem(held) } : undefined);
+      console.error("approvals: an answer didn't reach the agent:", e.message);
+      throw fail(502, "Your answer didn't reach the agent. Try again.", held ? { item: chatItem(held) } : undefined);
+    }
+  }
   const p = paths();
   if (!existsSync(p.file)) throw fail(404, "There's no approval store on this host.");
   const got = rowById(id);
@@ -300,8 +327,9 @@ export async function decide(id: string, choice: unknown, signal?: AbortSignal) 
 // ── new requests, for whoever wants to know right away ───
 const listeners = new Set<(a: Item) => void>();
 /** Hook for server/notify.ts: called once per request that turns up waiting (in time, agent still there) while this server
- * runs, including any already waiting when it starts. Returns an unsubscribe. Checked every 5 s; nothing is sent from here. */
+ * runs (one from a chat at once), including any already waiting when it starts. Returns an unsubscribe. Checked every 5 s; nothing is sent from here. */
 export function onNewPending(fn: (a: Item) => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
+chatApprovals.onAsked((held) => { if (!features.on("approvals")) return; const a = chatItem(held); for (const fn of listeners) { try { fn(a); } catch (e: any) { console.error("approvals: onNewPending listener:", e?.message ?? e); } } });
 const seen = new Set<string>();
 let sig = "", waitingIds: string[] = [];
 // (while Approvals is switched off nothing watches the store)
@@ -312,9 +340,10 @@ export const watch = every("approvals", "Approvals watch", 5_000, async () => {
   const key = `${s.mtimeMs}:${s.size}`;
   if (key === sig && !waitingIds.length) return "nothing waiting";
   sig = key;
-  let { pending } = list();
+  const mine = () => list().pending.filter((i) => !fromChat(i)); // (one from a chat was told the moment it was asked)
+  let pending = mine();
   const fresh = pending.filter((i) => !seen.has(i.id));
-  if (fresh.some((i) => i.live === null)) { await probe(fresh.map((i) => i.id)); pending = list().pending; }
+  if (fresh.some((i) => i.live === null)) { await probe(fresh.map((i) => i.id)); pending = mine(); }
   waitingIds = pending.map((i) => i.id);
   for (const i of pending) {
     if (seen.has(i.id)) continue;
