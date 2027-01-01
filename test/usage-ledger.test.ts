@@ -140,6 +140,58 @@ test("plans paid: this month follows Your plans, a month entered by hand is the 
     assert.throws(() => ledger.setPlanHistory(bad), (e: any) => e.code === 400, why);
 });
 
+// One plan is one line a month, whatever it's called (the same plan was counted twice after a new name).
+const inMonth = (t: { after: (fn: () => void) => void }, month: string) => { mock.timers.enable({ apis: ["Date"], now: Date.parse(`${month}-15T20:00:00Z`) }); t.after(() => mock.timers.reset()); };
+const planLines = (month: string) => csv("plan-history__bwos.csv").filter((r) => r.month === month).map((r) => `${r.plan} ${Number(r.amount_usd)}`);
+const monthly = (id: string, name: string, amount: number) => ({ id, name, kind: "monthly", amount });
+const paidIn = (month: string) => ledger.summary()!.plans!.months.find((m) => m.month === month)?.total;
+
+test("a plan with a new name is still one plan: this month's line takes the name, the months before keep theirs", async (t) => {
+  inMonth(t, "2031-02");
+  await ledger.recordPlans([monthly("a", "Claude Max", 200), monthly("b", "New plan", 99)]);
+  mock.timers.setTime(Date.parse("2031-03-15T20:00:00Z"));
+  await ledger.recordPlans([monthly("a", "Claude Max", 200), monthly("b", "New plan", 99)]);
+  await ledger.recordPlans([monthly("a", "Claude Max", 200), monthly("b", "Google AI Ultra", 99.99)]);
+  assert.deepEqual(planLines("2031-03"), ["Claude Max 200", "Google AI Ultra 99.99"]);
+  assert.equal(paidIn("2031-03"), 299.99);
+  assert.deepEqual(planLines("2031-02"), ["Claude Max 200", "New plan 99"], "a month that's over isn't rewritten");
+  await ledger.recordPlans([monthly("a", "Google AI Ultra", 200), monthly("b", "Claude Max", 99.99)]);
+  assert.deepEqual(planLines("2031-03"), ["Claude Max 99.99", "Google AI Ultra 200"], "two plans can trade names");
+});
+
+test("a new name given while the NAS is away is caught up, still as one plan", async (t) => {
+  inMonth(t, "2031-04");
+  await ledger.recordPlans([monthly("b", "New plan", 99)]);
+  renameSync(join(unit, "nas"), join(unit, "nas-away"));
+  try { assert.equal(await ledger.recordPlans([monthly("b", "Google AI Ultra", 99)]), false); }
+  finally { renameSync(join(unit, "nas-away"), join(unit, "nas")); }
+  await ledger.recordPlans([monthly("b", "Google AI Ultra", 99)]);
+  assert.deepEqual(planLines("2031-04"), ["Google AI Ultra 99"]);
+});
+
+test("a plan history from before plans were told apart by id: its lines are matched by name once, then a new name follows", async (t) => {
+  inMonth(t, "2031-05");
+  const file = join(ledger.DIR, "plan-history__bwos.csv"), had = csv("plan-history__bwos.csv").filter((r) => r.month < "2031");
+  const cols = ["month", "plan", "amount_usd", "source", "updated_at"];
+  writeFileSync(file, [cols.join(","), ...had.map((r) => cols.map((c) => r[c]).join(",")), "2031-05,Claude Max,200.000000,plans,2031-05-01T08:00:00.000Z", "2031-05,New plan,99.000000,plans,2031-05-01T08:00:00.000Z"].join("\n") + "\n");
+  await ledger.recordPlans([monthly("a", "Claude Max", 200), monthly("b", "New plan", 99)]);
+  assert.deepEqual(csv("plan-history__bwos.csv").filter((r) => r.month === "2031-05").map((r) => r.updated_at), ["2031-05-01T08:00:00.000Z", "2031-05-01T08:00:00.000Z"], "nothing about what was paid changed");
+  assert.equal(csv("plan-history__bwos.csv").length, had.length + 2, "every other month is still there");
+  await ledger.recordPlans([monthly("a", "Claude Max", 200), monthly("b", "Google AI Ultra", 99)]);
+  assert.deepEqual(planLines("2031-05"), ["Claude Max 200", "Google AI Ultra 99"]);
+});
+
+test("a plan taken off this month still counts, even when another plan takes its name; added again, it's the same line", async (t) => {
+  inMonth(t, "2031-06");
+  await ledger.recordPlans([monthly("a", "Claude Max", 100), monthly("b", "New plan", 50)]);
+  await ledger.recordPlans([monthly("b", "Claude Max", 50)]);
+  assert.equal(paidIn("2031-06"), 150, "both were paid");
+  mock.timers.setTime(Date.parse("2031-07-15T20:00:00Z"));
+  await ledger.recordPlans([monthly("a", "Claude Max", 100)]);
+  await ledger.recordPlans([monthly("c", "Claude Max", 200)]);
+  assert.deepEqual(planLines("2031-07"), ["Claude Max 200"]);
+});
+
 test("with the NAS away nothing is written anywhere, and the page says so", async () => {
   renameSync(join(unit, "nas"), join(unit, "nas-away"));
   try {
@@ -233,6 +285,22 @@ test("the owner enters past months' plans; an agent key can't", async () => {
   assert.equal(r.data.total, 100);
   assert.equal((await api.put("/os/api/usage/plan-history", { months: [{ month: "May", plans: [] }] })).status, 400);
   assert.equal((await api.get("/os/api/usage")).data.ledger.plans.months[0].month, "2026-05");
+});
+
+test("Your plans: a new name on a saved plan leaves one line for it this month", async () => {
+  const file = join(box.dir, "agents-nas", "Usage Ledger", "plan-history__bwos.csv");
+  const lines = () => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").slice(1).filter((l) => l.includes(",plans,")).map((l) => l.split(",")[1]) : []);
+  const until = async (want: string[]) => { for (let i = 0; i < 40 && lines().join() !== want.join(); i++) await new Promise((r) => setTimeout(r, 100)); assert.deepEqual(lines(), want); };
+  const put = async (plans: unknown[]) => { const r = await api.put("/os/api/usage/plans", { plans }); assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data as { id: string; name: string }[]; };
+  const [a, b] = await put([{ name: "Claude Max", kind: "monthly", amount: 200 }, { name: "New plan", kind: "monthly", amount: 99 }]);
+  assert.notEqual(a.id, b.id);
+  await until(["Claude Max", "New plan"]);
+  await put([a, { ...b, name: "Google AI Ultra" }]);
+  await until(["Claude Max", "Google AI Ultra"]);
+  // Saved again without ids: each keeps the id its name had, so the one left isn't taken for the first with a new name.
+  const [left] = await put([{ name: "Google AI Ultra", kind: "monthly", amount: 100 }]);
+  assert.equal(left.id, b.id);
+  await until(["Claude Max", "Google AI Ultra"]);
 });
 
 test("one source can have recorded costs and unpriced models on the same day", async () => {

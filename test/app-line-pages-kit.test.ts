@@ -33,7 +33,7 @@ test("every core switch is decided: a place, not a place, or never listed", () =
     assert.equal(lists, 1, `"${feature.id}" must be in exactly one of PLACES, NOT_PLACES and NEVER in server/app-line/pages/places.ts`);
   }
   for (const id of [...PLACES, ...Object.keys(NOT_PLACES), ...NEVER]) assert.ok(FEATURE_REGISTRY.some((feature) => feature.id === id), `"${id}" is not a switch`);
-  for (const id of ["vault", "terminal", "spotify", "demo", "notifications", "spaces", "appLine", "crewSearch", "googleImages", "sendModes"]) assert.equal(isPlace(id), false, id);
+  for (const id of ["vault", "terminal", "spotify", "demo", "notifications", "spaces", "appLine", "appLinks", "crewSearch", "googleImages", "sendModes"]) assert.equal(isPlace(id), false, id);
   assert.equal(isPlace("finance"), true);
   assert.equal(mayHavePage("finance"), false);
   assert.deepEqual([...new Set(placeDefs().map(shelfOf))], [...SHELVES], "every heading has something under it, in the sidebar's order");

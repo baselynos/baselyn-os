@@ -9,7 +9,7 @@ export const phoneWhisper = config.appLine.whisperAllowed(config.content.whisper
 export async function transcribeAudio(path: string, timeout?: number, signal?: AbortSignal, mode?: "recording") {
   return listen((url) => whisper(path, timeout, signal, url, mode));
 }
-/** Voice typing: a few seconds of speech, as words someone would have typed. */
+/** Voice typing: a few seconds of speech, or up to 15 minutes of it, as words someone would have typed. */
 export const typeSpoken = (path: string, timeout: number, signal: AbortSignal, names?: string[]) =>
   listen((privateUrl) => said(path, timeout, { signal, privateUrl, names }));
 

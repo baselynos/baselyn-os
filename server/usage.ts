@@ -47,12 +47,16 @@ export function plans(): Plan[] {
 
 export function savePlans(input: unknown): Plan[] {
   if (!Array.isArray(input)) throw new Error("plans must be a list");
+  const had = plans();
   const out: Plan[] = input.slice(0, 20).map((p: any, i) => {
     const kind = ["monthly", "prepaid", "payg"].includes(p?.kind) ? p.kind : "monthly";
     const amount = Number(p?.amount);
     if (!String(p?.name ?? "").trim()) throw new Error(`plan ${i + 1} needs a name`);
     if (!Number.isFinite(amount) || amount < 0 || amount > 100_000) throw new Error(`plan ${i + 1}: amount must be 0–100000`);
-    return { id: String(p.id || `plan-${i}`).slice(0, 40), name: String(p.name).trim().slice(0, 80), kind, amount, note: p.note ? String(p.note).slice(0, 200) : undefined };
+    const name = String(p.name).trim().slice(0, 80);
+    // The plan history knows a plan by its id, so one sent without an id keeps its own and never gets another plan's.
+    const id = String(p.id || had.find((h) => h.name === name)?.id || `plan-${Date.now()}-${i}`).slice(0, 40);
+    return { id, name, kind, amount, note: p.note ? String(p.note).slice(0, 200) : undefined };
   });
   writeFileSync(PLANS_FILE, JSON.stringify(out, null, 2));
   void ledger.recordPlans(out);

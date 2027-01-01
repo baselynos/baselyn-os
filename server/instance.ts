@@ -89,18 +89,27 @@ input{width:100%;background:var(--bg-3,${c.field});color:inherit}
 input:focus-visible,button:focus-visible{outline:2px solid var(--signal,#feb019);outline-offset:1px}
 button{margin-top:8px;background:var(--signal,#feb019);color:var(--signal-ink,#15181c);font-weight:600;cursor:pointer}
 .bad{margin:0;color:var(--alert-text,var(--alert,${c.alert}));font-size:14px}
-.how{margin:0;color:var(--text-3,${c.dim});font-size:14px;line-height:1.45}`;
+.how{margin:0;color:var(--text-3,${c.dim});font-size:14px;line-height:1.45}
+.app{display:grid;gap:8px;margin-bottom:16px}
+.app[hidden]{display:none}
+.app a{display:grid;place-items:center;height:44px;border-radius:var(--radius-sm,0);background:var(--signal,#feb019);color:var(--signal-ink,#15181c);font-weight:600;text-decoration:none}
+.app a:focus-visible{outline:2px solid var(--signal,#feb019);outline-offset:1px}
+.in-app button{background:var(--bg-3,${c.field});color:inherit}`;
+// Shown on a phone or an iPad only (an iPad's browser says it's a Mac; its screen is touched). There the token box doesn't
+// take the cursor, whose keyboard would cover it. One yellow button: this one, not Sign in. Last in the form: it reads both.
+const IN_APP = `<script>{const a=document.querySelector(".app"),n=navigator;if(/iPhone|iPad|iPod|Android/.test(n.userAgent)||/Mac/.test(n.platform)&&n.maxTouchPoints>1){a.hidden=false;a.parentNode.className="in-app"}else document.getElementById("token").focus()}</script>`;
 // an OS set up by the install command (deploy/get): its owner never saw a token, and that command signs them in again
 const local = () => !!process.env.BWOS_FIRST_OPEN && config.host === "127.0.0.1" && !config.users.size;
-const loginForm = (name: string, logo: string, failed: boolean) => `<form method=post action=/os/login>
-<img src="${logo}" alt=""><h1>${name}</h1>
-<label for=token>Access token</label><input id=token name=token type=password autocomplete=current-password autofocus${failed ? " aria-invalid=true aria-describedby=bad" : ""}>
-${failed ? "<p class=bad id=bad role=alert>Wrong token. Try again.</p>" : ""}<button>Sign in</button>${local() ? "<p class=how>Don’t have it? Run the install command again on this computer. It signs you back in.</p>" : ""}</form>`;
+const loginForm = (name: string, logo: string, failed: boolean, asked: string | null, app: string | null) => `<form method=post action=/os/login>
+<img src="${logo}" alt=""><h1>${name}</h1>${asked ? `<input type=hidden name=to value="${htmlEsc(asked)}">` : ""}
+${app ? `<div class=app hidden><a href="${htmlEsc(app)}">Open in Baselyn</a><p class=how>Or sign in here, in your browser.</p></div>` : ""}<label for=token>Access token</label><input id=token name=token type=password autocomplete=current-password${app ? "" : " autofocus"}${failed ? " aria-invalid=true aria-describedby=bad" : ""}>
+${failed ? "<p class=bad id=bad role=alert>Wrong token. Try again.</p>" : ""}<button>Sign in</button>${local() ? "<p class=how>Don’t have it? Run the install command again on this computer. It signs you back in.</p>" : ""}${app ? IN_APP : ""}</form>`;
 /** The login page. No skin: the Field Manual one. A skin: its logo, its colours (skin.css's own variables), its corners. */
 // this page showing means nobody is signed in here any more: the OS's other tabs in this browser forget what they kept
 // (src/lib/answers.ts signedInAs)
 const SIGNED_OUT = `<script>try{new BroadcastChannel("bwos-signed-in").postMessage("out")}catch{}</script>`;
-export function loginHtml(failed: boolean): string {
+// `asked`: the link the sign-in goes on to. `app`: the same place in the phone app, when it has one (server/app-link.ts)
+export function loginHtml(failed: boolean, asked: string | null = null, app: string | null = null): string {
   const s = skin.skin, name = htmlEsc(PRODUCT);
   const head = `<!doctype html><meta name=viewport content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${name}</title>
 ${SIGNED_OUT}`;
@@ -109,7 +118,7 @@ ${SIGNED_OUT}`;
 <link rel=icon href=/icons/favicon.svg><link rel=manifest href=/manifest.webmanifest><link rel=apple-touch-icon href=/icons/apple-touch-icon.png><meta name=theme-color content="#101215">
 ${apple}
 <style>${loginCss({ bg: "#15181c", field: "#20252a", text: "#e8e4da", dim: "#8a8f94", alert: "#e2675a" })}</style>
-<body>${loginForm(name, "/icons/icon-192.png", failed)}`;
+<body>${loginForm(name, "/icons/icon-192.png", failed, asked, app)}`;
   const theme = skin.firstTheme(), tc = skin.themeColor(theme);
   const logo = skin.url(theme === "dark" ? s.logoDark ?? s.logo : s.logo) ?? skin.url(s.mascot) ?? skin.url(s.icons["192"]) ?? "/icons/icon-192.png";
   const fav = skin.url(s.favicon) ?? "/icons/favicon.svg", touch = skin.url(s.icons["192"]) ?? "/icons/apple-touch-icon.png";
@@ -122,7 +131,7 @@ ${apple}
 ${apple}
 <script>document.documentElement.dataset.theme=${JSON.stringify(theme)}${s.defaultTheme === "system" ? `;try{document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}catch(e){}` : ""}</script>
 <style>${loginCss(d)}</style>${skin.headTags()}
-<body>${loginForm(name, logo, failed)}`;
+<body>${loginForm(name, logo, failed, asked, app)}`;
 }
 
 // he → she / they, in the case it was written in (HIS OWN WORDS → HER OWN WORDS)

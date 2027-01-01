@@ -98,6 +98,7 @@ const REGISTRY = [
   { id: "notifications", label: "Notifications", description: "The bell, banners and push to your devices.", group: "System", default: true },
   { id: "spaces", label: "Spaces", description: "Work, Family and School: the title-bar picker opens one space at a time, with only its tabs and projects.", group: "System", default: true },
   { id: "appLine", label: "Phones", description: "Connect the Baselyn app to this OS and manage connected phones.", group: "System", default: false },
+  { id: "appLinks", label: "App Links", description: "Links your agents send open in the Baselyn app when you tap them on your phone, in any app. On a computer they go on to this OS.", group: "System", default: false, needs: "appLine" },
   { id: "desktopLine", label: "Desktop Browser for Agents", description: "Let approved agents use their own tabs in the owner's desktop browser.", group: "System", default: false, locked: true },
   { id: "demo", label: "Demo Mode", description: "The DEMO switch: sample data for recordings and screenshots.", group: "System", default: true },
 ] as const satisfies readonly Def[];

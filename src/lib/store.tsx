@@ -12,6 +12,7 @@ import { PREFS_KEY, VOICE_DEFAULTS, type VoicePrefs } from "./speech-text";
 import { readAmount } from "./device/spoken";
 import { placeInto, type AddonClient } from "./addon";
 import { ADDON_CLIENTS } from "../../addons/client";
+import { inApp } from "./app-link";
 import { navBar } from "./nav-groups";
 import { isPhone } from "./viewport";
 import { projectLinkOf } from "./connected-projects";
@@ -422,11 +423,17 @@ function followLink(s: State, q: URLSearchParams): State | null {
   return null;
 }
 
+/** The link this page was opened with, as the phone app's own address (lib/app-link.ts), for "Open in Baselyn"
+ *  (shell/OpenInApp.tsx); null when it was no link, or one the app has no screen for. */
+let cameTo: string | null = null;
+export const openedInApp = () => cameTo;
+
 // Settings → "Open on": land on that view instead of wherever you left off. A link in the address (above) wins, once.
 function startAt(s: State): State {
   const q = new URLSearchParams(location.search);
   const linked = followLink(s, q);
   if (linked) {
+    cameTo = inApp(q, ADDON_LINKS);
     for (const k of LINK_KEYS) q.delete(k);
     try { history.replaceState(null, "", location.pathname + (q.size ? `?${q}` : "") + location.hash); } catch {}
     return linked;

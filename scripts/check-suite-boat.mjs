@@ -13,11 +13,14 @@
 // The last line is `== suite check: PASSED …` (exit 0) or `== suite check: FAILED …` (exit 1).
 // Three things it never does: print the API key, send anything that isn't committed, or leave a sandbox running. Every
 // sandbox is deleted however this ends, and stops by itself (BWOS_BOAT_TTL) if this computer dies first.
+// What's sent has made-up network addresses and names in place of the real ones (boat-swaps), and never has what the owner
+// keeps home (boat-keep-home); this repo's own copy is never changed.
 // Nothing here but Node itself: it runs in a checkout without packages installed.
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -86,15 +89,111 @@ const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k
 const git = (...args) => execFileSync("git", args, { cwd: REPO, env: gitEnv, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "pipe"] });
 const names = (text) => text.split("\0").filter(Boolean);
 
+// ---- what stays home ----
+
+/** ~/.config/bruce-works-os/boat-swaps: `real = made-up`, one a line, each as long as the other (so the packed commit
+ *  stays whole). The list lives on this computer: a copy of it in the repo would be sent too. */
+function swaps() {
+  const file = join(CONFIG, "boat-swaps"), at = `${SHOWN}/boat-swaps`;
+  if (!existsSync(file)) return [];
+  const list = [];
+  for (const [i, raw] of readFileSync(file, "utf8").split("\n").entries()) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const m = /^([\x21-\x7e]+) = ([\x21-\x7e]+)$/.exec(line);
+    // the line's number, never the line: it's a real address or name
+    if (!m || m[1].length < 5) throw new Stop(`${at}, line ${i + 1}: write it as "real = made-up", 5 characters or more`);
+    if (m[1].length !== m[2].length) throw new Stop(`${at}, line ${i + 1}: the made-up one must be as long as the real one`);
+    list.push([m[1], m[2]]);
+    // the same address as a search pattern writes it
+    if (m[1].includes(".") && !m[1].includes("\\")) list.push([m[1].replaceAll(".", "\\."), m[2].replaceAll(".", "\\.")]);
+  }
+  for (const [, to] of list) if (list.some(([from]) => to.includes(from))) throw new Stop(`${at}: a made-up one has a real one in it`);
+  return list.sort((a, b) => b[0].length - a[0].length);
+}
+
+/** ~/.config/bruce-works-os/boat-keep-home: a file, or a folder ending in /, that's never sent, one a line. With
+ *  ` = <file>` (beside the list, or a full path) that file goes in its place: a plain picture for a portrait.
+ *  A path this commit doesn't have is fine. */
+function keepHome() {
+  const file = join(CONFIG, "boat-keep-home"), at = `${SHOWN}/boat-keep-home`;
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8").split("\n").flatMap((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) return [];
+    const [path, stand, more] = line.split(" = ").map((x) => x.trim());
+    if (!path || more !== undefined || path.startsWith("/") || path.split("/").includes("..") || (stand !== undefined && path.endsWith("/"))) {
+      throw new Stop(`${at}, line ${i + 1}: write a file or a folder/ of this repo, or "file = what goes in its place"`);
+    }
+    const from = stand && resolve(CONFIG, stand);
+    if (stand !== undefined && !(from && existsSync(from))) throw new Stop(`${at}, line ${i + 1}: what should go in its place isn't there`);
+    return [{ path, from }];
+  });
+}
+const isHome = (list, f) => list.find((h) => (h.path.endsWith("/") ? f.startsWith(h.path) : f === h.path));
+
+/** The commit's files without what stays home, as a tree of its own in git (no branch, no commit, nothing checked out). */
+function without(rev, dir) {
+  const list = keepHome(), files = names(git("ls-tree", "-r", "-z", "--name-only", rev)).map((f) => [f, isHome(list, f)]).filter(([, h]) => h);
+  if (!files.length) return { tree: rev, kept: 0 };
+  const env = { ...gitEnv, GIT_INDEX_FILE: join(dir, "index") };
+  const index = (args, input) => execFileSync("git", args, { cwd: REPO, env, input, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["pipe", "pipe", "pipe"] });
+  const put = (f, blob) => index(["update-index", "--cacheinfo", `100644,${blob.trim()},${f}`]);
+  index(["read-tree", rev]);
+  index(["update-index", "-z", "--force-remove", "--stdin"], files.filter(([, h]) => !h.from).map(([f]) => `${f}\0`).join(""));
+  for (const [f, h] of files) if (h.from) put(f, index(["hash-object", "-w", "--no-filters", h.from]));
+  // An add-on that stays home comes off the lists that name the add-ons, or nothing there would build.
+  const gone = list.map((h) => /^addons\/([^/]+)\/$/.exec(h.path)?.[1]).filter(Boolean);
+  for (const f of gone.length ? names(index(["ls-files", "-z", "--", "addons/*.ts"])).filter((n) => /^addons\/[^/]+\.ts$/.test(n)) : []) {
+    const was = git("show", `${rev}:${f}`);
+    let text = was;
+    for (const id of gone) {
+      const line = text.split("\n").find((l) => l.startsWith("import ") && l.includes(`"./${id}/`)), name = /^import (\w+) from /.exec(line ?? "")?.[1];
+      if (name) text = text.split("\n").filter((l) => l !== line && l.trim().replace(/,$/, "") !== name).join("\n");
+    }
+    if (text !== was) put(f, index(["hash-object", "-w", "--stdin"], text));
+  }
+  return { tree: index(["write-tree"]).trim(), kept: files.length };
+}
+const houseFiles = (rev) => names(git("ls-tree", "-z", "--name-only", rev, "deploy/vm/core-house-only")).length > 0;
+
+/** The commit, packed without what stays home, its real addresses and names swapped for the made-up ones. Refused when an address is left. */
+export function pack(rev, dir) {
+  const tar = join(dir, "src.tar");
+  const list = swaps(), { tree, kept } = without(rev, dir);
+  git("archive", "--format=tar", "-o", tar, tree);
+  let text = readFileSync(tar, "latin1"), swapped = 0; // latin1: every byte comes back as it was
+  rmSync(tar);
+  const paths = names(git("ls-tree", "-r", "-z", "--name-only", tree));
+  for (const [from, to] of list) {
+    if (paths.some((f) => f.includes(from))) throw new Stop("a file's name has a real address or name in it. Nothing was sent"); // its name is in the tar's own checksum
+    const pieces = text.split(from);
+    swapped += pieces.length - 1;
+    if (pieces.length > 1) text = pieces.join(to);
+  }
+  // The house's own list of what never goes public: an address on it that no swap covers stops the run.
+  if (houseFiles(rev)) {
+    let known = "";
+    try { known = git("show", `${rev}:deploy/vm/core-leak-patterns`); } catch { /* this commit has no such list */ }
+    const left = known.split("\n").map((l) => l.trim()).filter((l) => /^\d[^\s]*\\\./.test(l)).filter((l) => new RegExp(l).test(text));
+    if (left.length) throw new Stop(`${left.length} kind${left.length === 1 ? "" : "s"} of real address would still be in what's sent. Add ${left.length === 1 ? "it" : "them"} to ${SHOWN}/boat-swaps (${GUIDE}). Nothing was sent`);
+  }
+  return { swapped, kept, tar: gzipSync(Buffer.from(text, "latin1")) };
+}
+
 /** Why this commit may not leave the house, or "" when it may. Uploading can't be taken back, so anything unsure is a no. */
 function keptHome(rev = "HEAD") {
+  return notAllowed(rev) || (houseFiles(rev) && !swaps().length
+    ? `this commit has the house's real network addresses in it, and ${SHOWN}/boat-swaps, the list of made-up ones to send in their place, isn't there. How to write it: ${GUIDE}` : "");
+}
+function notAllowed(rev) {
   if (process.env.BWOS_BOAT_ALLOW_PRIVATE === "1") return "";
   const addons = names(git("ls-tree", "-d", "-z", "--name-only", rev, "addons/"));
   if (addons.length) {
     return `this commit has private add-ons (${addons.slice(0, 3).join(", ")}${addons.length > 3 ? ` and ${addons.length - 3} more` : ""}), and checking it on boat.dev would upload all of them to another company's computers. Run scripts/check-suite.sh on your own machines instead, or set BWOS_BOAT_ALLOW_PRIVATE=1 if you're fine with that (${GUIDE})`;
   }
   // The list of what never goes in a public release is itself only in the house's own repo.
-  if (process.env.BWOS_BOAT_ALLOW_HOUSE !== "1" && names(git("ls-tree", "-z", "--name-only", rev, "deploy/vm/core-house-only")).length) {
+  if (process.env.BWOS_BOAT_ALLOW_HOUSE !== "1" && houseFiles(rev)) {
     return `this commit has no private add-ons, but it does carry the house files the public release leaves out (the list is deploy/vm/core-house-only: home network addresses, family pages, portraits), and they would be uploaded with it. Set BWOS_BOAT_ALLOW_HOUSE=1 if you're fine with that (${GUIDE})`;
   }
   return "";
@@ -111,7 +210,7 @@ function filesOnDisk() {
   return ["test", ...list("addons").map((a) => `addons/${a}/test`)].flatMap((d) => list(d).map((f) => `${d}/${f}`)).filter((f) => TEST_FILE.test(f));
 }
 
-/** The files to run, and the left-out ones (they can't run there) this computer should. */
+/** The files to run, and the left-out ones this computer should: they can't run there (`except`), or they stay home (`atHome`). */
 function chooseFiles({ filesFrom, allowDirty }, rev = "HEAD") {
   const except = new Set((process.env.BWOS_SUITE_EXCEPT ?? "test/finance-card.test.ts test/finance-lock.test.ts").split(/\s+/).filter(Boolean));
   const all = filesInCommit(rev);
@@ -135,9 +234,11 @@ function chooseFiles({ filesFrom, allowDirty }, rev = "HEAD") {
       say(`NOTE: only the commit is checked. On disk these differ from it: ${differ.slice(0, 10).join(", ")}`);
     }
   }
-  const files = wanted.filter((f) => !except.has(f.file)), leftOut = wanted.filter((f) => except.has(f.file)).map((f) => f.file);
+  const home = keepHome(), stays = (f) => Boolean(isHome(home, f.file));
+  const files = wanted.filter((f) => !except.has(f.file) && !stays(f)), atHome = wanted.filter((f) => stays(f) && !except.has(f.file)).map((f) => f.file);
+  const leftOut = wanted.filter((f) => except.has(f.file)).map((f) => f.file);
   if (!files.length) throw new Stop("there are no test files to run there");
-  return { files, leftOut };
+  return { files, leftOut, atHome };
 }
 
 /** Big files first, each to the shard with the least to do. (A file's size stands in for its time, as in check-suite.sh.) */
@@ -279,6 +380,7 @@ const TOOLS = `
 say() { echo "== boat: $*"; }
 die() { say "$*"; exit 1; }
 tools="$HOME/.bwos-tools"
+umask 022   # as on a house's own machine: nothing here is writable by others
 if [ "$(node -v 2>/dev/null | cut -d. -f1)" != "v\${BOAT_NODE%%.*}" ]; then
   case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) die "no Node for this machine ($(uname -m))" ;; esac
   name="node-v$BOAT_NODE-linux-$arch"
@@ -287,12 +389,22 @@ if [ "$(node -v 2>/dev/null | cut -d. -f1)" != "v\${BOAT_NODE%%.*}" ]; then
     mkdir -p "$tools" && cd "$tools" || die "can't write in $tools"
     for f in "$name.tar.gz" SHASUMS256.txt; do curl -fsSL --retry 3 -o "$f" "https://nodejs.org/dist/v$BOAT_NODE/$f" || die "couldn't download Node $BOAT_NODE"; done
     grep " $name.tar.gz\\$" SHASUMS256.txt | sha256sum -c --quiet - || die "the Node download is damaged"
-    tar -xzf "$name.tar.gz" && rm -f "$name.tar.gz" || die "couldn't unpack Node"
+    tar -xzf "$name.tar.gz" --no-same-owner && chmod -R go-w "$name" && rm -f "$name.tar.gz" || die "couldn't unpack Node"
   fi
   export PATH="$tools/$name/bin:$PATH"; hash -r
 fi
 [ "$(node -v | cut -d. -f1)" = "v\${BOAT_NODE%%.*}" ] || die "Node $BOAT_NODE isn't the one that runs"
-command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; } >/dev/null 2>&1 || say "no ffmpeg: the tests that need it are skipped"
+# What a house's own test machine has and a bare one doesn't: ffmpeg, and letters for Chinese and Japanese (and the usual
+# widths for the rest).
+need=()
+[ -e /usr/share/zoneinfo/America ] || need+=(tzdata)
+command -v ffmpeg >/dev/null || need+=(ffmpeg)
+[ -n "$(fc-list :lang=zh-cn family 2>/dev/null | head -1)" ] || need+=(fontconfig fonts-noto-cjk fonts-noto-core fonts-noto-color-emoji fonts-liberation fonts-dejavu-core)
+if [ "\${#need[@]}" -gt 0 ]; then
+  say "installing \${need[*]}"
+  { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "\${need[@]}"; } > /tmp/bwos-apt.log 2>&1 \\
+    || { tail -5 /tmp/bwos-apt.log; say "couldn't install all of that: tests that need it may fail or be skipped"; }
+fi
 cached_chrome() { ls -d "$HOME"/.cache/ms-playwright/chromium-*/chrome-linux*/chrome 2>/dev/null | sort -V | tail -1; }
 get_chrome() {
   say "installing Chromium"
@@ -312,6 +424,11 @@ find_chrome() {
   [ -n "$CHROME_PATH" ] || { get_chrome; CHROME_PATH="$(cached_chrome)"; }
   export CHROME_PATH
   [ -x "$CHROME_PATH" ] || die "no Chrome, and the browser tests need one"
+  # Chrome finds no way to draw 3D on a boat.dev machine by itself; this is the one that works there
+  if [ "$CHROME_PATH" != "$tools/chrome" ]; then
+    mkdir -p "$tools" && printf '#!/bin/bash\\nexec %q --use-angle=gl-egl --ignore-gpu-blocklist "$@"\\n' "$CHROME_PATH" > "$tools/chrome" && chmod 755 "$tools/chrome" || die "can't write in $tools"
+    CHROME_PATH="$tools/chrome"
+  fi
   # Ubuntu keeps a Chrome it doesn't know from making its own sandbox; this machine is thrown away, so let it
   chrome_starts || { sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 2>/dev/null; chrome_starts; } || { tail -20 /tmp/bwos-chrome.log; die "Chrome doesn't start here ($CHROME_PATH)"; }
 }
@@ -331,7 +448,8 @@ passed=/tmp/bwos-passed.txt; : > "$passed"
 trap 'echo; echo "${PASSED_START}"; cat "$passed"; echo "${PASSED_END}"' EXIT
 trap 'exit 143' TERM INT HUP
 ${TOOLS}
-mkdir -p /tmp/bwos-work && tar -xzf /tmp/bwos-src.tar.gz -C /tmp/bwos-work && cd /tmp/bwos-work || die "couldn't unpack the commit"
+# in the home folder, as on a house's own machine: the OS never runs a password manager hook from a shared one like /tmp
+work="$HOME/bwos-work"; mkdir -p "$work" && chmod go-w "$HOME" "$work" && tar -xzf /tmp/bwos-src.tar.gz -C "$work" --no-same-owner && cd "$work" || die "couldn't unpack the commit"
 work="$PWD"
 # some tests ask git which files are tracked; the commit came without its history
 { git init -q . && git add -A -f && git -c user.name=ci -c user.email=ci@example.invalid commit -qm "The commit being checked"; } || die "couldn't make a repo of the commit"
@@ -343,7 +461,9 @@ say "installing packages"
 npm ci --no-audit --no-fund > /tmp/bwos-npm.log 2>&1 || { tail -20 /tmp/bwos-npm.log; die "npm ci failed (above)"; }
 if [ "\${BOAT_TYPECHECK:-}" = 1 ]; then
   say "typecheck"
-  ./node_modules/.bin/tsc --noEmit || die "the typecheck failed (above)"
+  # Node's own limit here is 2 GB, and an OS with many add-ons needs a little more: three quarters of the machine, 4 GB at most
+  heap="$(awk '/^MemTotal:/ { m = int($2 / 1024 * 3 / 4); print (m < 2048 ? 2048 : m > 4096 ? 4096 : m) }' /proc/meminfo 2>/dev/null)"
+  NODE_OPTIONS="--max-old-space-size=\${heap:-3072}" ./node_modules/.bin/tsc --noEmit || die "the typecheck failed (above)"
 fi
 export npm_config_progress=false BWOS_REQUIRE_CHROME=1 BWOS_GATE_AGAIN=1 BWOS_GATE_PASSED_FILE="$passed"
 bash deploy/gate.sh "\${files[@]}"
@@ -391,6 +511,7 @@ async function shard(id, files, tar, minutes, first) {
     const jobs = process.env.BWOS_BOAT_JOBS;
     ({ exitCode, output } = await run(id, SHARD, {
       BOAT_NODE: NODE_VERSION, BOAT_PLAYWRIGHT: PLAYWRIGHT_VERSION, BOAT_COUNT: String(files.length), BWOS_GATE_MINUTES: String(minutes),
+      TZ: Intl.DateTimeFormat().resolvedOptions().timeZone, // the clock of whoever asks, as on their own machines: theirs runs on UTC
       ...(first ? { BOAT_TYPECHECK: "1" } : {}), ...(jobs ? { BWOS_GATE_JOBS: jobs } : {}),
     }, (minutes + 8) * 60));
     const from = output.lastIndexOf(PASSED_START), to = output.indexOf(PASSED_END, from);
@@ -411,13 +532,13 @@ async function shard(id, files, tar, minutes, first) {
   return { ok, output, took, passed: ok ? files : [...new Set(passed.map((f) => f.trim()))].filter((f) => mine.has(f)) };
 }
 
-// ---- the files boat's machines leave out (they print a PDF), on this Mac, one at a time ----
+// ---- the files boat's machines don't get (they print a PDF, or stay home), on this computer, one at a time ----
 
 async function macShare(files) {
   const lines = [];
   const one = (file) => new Promise((done) => {
     let out = "";
-    macChild = spawn(process.execPath, ["--import", "./test/own-data.ts", "--test", "--test-concurrency=1", file], { cwd: REPO, env: { ...gitEnv, TMPDIR: "/private/tmp" }, stdio: ["ignore", "pipe", "pipe"] });
+    macChild = spawn(process.execPath, ["--import", "./test/own-data.ts", "--test", "--test-concurrency=1", file], { cwd: REPO, env: { ...gitEnv, ...(process.platform === "darwin" ? { TMPDIR: "/private/tmp" } : {}) }, stdio: ["ignore", "pipe", "pipe"] });
     for (const s of [macChild.stdout, macChild.stderr]) s.on("data", (c) => (out += c));
     macChild.on("error", () => done({ ok: false, what: "it didn't start" }));
     macChild.on("close", (code) => done({ ok: code === 0, what: out.split("\n").filter((l) => /^(✖|not ok)/.test(l)).slice(0, 20) }));
@@ -467,6 +588,11 @@ async function setupTemplate() {
   return 0;
 }
 
+const sent = (swapped, kept, before = "") => {
+  const parts = [swapped && `${swapped} real address${swapped === 1 ? " or name" : "es and names"} swapped for made-up ones`, kept && `${kept} file${kept === 1 ? "" : "s"} kept home or swapped for a plain one`].filter(Boolean);
+  return parts.length ? before + parts.join(" and ") : "";
+};
+
 async function check(o) {
   const dirty = git("status", "--porcelain").trim();
   if (dirty && !o.allowDirty) throw new Stop(`uncommitted changes: commit first (only committed code is checked). ${dirty.split("\n").length} changed: ${dirty.split("\n").slice(0, 10).map((l) => l.trim()).join(", ")}`);
@@ -480,7 +606,7 @@ async function check(o) {
   }
   const short = git("rev-parse", "--short", rev).trim();
   const home = keptHome(rev);
-  const { files, leftOut } = chooseFiles(o, rev);
+  const { files, leftOut, atHome } = chooseFiles(o, rev);
   const parts = split(files, number("--shards", o.shards ?? process.env.BWOS_BOAT_SHARDS, 4, 1, 12));
   const { ttl, type } = machine();
   // The gate's own time limit ends first, so a slow shard says what it was doing before its machine goes away.
@@ -488,10 +614,15 @@ async function check(o) {
 
   if (o.dryRun) {
     say(`dry run of ${short}: nothing is sent`);
-    console.log(`   privacy: ${home ? `REFUSED: ${home}` : "fine to send"}`);
+    let why = home, swapped = 0, kept = 0;
+    if (!why) try { // packed and looked through as a real run would, so "fine to send" is a fact
+      temp = mkdtempSync(join(tmpdir(), "bwos-boat-"));
+      ({ swapped, kept } = pack(rev, temp));
+    } catch (e) { if (!(e instanceof Stop)) throw e; why = e.message; }
+    console.log(`   privacy: ${why ? `REFUSED: ${why}` : "fine to send"}${sent(swapped, kept, ", with ")}`);
     console.log(`   ${files.length} test files over ${parts.length} shard${parts.length === 1 ? "" : "s"}`);
     parts.forEach((p, i) => console.log(`   boat-shard-${i + 1}: ${p.length} files`));
-    if (leftOut.length) console.log(`   left out there: ${leftOut.join(", ")}`);
+    if (leftOut.length + atHome.length) console.log(`   left out there: ${[...leftOut, ...atHome].join(", ")}`);
     return 0;
   }
   if (home) throw new Stop(`${home}. Nothing was sent.`);
@@ -504,9 +635,8 @@ async function check(o) {
 
   // Packed before any machine costs money. The immutable commit rev, never mutable HEAD or the folder.
   temp = mkdtempSync(join(tmpdir(), "bwos-boat-"));
-  const tarball = join(temp, "src.tar.gz");
-  git("archive", "--format=tar.gz", "-o", tarball, rev);
-  const tar = readFileSync(tarball);
+  const { tar, swapped, kept } = pack(rev, temp);
+  if (swapped || kept) say(`${sent(swapped, kept)} in the copy that's sent`);
 
   const template = process.env.BWOS_BOAT_TEMPLATE ?? firstLine(join(CONFIG, "boat-template-id"));
   say(`splitting ${files.length} test files over ${parts.length} boat.dev sandbox${parts.length === 1 ? "" : "es"}`);
@@ -514,8 +644,11 @@ async function check(o) {
   const no = boxes.find((b) => b.status === "rejected");
   if (no) throw no.reason instanceof Stop ? new Stop(`couldn't get ${parts.length} sandboxes: ${no.reason.message}. Nothing was checked`) : no.reason;
 
-  const onMac = !o.fromCheckSuite && leftOut.length && process.platform === "darwin" && existsSync(join(REPO, "node_modules"));
-  const mac = onMac ? macShare(leftOut) : null;
+  // Here the folder's own code runs, so only when that is the commit being checked. check-suite.sh runs the left-out ones itself.
+  const same = rev === git("rev-parse", "HEAD").trim() && existsSync(join(REPO, "node_modules"));
+  const mine = same ? [...(!o.fromCheckSuite && process.platform === "darwin" ? leftOut : []), ...atHome] : [];
+  const notRun = [...(o.fromCheckSuite ? [] : leftOut), ...atHome].filter((f) => !mine.includes(f));
+  const mac = mine.length ? macShare(mine) : null;
   const again = [], failed = [];
   await Promise.all(parts.map(async (p, i) => {
     const name = `boat-shard-${i + 1}`, r = await shard(boxes[i].value, p, tar, minutes, i === 0);
@@ -533,18 +666,25 @@ async function check(o) {
   }));
   const here = mac && await mac;
   if (stop.signal.aborted) throw new Stop("stopped before it finished");
-  if (o.fromCheckSuite) return failed.length ? 1 : 0;
-
   let note = "";
-  if (here) { console.log(here.lines.join("\n")); again.push(...here.lines.filter((l) => l.startsWith("== gate: second try: "))); note = "; the invoice-print files on this Mac"; }
-  else if (leftOut.length) note = `; NOT run: ${leftOut.join(" ")} (they need a Mac with packages installed)`;
+  if (here) {
+    console.log(here.lines.join("\n"));
+    again.push(...here.lines.filter((l) => l.startsWith("== gate: second try: ")));
+    if (o.passedOut) appendFileSync(o.passedOut, mine.filter((f) => here.lines.includes(`   passed here: ${f}`)).map((f) => `${f}\n`).join(""));
+    note = `; ${mine.length} file${mine.length === 1 ? "" : "s"} on this computer`;
+  }
+  if (notRun.length) note += `; NOT run: ${notRun.join(" ")} (this folder has to be on that commit, with its packages installed; the invoice-print ones need a Mac)`;
+  if (o.fromCheckSuite) {
+    if (notRun.length) console.log(`== boat: ${note.slice(note.indexOf("NOT run"))}`);
+    return failed.length || notRun.length || (here && !here.ok) ? 1 : 0;
+  }
   const twice = [...new Set(again.map((l) => /^== gate: second try: (.*) passed by itself after it failed once/.exec(l)?.[1]).filter(Boolean))].sort();
   const what = o.filesFrom ? `${files.length} listed test files` : "the whole suite";
   if (!failed.length && (!here || here.ok)) {
     say(`PASSED ${short}: ${what} on boat.dev (${parts.length} shards) in ${Math.round((Date.now() - start) / 1000)}s${note}${twice.length ? `; passed on a second try: ${twice.join(", ")}` : ""}`);
     return 0;
   }
-  const where = [failed.length && `${what} on ${failed.join(" ")} (above)`, here && !here.ok && "this Mac's share (above)"].filter(Boolean).join(" and ");
+  const where = [failed.length && `${what} on ${failed.join(" ")} (above)`, here && !here.ok && "this computer's share (above)"].filter(Boolean).join(" and ");
   say(`FAILED ${short}: ${where}. Nothing was pushed.`);
   return 1;
 }

@@ -72,8 +72,10 @@ export type AddonClient<V extends string = string> = {
     lessonAreas?: Record<string, string[] | null>;
   };
   /** Links the OS follows into its views (`/?<key>=<what>`): the view it opens, the switch it needs, and how long the
-   *  part after `=` may be. The view reads it as `s.addonFocus[key]` ({ id, nonce }). */
-  links?: readonly { key: string; view: string; feature: string; max: number; crewMode?: string }[];
+   *  part after `=` may be. The view reads it as `s.addonFocus[key]` ({ id, nonce }). `phone`: its phone page shows the
+   *  same thing, at this path with the part after `=` on the end ("play/"), so a phone is offered the app
+   *  (lib/app-link.ts). */
+  links?: readonly { key: string; view: string; feature: string; max: number; crewMode?: string; phone?: string }[];
   /** Crew pages it brings (Crew's side panel and main area show them; its AddonUi `crew.panels` draws each): the switch
    *  each needs, and whether "/?crew=<id>" opens it. */
   crewModes?: readonly { id: string; feature: string; link?: boolean }[];

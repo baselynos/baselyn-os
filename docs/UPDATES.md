@@ -8,6 +8,36 @@ The updater runs as a separate user service so it can restart Baselyn. Save and 
 
 The status file is at `~/.cache/<name>-update.status`. The updater writes its log to `~/.cache/<name>-update.log`. If another machine manages your updates, ask its operator which track you follow.
 
+## Update by itself
+
+An install that pulls its own updates can take each new one without anyone pressing **Update now**. `deploy/template/auto-update.sh` (`test/auto-update.test.ts`) looks for something new on the track chosen in **Settings → Updates** (`--branch` while nothing is chosen there) and, when there is, runs `update.sh` with all its checks: a conflict stops it, and a failed build or restart puts the old version back. It's off until you put it on a timer, as the OS's own user (Linux, systemd):
+
+```ini
+# ~/.config/systemd/user/<name>-auto-update.service
+[Unit]
+Description=Bring <name> up to date by itself
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/<name>-core/deploy/template/auto-update.sh --dir %h/<name>-core --name <name> --data %h/.local/share/<name>
+
+# ~/.config/systemd/user/<name>-auto-update.timer
+[Timer]
+OnCalendar=*:20,50
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Then `systemctl --user enable --now <name>-auto-update.timer` (and `loginctl enable-linger` so it runs while nobody is signed in). `node` and `npm` have to be on that `PATH`.
+
+- **A version that failed or collided isn't tried again by itself**, so a bad build can't take the OS down every half hour. The next version is tried, and so is the same one once the code here has changed (a collision merged by hand). **Update now** always tries.
+- **Is it still looking?** Every look that reached the remote writes `~/.cache/<name>-auto-update.seen` (`at`, `track`, `core`, `result=current|started|held`). Its age is how an operator tells "nothing new" from "stopped looking".
+- **Turn it off:** `systemctl --user disable --now <name>-auto-update.timer`. Updates then wait for **Update now**, as before.
+
 ## Claude Code and Codex come along
 
 After a good OS update, `update.sh` also brings Claude Code and Codex up to date on that machine (`deploy/template/agent-tools.sh`, `test/agent-tools.test.ts`).

@@ -51,6 +51,8 @@ const AST_ALLOWED: readonly AllowEntry[] = [
   { file: "src/lib/demo-api.ts", match: /^(Bruce Works|Official Bruce Works catalog)$/, reason: "official catalog publisher name in demo catalog entries" },
   { file: "server/notify.ts", match: "mailto:notifications@bruceworks.net", reason: "fallback VAPID contact address for Baselyn OS web push" },
 
+  { file: "src/lib/app-link.ts", match: "bruceworks://", reason: "the Baselyn phone app's own link scheme; every installed app answers to it" },
+
   // Instance naming table, stock product migration, and legacy author/chat-note compatibility
   { file: "server/instance.ts", match: /^(Bruce Works OS|BRUCE WORKS OS|Bruce Works|BRUCE WORKS|Bruce|BRUCE)$/, reason: "named() replacement table and stock product-name check" },
   { file: "src/lib/instance.ts", match: "Bruce Works OS", reason: "stock product-name migration check (Baselyn OS)" },

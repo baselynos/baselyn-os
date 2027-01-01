@@ -13,6 +13,7 @@ import { ProjectsProvider, useScope, assetsPath } from "./lib/projects";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { NotifyProvider } from "./lib/notify";
 import { NotifyBanners, NotifyStrip } from "./shell/Notifications";
+import { OpenInApp } from "./shell/OpenInApp";
 import { DocDrawerHost } from "./components/DocDrawer";
 import { OnboardingHost } from "./shell/Onboarding";
 import { uploadTo } from "./lib/upload";
@@ -161,6 +162,7 @@ function Shell() {
         <main className="center">
           {/* the notices' band: outside what the panel covers, so one that comes in while it's open is still seen and reached */}
           <NotifyStrip />
+          <OpenInApp />
           {/* while the panel covers it on a phone, the page behind can't be reached by keyboard or screen reader */}
           <div className="center-body" inert={phone && s.sideOpen ? true : undefined}>
             {!s.bottomMax && <AreaTabs />}

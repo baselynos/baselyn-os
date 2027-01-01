@@ -23,6 +23,7 @@ import { openFolderNoFollow } from "./files.ts";
 import * as instagram from "./instagram.ts";
 import * as library from "./library.ts";
 import { inFolder, type Folder } from "./project-folder.ts";
+import { agentLink } from "./app-link.ts";
 import * as projects from "./projects.ts";
 import * as builds from "./project-builds.ts";
 import type { Project } from "./projects.ts";
@@ -145,7 +146,7 @@ export function osOrigin() {
   const domain = config.allowedHosts.find((host) => DOMAIN.test(host) && !IPV4.test(host));
   return domain ? `https://${domain.toLowerCase()}` : "";
 }
-const linkTo = (p: Project, path: string) => fileLink(osOrigin(), { id: p.id, ref: projects.projectRef(p.path) }, path);
+const linkTo = (p: Project, path: string) => agentLink(fileLink(osOrigin(), { id: p.id, ref: projects.projectRef(p.path) }, path));
 
 // ── Latest ────────────────────────────────────────────────
 const LATEST_DIRS = ["Assets", "Docs", "Web", "Files", "Shared"];
@@ -468,7 +469,7 @@ export async function skillsOf(p: Project) {
   }
   const origin = osOrigin(), ref = projects.projectRef(p.path);
   const checkouts = (await list).map((c) => ({
-    ...c, contributingLink: c.contributing ? ("project" in c.open ? fileLink(origin, { id: p.id, ref }, c.contributing) : workspaceLink(origin, c.open.ws, c.contributing)) : null,
+    ...c, contributingLink: c.contributing ? agentLink("project" in c.open ? fileLink(origin, { id: p.id, ref }, c.contributing) : workspaceLink(origin, c.open.ws, c.contributing)) : null,
   }));
   return { skills: scopeOf(read(), p).skills, repo: repo?.url ?? null, checkouts };
 }

@@ -5,6 +5,7 @@
 // names it has never seen written as other words. Given a line to follow and the names to expect, it writes sentences and
 // spells the names, but now and then it skips most of a clip (2026-12-29: 24 words of 98). So the plain answer says
 // WHAT was said, the other only HOW it is written, and `merge` puts them together: a word is never lost to the second.
+import { stat } from "node:fs/promises";
 import { merge, neat } from "../src/lib/spoken-words.ts";
 import { saidWords } from "./call-ear.ts";
 import { config } from "./config.ts";
@@ -14,6 +15,8 @@ import { peakDb, whisper, WhisperBusy } from "./talk.ts";
 
 /** How long the second answer is waited for, and a tenth of the clip's length more. */
 const NEATER_MS = 4_000;
+/** A clip over this is a long one: about a minute, as the phone records. */
+const LONG_BYTES = 1_000_000;
 /** Whisper follows only the end of a long line: this much always fits. */
 const MOST_NAMES = 400;
 
@@ -48,20 +51,23 @@ export function hintOf(names: string[]): string {
   return `${STYLE}${all.length ? ` Names I use: ${all.join(", ")}.` : ""}`;
 }
 
-/** What was said in a short clip. "" when nobody spoke. `names`: more words to expect, beside this OS's own. `lines`: false
+/** What was said in a clip, all of it within `timeoutMs`. "" when nobody spoke. `names`: more words to expect, beside this OS's own. `lines`: false
  *  leaves "new line" and "new paragraph" as they were said. */
 export async function said(abs: string, timeoutMs: number, { signal, privateUrl, names = [], lines }: { signal?: AbortSignal; privateUrl?: string; names?: string[]; lines?: boolean } = {}) {
-  const heard = await whisper(abs, timeoutMs, signal, privateUrl, "said");
+  const began = Date.now(), long = (await stat(abs)).size > LONG_BYTES, mode = long ? "saidLong" : "said";
+  const heard = await whisper(abs, timeoutMs, signal, privateUrl, mode);
+  const took = Date.now() - began;
   if (!heard.text) return heard;
   // A Whisper that can't skip silence writes "Thank you." for a quiet room.
   if (heard.bare && !saidWords(heard.text, 0) && (await peakDb(abs) ?? 0) < QUIET_DB) return { ...heard, text: "" };
   const as = { lines, language: heard.language };
   // The words are safe by now: how they are written gets a few seconds more, and is done without if it doesn't come. A
   // hint that made it skip words rarely does so twice: the shorter one is tried after it.
-  const until = Date.now() + Math.min(timeoutMs, NEATER_MS + Math.round((heard.duration ?? 0) * 100)), expected = [...ownNames(), ...names];
+  const until = Math.min(began + timeoutMs, Date.now() + NEATER_MS + Math.round((heard.duration ?? 0) * 100)), expected = [...ownNames(), ...names];
   for (const hint of [hintOf(expected), STYLE]) {
     const left = until - Date.now();
-    const other = left < 200 ? "" : await whisper(abs, left, signal, privateUrl, "said", hint).then((d) => d.text, (e) => {
+    // (A long clip takes as long the second time: one that can't be done in time isn't started, Whisper does one at a time.)
+    const other = left < (long ? Math.max(200, took) : 200) ? "" : await whisper(abs, left, signal, privateUrl, mode, hint).then((d) => d.text, (e) => {
       if (e?.name !== "TimeoutError" && e?.name !== "AbortError") console.warn("voice typing: the second pass failed:", e?.name ?? "error");
       return "";
     });

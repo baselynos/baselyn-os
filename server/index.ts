@@ -123,6 +123,8 @@ import * as officeSheetHelper from "./office-sheet-helper.ts"; // the helper pan
 import * as officePdfHelper from "./office-pdf-helper.ts"; // the helper panel in the PDF editor
 import * as officeCac from "./office-cac.ts"; // signing with a CAC on the owner's Mac, through the OS Signer helper (deploy/mac-signer)
 import * as preview from "./preview.ts";
+import { appFor } from "./app-link.ts"; // the links agents are given, and the sign-in page's way into the phone app
+import { askedOf } from "../src/lib/app-link.ts";
 import "./agent-files.ts"; // hourly Skills/Memory/Outputs sync to the NAS agents folder
 import * as schoolRoutes from "./school-routes.ts"; // School (Canvas): its routes and sync loop; the work is in server/school.ts
 import { registerEssays } from "./school-essays-routes.ts"; // School → Essays: private append-only essay drafts + Winston check
@@ -404,9 +406,10 @@ function sendOpened(req: IncomingMessage, res: ServerResponse, file: files.Opene
 /** The pages served whole (the shell, the sign-in page) are framed only by the OS itself: the rule the front door
  *  (deploy/vm/Caddyfile) already sends, for an OS reached on its own port with nothing in front. */
 const OWN_FRAMES = { "content-security-policy": "frame-ancestors 'self'", "x-frame-options": "SAMEORIGIN" };
-function loginPage(res: ServerResponse, failed = false) {
+/** `asked`: what a link asked for before the sign-in ("/?crew=approvals"): kept, gone to after it, and offered in the phone app. */
+function loginPage(res: ServerResponse, failed = false, asked: string | null = null) {
   res.writeHead(failed ? 401 : 200, { "content-type": "text/html; charset=utf-8", ...OWN_FRAMES });
-  res.end(inst.loginHtml(failed));
+  res.end(inst.loginHtml(failed, asked, appFor(asked)));
 }
 
 // After a phone shares into Jot (Android share target): a moment of confirmation, then back into the app on Jot.
@@ -2247,15 +2250,15 @@ const server = createServer(async (req, res) => {
         // this browser in as someone else) is shown the page again, signed in as nobody new
         if (["cross-site", "same-site"].includes(String(req.headers["sec-fetch-site"] ?? ""))) return loginPage(res);
         const form = new URLSearchParams(Buffer.concat(await Array.fromAsync(req as AsyncIterable<Buffer>)).toString());
-        const token = form.get("token") ?? "";
+        const token = form.get("token") ?? "", asked = askedOf(form.get("to"));
         // the owner token, or one of a team space's people: the cookie carries whoever signed in
         if (people.byToken(token)) {
-          res.writeHead(303, { location: "/", "set-cookie": `bwos=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=15552000` });
+          res.writeHead(303, { location: asked ?? "/", "set-cookie": `bwos=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=15552000` });
           return res.end();
         }
-        return loginPage(res, true);
+        return loginPage(res, true, asked);
       }
-      return loginPage(res);
+      return loginPage(res, false, askedOf(url.searchParams.get("to")));
     }
     if (people.authOn() && url.pathname === "/os/logout") {
       // signing out is the person's own click (or the address bar): another site can't send a browser here to do it
@@ -2336,7 +2339,8 @@ const server = createServer(async (req, res) => {
       if (url.pathname === "/os/api/help/file") help.report({ kind: "refused", file: help.fileName(url.searchParams.get("path")), host: String(req.headers.host ?? "").slice(0, 80),
         cookie: /(^|;\s*)bwos=/.test(String(req.headers.cookie ?? "")), range: String(req.headers.range ?? "").slice(0, 40), ua: String(req.headers["user-agent"] ?? "").slice(0, 200) });
       if (people.authOn() && !tokenOk(req) && method === "GET" && !url.pathname.startsWith("/os/api/")) {
-        res.writeHead(303, { location: "/os/login" });
+        const asked = url.pathname === "/" ? askedOf("/" + url.search) : null; // a link: where the sign-in goes on to
+        res.writeHead(303, { location: "/os/login" + (asked ? `?to=${encodeURIComponent(asked)}` : "") });
         return res.end();
       }
       const who = people.personOf(req);

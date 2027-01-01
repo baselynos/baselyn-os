@@ -33,7 +33,7 @@ test("Bruce's own OS (his instance block, stock): Baselyn OS, everything on, no 
   assert.deepEqual(Object.keys(cfg.features).sort(), [...FEATURE_KEYS].sort());
   const defaults = { ...Object.fromEntries(FEATURE_REGISTRY.filter((f) => !ADDON_FEATURES.has(f.id)).map((f) => [f.id, f.default])), family: false, kitchen: false, googleImages: false }; // no Family calendar (so no Kitchen either), no studio.google, no kb: none of them is here
   assert.deepEqual(Object.fromEntries(Object.entries(cfg.features).filter(([k]) => !ADDON_FEATURES.has(k))), defaults, "every feature is at its default: on, except the ones that start off (Calendar, Pages, School, Class signups, Music, Secure Intake), Family, with no Family calendar, and Google images, with no studio.google");
-  assert.deepEqual(FEATURE_REGISTRY.filter((f) => !f.default && !ADDON_FEATURES.has(f.id)).map((f) => f.id), ["calendar", "projectRepoInvites", "projectAi", "securityCheck", "callDesk", "pages", "school", "messages", "chatComplete", "music", "appLine", "desktopLine"]); // messages: off until its owner switches it on
+  assert.deepEqual(FEATURE_REGISTRY.filter((f) => !f.default && !ADDON_FEATURES.has(f.id)).map((f) => f.id), ["calendar", "projectRepoInvites", "projectAi", "securityCheck", "callDesk", "pages", "school", "messages", "chatComplete", "music", "appLine", "appLinks", "desktopLine"]); // messages: off until its owner switches it on
   // Crew → Channels is the standard OS's (every install's), on from the start, and lives inside Crew
   const channels = FEATURE_REGISTRY.find((f) => f.id === "channels");
   assert.deepEqual([channels?.default, channels?.group, channels?.needs, ADDON_FEATURES.has("channels"), cfg.features.channels], [true, "Crew", "crew", false, true]);

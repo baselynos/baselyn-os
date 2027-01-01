@@ -18,7 +18,7 @@ const INVOICE = ["test/finance-card.test.ts", "test/finance-lock.test.ts"];
 const FILES = [...Array.from({ length: 11 }, (_, i) => `test/t${i}.test.ts`), "test/two words é.test.ts"];
 const PRIVATE = "addons/foo/test/x.test.ts";
 
-const clean = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GIT_|BWOS_|BOAT_)/.test(k)));
+const clean = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(GIT_|BWOS_|BOAT_|NODE_TEST_CONTEXT$)/.test(k))); // that last one makes a test run inside a test run do nothing
 function put(file: string, text: string) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); }
 function git(cwd: string, ...args: string[]) {
   const r = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], { cwd, encoding: "utf8", env: clean() });
@@ -198,7 +198,121 @@ test("private add-ons and house files are refused before anything is sent, until
     await place({ "addons/quiet/addon.ts": "// an add-on without tests is private too\n" }, async (p) => assert.match((await check(p, [], online(m))).last, /private add-ons/));
     await place({ "deploy/vm/core-house-only": "deploy/vm/\n" }, async (p) => {
       assert.match((await check(p, [], online(m))).last, /FAILED: .*house files.*BWOS_BOAT_ALLOW_HOUSE=1/);
-      assert.match((await check(p, ["--dry-run"], { BWOS_BOAT_ALLOW_HOUSE: "1" })).out, /privacy: fine to send/);
+      const swaps = join(p.home, ".config/bruce-works-os/boat-swaps");
+      for (const yes of ["BWOS_BOAT_ALLOW_HOUSE", "BWOS_BOAT_ALLOW_PRIVATE"]) {
+        rmSync(swaps, { force: true });
+        assert.match((await check(p, ["--dry-run"], { [yes]: "1" })).out, /privacy: REFUSED: .*real network addresses.*boat-swaps/, "allowed, but there's no list of made-up addresses");
+        assert.match((await check(p, [], { ...online(m), [yes]: "1" })).last, /FAILED: .*boat-swaps.*Nothing was sent/);
+        put(swaps, "192.168.50. = 192.168.70.\n");
+        assert.match((await check(p, ["--dry-run"], { [yes]: "1" })).out, /privacy: fine to send/);
+      }
+    });
+  } finally { m.close(); }
+});
+
+test("real addresses are swapped for made-up ones in what's sent, never in the repo, and one that's left stops it", async () => {
+  const m = await boat();
+  const doc = "The OS is at http://192.168.50.13:3000, the phone door at 192.168.51.100, the edge at 198.51.100.7.\n";
+  const picture = Buffer.from([0x89, 0x50, 0xff, 0x00, 0xfe, 0x80, 0x0a]).toString("latin1");
+  try {
+    await place({ "deploy/vm/core-house-only": "deploy/vm/\n", "deploy/vm/core-leak-patterns": "# house\n192\\.168\\.5[01]\\.\n198\\.51\\.100\\.7\n166457\nhomebox\n",
+      "docs/HOUSE.md": doc, "test/door.ts": "export const OURS = /^192\\.168\\.50\\.13$/, AT = '192.168.50.13';\n" }, async (p) => {
+      writeFileSync(join(p.repo, "picture.bin"), Buffer.from(picture, "latin1")); git(p.repo, "add", "-A"); git(p.repo, "commit", "-qm", "A picture");
+      const swaps = join(p.home, ".config/bruce-works-os/boat-swaps"), env = { ...online(m), BWOS_BOAT_ALLOW_HOUSE: "1" };
+      for (const [list, why] of [["192.168.50. = 192.168.6.\n", /line 1: the made-up one must be as long/], ["# ok\n192.168.50.\n", /line 2: write it as/], ["192. = 193.\n", /line 1: write it as/],
+        ["192.168.50. = 192.168.51.\n192.168.51. = 192.168.52.\n", /a made-up one has a real one in it/],
+        ["192.168.50. = 192.168.70.\n192.168.51. = 192.168.71.\n", /1 kind of real address would still be in what's sent.*Nothing was sent/]] as const) {
+        put(swaps, list);
+        const r = await check(p, [], env);
+        assert.equal(r.status, 1, list); assert.match(r.last, why);
+        assert.doesNotMatch(r.out, /192\.168\.5|198\.51/, "the message never shows the address");
+        assert.doesNotMatch((await check(p, ["--dry-run"], env)).out, /fine to send/);
+      }
+      assert.deepEqual(m.calls, [], "nothing was sent, and no machine was made");
+      put(swaps, "# ours\n192.168.50. = 192.168.70.\n192.168.51. = 192.168.71.\n198.51.100.7 = 203.0.113.44\n192\\.168\\.5[01]\\. = 192\\.168\\.7[01]\\.\n");
+      assert.match((await check(p, ["--dry-run"], env)).out, /privacy: fine to send, with \d+ real addresses and names swapped for made-up ones/);
+      const r = await check(p, ["--shards", "1"], env);
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /\d+ real addresses and names swapped for made-up ones in the copy that's sent/);
+      const tar = join(p.dir, "sent.tar.gz"), to = join(p.dir, "sent");
+      writeFileSync(tar, m.boxes[0].files.get("/tmp/bwos-src.tar.gz")!); mkdirSync(to);
+      assert.equal(spawnSync("tar", ["-xzf", tar, "-C", to], { encoding: "utf8" }).stderr, "", "the packed commit is whole");
+      assert.equal(readFileSync(join(to, "docs/HOUSE.md"), "utf8"), "The OS is at http://192.168.70.13:3000, the phone door at 192.168.71.100, the edge at 203.0.113.44.\n");
+      assert.equal(readFileSync(join(to, "test/door.ts"), "utf8"), "export const OURS = /^192\\.168\\.70\\.13$/, AT = '192.168.70.13';\n", "a pattern and what it looks for stay together");
+      assert.equal(readFileSync(join(to, "picture.bin"), "latin1"), picture, "other files byte for byte");
+      assert.equal(spawnSync("grep", ["-rlE", "192[.\\\\]+168[.\\\\]+5|198[.]51[.]100[.]7", to], { encoding: "utf8" }).stdout, "", "not one real address is left");
+      assert.equal(readFileSync(join(p.repo, "docs/HOUSE.md"), "utf8"), doc, "the repo's own copy keeps the real ones");
+      allDeleted(m);
+    });
+    await place({ "docs/192.168.50.13.md": "x\n" }, async (p) => {
+      put(join(p.home, ".config/bruce-works-os/boat-swaps"), "192.168.50. = 192.168.70.\n");
+      const before = m.calls.length;
+      assert.match((await check(p, [], online(m))).last, /a file's name has a real address or name in it. Nothing was sent/);
+      assert.equal(m.calls.length, before);
+    });
+  } finally { m.close(); }
+});
+
+test("names are swapped, and what the owner keeps home is never sent: its add-on comes off the lists, its tests run here, a portrait goes as a plain picture", async () => {
+  const m = await boat();
+  const lists = (id: string, more = "") => `import keep from "./keep/${id}.ts";\nimport our_money from "./money/${id}.ts"; // ours\n${more}export const ALL = [\n  keep,\n  our_money,\n];\n`;
+  const files = {
+    "addons/client.ts": lists("client", "// our_money is a word here too\n"), "addons/server.ts": lists("server"), "addons/keep/client.ts": "export default 1;\n", "addons/keep/server.ts": "export default 1;\n",
+    "addons/money/client.ts": "export default 'what Marisol earns';\n", "addons/money/server.ts": "export default 2;\n",
+    "addons/money/test/sum.test.ts": 'import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { existsSync } from "node:fs";\ntest("here", () => assert.ok(!existsSync("./broken")));\n',
+    "test/own-data.ts": "// a data folder of its own\n", "docs/HOME.md": "Marisol signs in as marisol.\n", "docs/RUNBOOK.md": "how the house is set up\n", "docs/screens/a.txt": "a\n", "docs/screens/b.txt": "b\n",
+    "public/brand/owner.jpg": "the owner's face", ".gitignore": ".env\nnode_modules\n",
+  };
+  try {
+    await place(files, async (p) => {
+      const own = join(p.home, ".config/bruce-works-os"), env = { ...online(m), BWOS_BOAT_ALLOW_PRIVATE: "1" };
+      put(join(own, "boat-swaps"), "Marisol = Theresa\n".replace("Theresa", "Theresa".slice(0, 7)) + "marisol = theresa\n");
+      for (const [list, why] of [["/etc/passwd\n", /line 1: write a file/], ["# ok\n../x\n", /line 2: write a file/], ["docs/screens/ = plain.jpg\n", /line 1: write a file/], ["public/brand/owner.jpg = nowhere.jpg\n", /line 1: what should go in its place isn't there/]] as const) {
+        put(join(own, "boat-keep-home"), list);
+        assert.match((await check(p, [], env)).last, why);
+        assert.doesNotMatch((await check(p, ["--dry-run"], env)).out, /fine to send/);
+      }
+      assert.deepEqual(m.calls, [], "a list that can't be read sends nothing");
+      put(join(own, "plain.jpg"), "plain");
+      put(join(own, "boat-keep-home"), "# ours\naddons/money/\ndocs/RUNBOOK.md\ndocs/screens/\npublic/brand/owner.jpg = plain.jpg\ndocs/not-in-this-one.md\n");
+      const dry = (await check(p, ["--dry-run"], env)).out;
+      assert.match(dry, /fine to send, with 2 real addresses and names swapped for made-up ones and 7 files kept home or swapped for a plain one/);
+      assert.match(dry, /left out there: .*addons\/money\/test\/sum\.test\.ts/);
+
+      const passed = join(p.dir, "passed");
+      let r = await check(p, ["--shards", "2", "--from-check-suite", "--passed-out", passed], env);
+      assert.equal(r.status, 1, "a test that stays home and can't run here isn't a pass");
+      assert.match(r.out, /NOT run: addons\/money\/test\/sum\.test\.ts/);
+      assert.ok(!lines(passed).includes("addons/money/test/sum.test.ts"));
+      mkdirSync(join(p.repo, "node_modules"));
+      r = await check(p, ["--shards", "1", "--from-check-suite", "--passed-out", passed], env);
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /passed here: addons\/money\/test\/sum\.test\.ts/);
+      assert.ok(lines(passed).includes("addons/money/test/sum.test.ts"));
+      assert.ok(!m.boxes.flatMap(listOf).some((f) => f.startsWith("addons/money/")));
+
+      const tar = join(p.dir, "sent.tar.gz"), to = join(p.dir, "sent");
+      writeFileSync(tar, m.boxes.at(-1)!.files.get("/tmp/bwos-src.tar.gz")!); mkdirSync(to);
+      assert.equal(spawnSync("tar", ["-xzf", tar, "-C", to], { encoding: "utf8" }).stderr, "");
+      for (const f of ["addons/money", "docs/RUNBOOK.md", "docs/screens"]) assert.ok(!existsSync(join(to, f)), f);
+      assert.equal(readFileSync(join(to, "addons/client.ts"), "utf8"), 'import keep from "./keep/client.ts";\n// our_money is a word here too\nexport const ALL = [\n  keep,\n];\n');
+      assert.equal(readFileSync(join(to, "addons/server.ts"), "utf8"), 'import keep from "./keep/server.ts";\nexport const ALL = [\n  keep,\n];\n');
+      assert.equal(readFileSync(join(to, "public/brand/owner.jpg"), "utf8"), "plain");
+      assert.equal(readFileSync(join(to, "docs/HOME.md"), "utf8"), "Theresa signs in as theresa.\n");
+      assert.equal(spawnSync("grep", ["-rli", "marisol", to], { encoding: "utf8" }).stdout, "");
+      assert.equal(git(p.repo, "status", "--porcelain"), "", "the repo itself is as it was");
+      assert.match(readFileSync(join(p.repo, "addons/client.ts"), "utf8"), /our_money/);
+
+      // another commit than the one in this folder: this folder's code would be the wrong one to run
+      const old = git(p.repo, "rev-parse", "HEAD");
+      put(join(p.repo, "docs/HOME.md"), "newer\n"); git(p.repo, "add", "-A"); git(p.repo, "commit", "-qm", "Newer");
+      r = await check(p, ["--shards", "1", "--sha", old], env);
+      assert.match(r.last, /NOT run: test\/finance-card\.test\.ts test\/finance-lock\.test\.ts addons\/money\/test\/sum\.test\.ts/);
+      put(join(p.repo, "broken"), ""); git(p.repo, "add", "-A"); git(p.repo, "commit", "-qm", "Broken");
+      r = await check(p, ["--shards", "1", "--from-check-suite"], env);
+      assert.equal(r.status, 1, "one that fails here fails the run");
+      assert.match(r.out, /FAILED here, twice: addons\/money\/test\/sum\.test\.ts/);
+      allDeleted(m);
     });
   } finally { m.close(); }
 });
@@ -225,6 +339,7 @@ test("a good run: each file once, only the commit sent, the key only to the API,
       const { ci, type, ttlSeconds, from, noEnv } = b.asked;
       assert.deepEqual({ ci, type, ttlSeconds, from, noEnv }, { ci: true, type: "small", ttlSeconds: 3600, from: "ready-made", noEnv: true });
       assert.equal(b.env.BOAT_COUNT, String(listOf(b).length));
+      assert.equal(b.env.TZ, Intl.DateTimeFormat().resolvedOptions().timeZone, "the clock of whoever asks");
     }
     assert.equal(m.boxes.filter((b) => b.env.BOAT_TYPECHECK).length, 1, "one typecheck is enough");
     const uploads = m.calls.filter((c) => c.path.startsWith("/signed/"));

@@ -136,6 +136,28 @@ test("when the second pass fails or is slow, the words still come", async (t) =>
   assert.ok(Date.now() - at < 1_300, String(Date.now() - at));
 });
 
+test("a long clip is asked about in pieces both times, and the whole of it stays within its time", async () => {
+  const long = join(box.dir, "long.m4a");
+  writeFileSync(long, Buffer.alloc(1_000_001));
+  answer = (o) => o.prompt ? { text: "Tell Marisol I'll call at four." } : { text: "tell mary soul i'll call at four", duration: 900 };
+  assert.equal((await said(long, 20_000)).text, "Tell Marisol I'll call at four.");
+  assert.deepEqual(asked.map(o => [o.vad, o.batch_size, !!o.prompt]), [["true", "4", false], ["true", "4", true]]);
+  // The first took more than half the time: a second as long would not make it, so it isn't started.
+  asked = [];
+  answer = () => ({ wait: 700, text: "tell mary soul i'll call at four", duration: 900 });
+  const at = Date.now();
+  assert.equal((await said(long, 1_200)).text, "Tell mary soul i'll call at four".replace(" i'll", " I'll"));
+  assert.equal(asked.length, 1);
+  assert.ok(Date.now() - at < 1_150, String(Date.now() - at));
+  // A second answer that was started and runs late is let go at the same end, not given the whole time again.
+  asked = [];
+  answer = (o) => ({ wait: o.prompt ? 3_000 : 300, text: "call the shop", duration: 900 });
+  const from = Date.now();
+  assert.equal((await said(long, 1_000)).text, "Call the shop");
+  assert.equal(asked.length, 2);
+  assert.ok(Date.now() - from < 1_500, String(Date.now() - from));
+});
+
 test("a refusal that repeats what was said gets a plain message, and nothing of it is logged", async (t) => {
   const { sorry } = await import("../server/spoken.ts"), warned = t.mock.method(console, "warn", () => {});
   answer = () => ({ status: 503, detail: "failed after: the gate code is made up" }) as any;

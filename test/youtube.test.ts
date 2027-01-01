@@ -375,7 +375,8 @@ test("one download at a time: the next waits in the queue, Cancel kills the runn
   const gone = await settled(slow.id);
   assert.equal(gone.state, "canceled");
   await until(async () => dead(pid), (x) => x, 8000);
-  assert.deepEqual(readdirSync(join(box.library, "YouTube")).filter((n) => n.startsWith(".yt-")), [], "its staging folder is removed");
+  // (it says canceled a moment before its folder is gone)
+  await until(async () => readdirSync(join(box.library, "YouTube")).filter((n) => n.startsWith(".yt-") && n !== `.yt-${next.id}`), (left) => left.length === 0, 8000);
   const n = await settled(next.id);
   assert.equal(n.state, "done", n.error);
   assert.equal(argvFor("afterRst016", "probe").length, 0, "the canceled one never ran");

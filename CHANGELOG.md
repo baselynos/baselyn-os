@@ -2,6 +2,11 @@
 
 Plain-English notes for each OS Core update. Newest releases appear first.
 
+## 2027-01-01 — A Link You Tap on Your Phone Opens in the App
+- Tap a link to your OS on your phone and land in the browser? There's now an **Open in Baselyn** button, on the sign-in page too. One tap and you're on the same thing in the app: a chat, an approval, a project.
+- Signing in from a link takes you to what you tapped. Before, it dropped you on the front page.
+- **App Links** (Settings → Features) skips the browser: links your agents send open the app by themselves, from any app on your phone. It starts off, because it needs the next version of the Baselyn app. On a computer those links go on to your OS.
+
 ## 2026-12-31 — See if You're on Stable or Nightly
 - A small badge beside the OS's name says **Stable** or **Nightly**, all the time. Click it to open **Settings → Updates**.
 - **Updates** has a map of both now: the day of each one's newest version, how far apart they are, and a pin that says **You Are Here**.

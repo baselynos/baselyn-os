@@ -2494,6 +2494,7 @@ dialog.lightbox.mv-top::backdrop { background: transparent; }
   .nb-strip.open .nb-body { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
 }
 .nb-strip .nb-banner > .icon-btn { margin: 0 4px 0 0; }
+.nb-strip .nb-banner > .btn { flex: none; margin: 6px 4px 6px 0; padding: 0 12px; } /* (shell/OpenInApp.tsx) */
 .nb-more-cell { flex: none; align-self: flex-start; height: var(--nb-row, 40px); max-height: 100%; display: flex; align-items: center; padding-right: 8px; background: var(--bg-2); }
 .nb-more { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-2); font: 600 12px/1 var(--label-font); letter-spacing: calc(0.8px * var(--label-spacing)); text-transform: var(--label-case); white-space: nowrap; }
 .nb-more:hover { color: var(--text); background: var(--bg-4); }

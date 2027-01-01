@@ -282,11 +282,11 @@ export async function launch(bin: string, args: string[] = []) {
       /** A touch screen and nothing else, as an iPad is: touch events, no hover and a coarse pointer for media queries,
        *  and the browser's own name with iPadOS's platform (Macintosh with a touch screen, as iPad Safari says), so the
        *  page takes it for an iPad on any machine (the small-iPad fit only applies to one, src/lib/ipad-fit.ts; Chrome on
-       *  a Mac already says Macintosh, on Linux it didn't). */
-      async touchOnly() {
+       *  a Mac already says Macintosh, on Linux it didn't). `system`: what it says it runs on instead, for a phone. */
+      async touchOnly(system = "Macintosh; Intel Mac OS X 10_15_7") {
         await on("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
         const { userAgent } = await send("Browser.getVersion");
-        await on("Emulation.setUserAgentOverride", { userAgent: String(userAgent).replace(/\([^)]*\)/, "(Macintosh; Intel Mac OS X 10_15_7)") });
+        await on("Emulation.setUserAgentOverride", { userAgent: String(userAgent).replace(/\([^)]*\)/, `(${system})`) });
         await on("Emulation.setEmulatedMedia", { features: [{ name: "hover", value: "none" }, { name: "any-hover", value: "none" }, { name: "pointer", value: "coarse" }, { name: "any-pointer", value: "coarse" }] });
       },
       /** A finger's tap on the middle of what an expression finds. It waits for the page's own fonts first (5 s at most):
@@ -376,5 +376,5 @@ export async function launch(bin: string, args: string[] = []) {
     ws.terminate();
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  return { newPage, close, pid: proc.pid, downloads };
+  return { newPage, close, send, pid: proc.pid, downloads };
 }

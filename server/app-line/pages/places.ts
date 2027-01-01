@@ -38,6 +38,7 @@ export const NOT_PLACES: Partial<Record<FeatureKey, string>> = {
   notifications: "the bell and push settings",
   spaces: "the OS's title-bar picker",
   appLine: "the phone connection itself",
+  appLinks: "how a link opens on a phone",
   desktopLine: "a connection for agents, with no screen",
   demo: "a switch for recordings",
 };

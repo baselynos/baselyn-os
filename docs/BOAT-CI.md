@@ -60,9 +60,32 @@ Everything git tracks in the commit, packed with `git archive`, and nothing else
 Two kinds of commit are refused before anything is sent:
 
 - **Private add-ons.** A commit with any folder under `addons/` is somebody's own OS, not the core. Check it on your own machines, or set `BWOS_BOAT_ALLOW_PRIVATE=1`.
-- **House files.** A commit with `deploy/vm/core-house-only` is the maker's own repo. It has no private add-ons, but it does have the files that list keeps out of the public release, such as home network addresses and family pages. Set `BWOS_BOAT_ALLOW_HOUSE=1` if you're fine with sending those.
+- **House files.** A commit with `deploy/vm/core-house-only` is the maker's own repo. It has no private add-ons, but it does have the files that list keeps out of the public release, such as family pages. Set `BWOS_BOAT_ALLOW_HOUSE=1` if you're fine with sending those.
 
 A list given with `--files-from` doesn't change this: the whole commit is sent whatever is run.
+
+**Real network addresses and names are swapped for made-up ones before the commit is sent.** List yours in `~/.config/bruce-works-os/boat-swaps`, one `real = made-up` per line, each side the same length:
+
+```
+# my network
+192.168.50. = 192.168.70.
+198.51.100.7 = 203.0.113.44
+# my family
+Marisol = Theresa
+marisol = theresa
+```
+
+The swap is made in the packed copy only, in every file, docs and tests alike. Your repo doesn't change. The list stays on your computer: never commit it. A commit with `deploy/vm/core-house-only` isn't sent without the list, nor when an address from `deploy/vm/core-leak-patterns` is still in the copy. In new docs and tests, write made-up addresses (`192.168.50.x`) to begin with.
+
+**What should never go at all stays home.** List it in `~/.config/bruce-works-os/boat-keep-home`, a file or a folder ending in `/` per line. With ` = <file>` a stand-in goes in its place, such as a plain picture for a portrait (a file beside the list, or a full path):
+
+```
+addons/our-money/
+docs/FAMILY.md
+public/brand/owner.jpg = plain.jpg
+```
+
+An add-on on the list comes off the add-on lists in the copy, so the rest still builds, and its tests run on your computer as part of the same check. That needs this folder to be on the commit being checked, with its packages installed; otherwise the check says which files were NOT run.
 
 boat.dev runs its machines in Europe. It says it erases a deleted machine's files in the background, aims to keep command output for 24 hours, and keeps billing and machine records longer. Their page: [data retention](https://docs.boat.dev/data-retention).
 

@@ -10,9 +10,17 @@ test("a page that crashes says so at once, and the browser's other pages go on",
   if ("why" in chrome) return;
   const browser = await launch(chrome.bin!);
   try {
-    const page = await browser.newPage(), other = await browser.newPage();
+    const other = await browser.newPage(), page = await browser.newPage();
+    // The page's own program is the one that works while the page does. It is stopped the way Linux stops one when memory
+    // runs out. Chrome's own address for a crash leaves a crash report to the machine first, and GitHub's
+    // machines take over a minute to save one before the page counts as gone (2027-01-01).
+    const programs = async () => new Map<number, number>((await browser.send("SystemInfo.getProcessInfo")).processInfo.filter((p: any) => p.type === "renderer").map((p: any) => [p.id, p.cpuTime]));
+    const before = await programs();
+    await page.eval("{ const t = performance.now(); while (performance.now() - t < 600); }");
+    const [pid, worked] = [...(await programs())].map(([id, cpu]): [number, number] => [id, cpu - (before.get(id) ?? 0)]).sort((a, b) => b[1] - a[1])[0];
+    assert.ok(worked > 0.2, `the page's program is the one that worked (${worked} s)`);
     const began = Date.now(), waiting = assert.rejects(page.eval("new Promise(() => {})"), /the page crashed/, "what it was already asked");
-    await page.goto("chrome://crash").catch(() => {}); // (Chrome's own address for it; it answers "aborted", then the page is gone)
+    process.kill(pid, "SIGKILL");
     await waiting;
     await assert.rejects(page.eval("1 + 1"), /the page crashed/, "and whatever it is asked next");
     assert.ok(Date.now() - began < 15_000, "at once, not at a time limit");

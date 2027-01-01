@@ -69,7 +69,7 @@ test("the registry: defaults, the config's choices, the saved ones over them, lo
   assert.equal(new Set(FEATURE_KEYS).size, FEATURE_KEYS.length, "ids are unique");
   assert.ok(FEATURE_REGISTRY.every((f) => !f.needs || FEATURE_KEYS.includes(f.needs)), "a parent is always a registered area");
   assert.deepEqual(resolveFeatures(), DEFAULTS, "nothing configured: every switch is at its default");
-  assert.deepEqual(coreOnly(FEATURE_REGISTRY.filter((f) => !f.default).map((f) => f.id)), ["calendar", "projectRepoInvites", "projectAi", "securityCheck", "callDesk", "pages", "school", "messages", "chatComplete", "music", "appLine", "desktopLine"], "everything is on unless it says otherwise");
+  assert.deepEqual(coreOnly(FEATURE_REGISTRY.filter((f) => !f.default).map((f) => f.id)), ["calendar", "projectRepoInvites", "projectAi", "securityCheck", "callDesk", "pages", "school", "messages", "chatComplete", "music", "appLine", "appLinks", "desktopLine"], "everything is on unless it says otherwise");
   assert.deepEqual(resolveFeatures({ nonsense: false, finance: "no" }), DEFAULTS, "unknown keys and non-booleans are ignored");
   assert.equal(resolveFeatures({ school: true }).school, true, "a config switches on what starts off");
 
@@ -136,6 +136,8 @@ test("every switch, live: its routes go 200 → 404 → 200 and its loops stop a
     if (ABSENT_HERE.includes(f.id)) { assert.equal((await api.put("/os/api/features", { [f.id]: true })).status, 409, `${f.id} can't be switched on here`); continue; }
     const path = ROUTE[f.id];
     if (!f.default) { // an area that starts off: the same walk the other way round (404 → 200 → 404)
+      const parent = FEATURE_REGISTRY.find((p) => p.id === f.needs && !p.default); // one inside an area that starts off too: that one first
+      if (parent) await flip({ [parent.id]: true });
       if (path) assert.ok(gone(await api.get(path)), `${f.id}: ${path} is 404 until it's switched on`);
       const on = await flip({ [f.id]: true });
       assert.deepEqual([on.features[f.id], on.settings[f.id]], [true, true]);
@@ -146,6 +148,7 @@ test("every switch, live: its routes go 200 → 404 → 200 and its loops stop a
       assert.equal(off.features[f.id], false);
       if (path) assert.ok(gone(await api.get(path)), `${f.id}: ${path} is gone again`);
       assert.deepEqual(await loops(), ALL_LOOPS, `${f.id}: its loops stop`);
+      if (parent) await flip({ [parent.id]: false });
       continue;
     }
     if (path) assert.ok(!gone(await api.get(path)), `${f.id}: ${path} answers while it's on`);

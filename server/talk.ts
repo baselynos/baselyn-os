@@ -182,8 +182,10 @@ async function transcribe(id: string) {
 
 export const WHISPER_TIMEOUT = 45 * 60_000;
 // A recording: timed, silence skipped, in pieces. Something just said (server/spoken.ts): silence skipped, or Whisper
-// hears a "Thank you." in it.
-const WHISPER_FIELDS = { recording: { segments: "true", vad: "true", batch_size: "4" }, said: { vad: "true" } };
+// hears a "Thank you." in it. More than about a minute of it goes in pieces too: in one go a long one is slow, and now and
+// then a sentence comes back twice (2026-12-31: 2 minutes took 27 s in one go and 5 s in pieces; 15 minutes, 30 s in pieces
+// and no answer in 110 s without).
+const WHISPER_FIELDS = { recording: { segments: "true", vad: "true", batch_size: "4" }, said: { vad: "true" }, saidLong: { vad: "true", batch_size: "4" } };
 
 /** `bare`: this Whisper took none of the extra fields, so silence was not skipped either. */
 type Heard = { text: string; language?: string; duration?: number; model?: string; device?: string; bare?: boolean };

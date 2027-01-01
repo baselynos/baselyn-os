@@ -662,7 +662,8 @@ const handlers: Handlers = {
     // A retry uploads a fresh copy. Do not retain this one if recognition fails.
     try {
       audioFormat(file.abs);
-      const { text } = await typeSpoken(file.abs, 60_000, s.signal);
+      // (The phone's line waits 65 s for the answer, and cleaning the words up takes up to 6.)
+      const { text } = await typeSpoken(file.abs, 58_000, s.signal);
       s.signal.throwIfAborted();
       return { text: redact(text) };
     } finally {

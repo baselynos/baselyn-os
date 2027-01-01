@@ -32,7 +32,7 @@ const TZ = config.jot?.timezone || "America/Los_Angeles";
 
 const COLS = ["day", "machine", "tool", "agent", "model", "billed_via", "input", "cache_read", "cache_write", "output", "total_tokens", "api_usd_low", "api_usd_high", "priced_by", "updated_at"] as const;
 const OR_COLS = ["day", "account_usage_usd", "credits_usd", "read_at"] as const;
-const PLAN_COLS = ["month", "plan", "amount_usd", "source", "updated_at"] as const;
+const PLAN_COLS = ["month", "plan", "amount_usd", "source", "updated_at", "plan_id"] as const;
 const FIELDS = ["input", "cache_read", "cache_write", "output"] as const;
 const RATE_COLS = ["model", "catalog_id", "priced_by", "from_day", "last_seen_day", ...FIELDS, ...FIELDS.map((f) => `${f}_high`)] as const;
 type Field = (typeof FIELDS)[number];
@@ -214,8 +214,9 @@ async function writePlans(rows: Record<string, string>[], created: boolean) {
   await readme();
 }
 
-/** This month's line from the monthly plans as they stand now. A month the owner entered by hand stays his. */
-export function recordPlans(plans: { name: string; kind: string; amount: number }[]) {
+/** This month's line from the monthly plans as they stand now. A month the owner entered by hand stays his. A line is its
+ *  plan's by id, so a plan given a new name keeps its one line (by name alone, the old and the new name both counted). */
+export function recordPlans(plans: { id?: string; name: string; kind: string; amount: number }[]) {
   if (!DIR) return Promise.resolve(false);
   return queued(async () => {
     if (!(await nas())) return false;
@@ -223,12 +224,18 @@ export function recordPlans(plans: { name: string; kind: string; amount: number 
     const had = await readRows(planFile()), rows = had ?? [];
     if (rows.some((r) => r.month === month && r.source === "owner")) return true;
     const mine = plans.filter((p) => p.kind === "monthly" && p.amount > 0);
+    const ids = new Set(plans.flatMap((p) => p.id ?? [])), free = new Set(rows.filter((r) => r.month === month));
+    const take = (is: (r: Record<string, string>) => boolean) => { const r = [...free].find(is); if (r) free.delete(r); return r; };
+    // Every plan finds its own line before any takes one by name: a line with no id yet, or one whose plan was taken off.
+    const own = mine.map((p) => take((r) => !!p.id && r.plan_id === p.id));
+    const lines = mine.map((p, i) => own[i] ?? take((r) => r.plan === p.name && !ids.has(r.plan_id)));
     let changed = false;
-    for (const p of mine) {
-      const old = rows.find((r) => r.month === month && r.plan === p.name);
-      if (old?.amount_usd === money(p.amount)) continue;
-      if (old) Object.assign(old, { amount_usd: money(p.amount), source: "plans", updated_at: at });
-      else rows.push({ month, plan: p.name, amount_usd: money(p.amount), source: "plans", updated_at: at });
+    for (const [i, p] of mine.entries()) {
+      const old = lines[i], now = { plan: p.name, amount_usd: money(p.amount), plan_id: p.id ?? old?.plan_id ?? "" };
+      const same = old?.plan === now.plan && old.amount_usd === now.amount_usd;
+      if (same && (old.plan_id ?? "") === now.plan_id) continue;
+      if (old) Object.assign(old, now, same ? {} : { source: "plans", updated_at: at });
+      else rows.push({ month, ...now, source: "plans", updated_at: at });
       changed = true;
     }
     if (changed) { await writePlans(rows, !had); await load(); }
@@ -401,7 +408,8 @@ Every day's AI use, kept for good. Baselyn OS writes these files on the Mira VM 
   rates seen.
 - \`plan-history__bwos.csv\`: what each monthly plan cost, month by month. \`source\` is \`plans\` for a month taken
   from Crew → AI Usage → Your plans (this month follows them), \`owner\` for a month entered by hand (All time → Edit
-  plan history), which nothing else changes.
+  plan history), which nothing else changes. \`plan_id\` tells a plan apart from its name, so a new name isn't a second
+  plan; it's blank for months entered by hand and for older months.
 
 Open them in Numbers or Excel. Don't edit them: the OS rewrites them. NAS snapshots keep older versions.
 
@@ -448,7 +456,8 @@ Every day's AI use, kept for good. ${config.instance.product} writes these files
   used. A price change starts a new row.
 - \`plan-history__bwos.csv\`: what each monthly plan cost, month by month. \`source\` is \`plans\` for a month taken
   from Crew → AI Usage → Your plans (this month follows them), \`owner\` for a month entered by hand (All time → Edit
-  plan history), which nothing else changes.
+  plan history), which nothing else changes. \`plan_id\` tells a plan apart from its name, so a new name isn't a second
+  plan; it's blank for months entered by hand and for older months.
 
 Open them in Numbers or Excel. Don't edit them: the OS rewrites them.
 
