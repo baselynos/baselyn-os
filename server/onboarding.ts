@@ -549,7 +549,7 @@ export async function complete(input: unknown): Promise<
     if (!features.on("messages")) features.set({messages:true});
     const messages = await import("./messages.ts");
     if (mode !== "local") {
-      await messages.configureNetwork({mode,handle:messaging?.handle,offlineSearch:messaging?.offlineSearch === true,presence:false,lastSeen:false});
+      await messages.configureNetwork({mode,handle:messaging?.handle,offlineSearch:messaging?.offlineSearch === true,presence:false,lastSeen:false,joinCode:messaging?.joinCode});
     }
     messages.overview(); // generate the local identity without contacting a service
   }

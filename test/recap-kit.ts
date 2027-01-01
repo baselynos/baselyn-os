@@ -16,15 +16,15 @@ export function agentDb(file: string) {
   const db = new DatabaseSync(file);
   db.exec(`pragma journal_mode = wal;
     create table if not exists sessions (id text primary key, source text not null, title text, started_at real not null, last_activity_at real, message_count integer default 0,
-      parent_session_id text, end_reason text, ended_at real, user_id text, chat_type text, chat_id text, thread_id text);
+      parent_session_id text, end_reason text, ended_at real, user_id text, chat_type text, chat_id text, thread_id text, session_key text);
     create table if not exists messages (id integer primary key autoincrement, session_id text not null, role text not null, content text, tool_calls text,
       tool_call_id text, tool_name text, timestamp real not null, codex_message_items text, active integer not null default 1, compacted integer not null default 0, display_kind text, platform_message_id text);`);
   const put = db.prepare("insert into messages (session_id, role, content, tool_calls, tool_call_id, tool_name, timestamp, display_kind, platform_message_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   let calls = 0;
   const kit = {
     db,
-    chat: (id: string, at: number, source = "api_server", parent: string | null = null, o: { user?: string; type?: string; room?: string } = {}) => {
-      db.prepare("insert into sessions (id, source, started_at, last_activity_at, parent_session_id, user_id, chat_type, chat_id) values (?, ?, ?, ?, ?, ?, ?, ?)").run(id, source, at, at, parent, o.user ?? null, o.type ?? null, o.room ?? null);
+    chat: (id: string, at: number, source = "api_server", parent: string | null = null, o: { user?: string; type?: string; room?: string; key?: string } = {}) => {
+      db.prepare("insert into sessions (id, source, started_at, last_activity_at, parent_session_id, user_id, chat_type, chat_id, session_key) values (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, source, at, at, parent, o.user ?? null, o.type ?? null, o.room ?? null, o.key ?? null);
       return id;
     },
     /** Hermes makes room: `from` is over, and `id` carries it on. */

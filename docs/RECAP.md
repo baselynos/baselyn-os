@@ -20,11 +20,14 @@ or a video of it to share. The phone's app shows the same thing.
   can't turn up on a shared screen, because nothing off the list is looked for. To add a word: put it on the list with
   its mark and its line, and say how it's spelled in `server/recap-words.ts`.
 - `server/recap-words.ts` decides what a person typed. Schedules, hand-offs and notes the system puts in a chat are not
-  messages; what's wrapped around a message (a reply, a file's name, a channel's name tag) comes off first. What it can't
-  tell apart is a script that asks an agent one thing in a terminal: that counts as somebody typing there.
+  messages; what's wrapped around a message (a reply, a file's name, a channel's name tag) comes off first. Older lines
+  Hermes puts above a message (`[Context around the replied-to message]`, `[Recent channel messages]`) are cut off at
+  `[New message]`, names and all. A terminal chat with one question in it is a script's or another agent's, so it isn't
+  counted: better one of the owner's short.
 - `server/recap-people.ts` decides which of the people who write to the agents is the owner. In a chat app it's the
   account that goes by the owner's name (Settings), whatever else it has been called since. With nobody by that name, it's
-  the only account that writes to the agents privately. When neither settles it, that app is left out: better a message
+  the only account that writes to the agents privately, or the only one ever seen there. A chat whose key ends with an
+  account's id is that person's alone, so nothing in it needs a name. When neither settles it, that app is left out: better a message
   short than somebody else's in it. So is a message in a shared chat with nothing to say whose it is (one sent while the agent was busy says which account it
   came from since September 2026; before that it said nothing). Everything is counted
   by person (`tally`), and once a count is done the thread puts the owner's numbers aside (`settled`). The OS reads only

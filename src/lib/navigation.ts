@@ -9,15 +9,9 @@ export function homeFirstAlphabeticalNav<T extends { id: string; label: string }
   return [...rows.filter((row) => row.id === "command"), ...alphabeticalNav(rows.filter((row) => row.id !== "command"))];
 }
 
-// Seed only missing destinations; saved top/bottom placement and hidden choices win.
-export function workspaceNav<T extends string>(top:T[], bottom:T[], hidden:T[], enabled:readonly T[]) {
-  const present = new Set([...top, ...bottom, ...hidden]);
-  const missing = enabled.filter(id => !present.has(id));
-  if (!missing.length) return {top, bottom};
-  const group = top.includes('files' as T) ? 'top' : bottom.includes('files' as T) ? 'bottom' : 'top';
-  const items = group === 'top' ? top : bottom;
-  const at = items.indexOf('files' as T);
-  const next = [...items];
-  next.splice(at < 0 ? next.length : at + 1, 0, ...missing);
-  return group === 'top' ? {top:next, bottom} : {top, bottom:next};
+/** A bar saved before a view came along gets it right after the one it belongs beside. Anywhere the owner already has it wins. */
+export function seedAfter<T extends string>(bar: { top: T[]; bottom: T[] }, ids: readonly T[], beside: T): { top: T[]; bottom: T[] } {
+  const fresh = ids.filter((id) => !bar.top.includes(id) && !bar.bottom.includes(id));
+  const row = bar.bottom.includes(beside) && !bar.top.includes(beside) ? "bottom" : "top", at = bar[row].indexOf(beside);
+  return fresh.length ? { ...bar, [row]: bar[row].toSpliced(at < 0 ? bar[row].length : at + 1, 0, ...fresh) } : bar;
 }

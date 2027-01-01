@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openMenu, openMenuFrom, useMenuOpen, useTouchInput, type MenuItem } from "../components/ContextMenu";
 import { CalendarPopover } from "./Calendar";
-import { CalendarNavIcon } from "./CalendarNavIcon";
+import { TodayIcon } from "./TodayIcon";
 import { LOOK } from "../lib/layout";
 import {
   Aperture, ArrowLeft, BookOpenText, Bot, Brain, Clapperboard, FolderTree, Landmark, LayoutDashboard, Sun, Moon, Library, Search, Settings2, SquareTerminal, X,
@@ -13,6 +13,7 @@ import { needsNow, useSchool } from "../lib/school-data";
 import { useMessagesUnread } from "../lib/messages-data";
 import { SpotifyBar } from "./SpotifyBar";
 import { NotifyBell } from "./Notifications";
+import { TrackBadge } from "./TrackBadge";
 import { UpdatePill } from "./UpdatePill";
 import { ProjectPicker } from "./ProjectPicker";
 import { SpacePicker } from "./SpacePicker";
@@ -22,7 +23,7 @@ import { Logo } from "../components/Logo";
 import { Button, IconButton, Menu } from "../components/ui";
 import { useStripFade } from "../components/strip-fade";
 import { logoutUrl } from "../lib/api";
-import { useStore, rosterMode, navGroups, navItems, backTo, DEFAULT_PREFS, type Tab, type ViewId } from "../lib/store";
+import { useStore, rosterMode, navGroups, navItems, backTo, DEFAULT_PREFS, type Prefs, type Tab, type ViewId } from "../lib/store";
 import { useData } from "../lib/data";
 import { usePhone } from "../lib/viewport";
 import { openApprovals, openAsks, openNewProject, openSecrets } from "../lib/go-to";
@@ -35,7 +36,7 @@ const ADDON_STATUS = ADDON_UIS.flatMap((u) => (u.Status ? [u.Status] : [])); // 
 const ADDON_LIVE = ADDON_UIS.flatMap((u) => (u.Live ? [u.Live] : [])); // what an add-on has running now, in the title bar
 
 const CORE_VIEW_ICON: Record<CoreViewId, LucideIcon> = {
-  command: LayoutDashboard, calendar: CalendarNavIcon, projects: ProjectsIcon, jot: NotebookPen, memory: Brain, agents: Bot, content: Clapperboard,
+  command: LayoutDashboard, calendar: TodayIcon, projects: ProjectsIcon, jot: NotebookPen, memory: Brain, agents: Bot, content: Clapperboard,
   studio: Aperture, library: Library, files: FolderTree, office: FilePenLine, finance: Landmark, browser: Globe, vault: KeyRound, settings: Settings2, school: GraduationCap, pages: BookOpenText, music: Music, family: CalendarHeart, help: CircleHelp, messages: MessagesSquare,
 };
 // an add-on's views and tabs bring their own icons (addons/ui.ts)
@@ -50,17 +51,13 @@ function Clock() {
   const [now, setNow] = useState(() => new Date());
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const update = () => {
-      clearTimeout(timer);
-      const date = new Date();
-      setNow(date);
-      timer = setTimeout(update, 60_000 - (date.getTime() % 60_000));
-    };
-    update();
-    document.addEventListener("visibilitychange", update);
-    window.addEventListener("focus", update);
-    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); window.removeEventListener("focus", update); };
+    const show = () => setNow(new Date());
+    let next = 0;
+    const onTheMinute = () => { next = window.setTimeout(() => { show(); onTheMinute(); }, 60_000 - (Date.now() % 60_000)); };
+    onTheMinute();
+    const back = ["focus", "pageshow"] as const; // a laptop that slept: right at once
+    for (const e of back) addEventListener(e, show);
+    return () => { clearTimeout(next); for (const e of back) removeEventListener(e, show); };
   }, []);
   return (
     <span className="tb-clock-wrap">
@@ -77,15 +74,24 @@ function Clock() {
 const calendarHint = () => { const parts = [has("family") && "family and work events", has("school") && "assignments", has("content") && "ship dates", has("finance") && "bills", ...ADDON_UIS.flatMap((u) => (u.calendar?.hint && u.calendar.on() ? [u.calendar.hint] : []))].filter(Boolean); return `Calendar${parts.length ? `: ${parts.join(", ")}` : has("jot") ? ": reminders" : ""}`; };
 const searchHint = () => `Search ${[has("crew") && "agents", ...ADDON_UIS.flatMap((u) => { const w = u.palette?.search?.(); return w ? [w] : []; }), has("content") && "videos", "files"].filter(Boolean).join(", ")}…`;
 
+/** The other theme: dark when it's light now, whichever way that was picked. */
+const otherTheme = (theme: Prefs["theme"]) => ((theme === "system" ? matchMedia("(prefers-color-scheme: light)").matches : theme === "light") ? "dark" : "light");
+/** Light and dark, in the title bar of a layout that asks for it (LOOK.themeButton). */
+function ThemeButton() {
+  const { s, d } = useStore();
+  const to = otherTheme(s.prefs.theme), Icon = to === "light" ? Sun : Moon;
+  return <IconButton className="theme-toggle" label={`Switch to ${to} mode`} icon={<Icon size={18} />} onClick={() => d({ type: "prefs", prefs: { theme: to } })} />;
+}
+
 export function TitleBar() {
   const { s, d } = useStore();
   const phone = usePhone(); // the side panel covers a phone's page: the ? goes straight to Help's page
-  const darkMode = LOOK.themeButton && (s.prefs.theme === "dark" || (s.prefs.theme === "system" && !matchMedia("(prefers-color-scheme: light)").matches));
   return (
     <header className="titlebar">
       <div className="brand">
         <Logo size={20} wink />
         <span className="brand-name">{BRAND}</span>
+        {ME.role === "owner" && <TrackBadge />}
       </div>
       {has("spaces") ? <SpacePicker /> : has("projects") && <ProjectPicker />}
       <div className="grow" />
@@ -113,10 +119,7 @@ export function TitleBar() {
           title={s.demo ? "Demo mode is on: everything on screen is sample data, and nothing you do is saved. Click to turn it off." : "Demo mode swaps in sample data for recording and screenshots"}>
           {s.demo ? <><span className="demo-hz" aria-hidden />DEMO<span className="demo-sub"> — SAMPLE DATA</span></> : "DEMO"}
         </button>}
-        {!VIEW_ONLY && LOOK.themeButton && <button className="icon-btn atlas-theme-toggle" aria-label={`Switch to ${darkMode ? "light" : "dark"} mode`} title="Appearance: switch light or dark mode" onClick={() => {
-          const dark = !darkMode;
-          d({ type: "prefs", prefs: { theme: dark ? "dark" : "light" } });
-        }}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>}
+        {!VIEW_ONLY && LOOK.themeButton && <ThemeButton />}
         {/* Help: where everything is, click by click (views/help), on a phone too; a view-only sign-in has one area and no Help */}
         {!VIEW_ONLY && phone && <button className={`icon-btn tb-help ${s.view === "help" ? "on" : ""}`} aria-label="Help" title="Help: where everything is" onClick={() => { d({ type: "view", view: "help" }); if (phone) d({ type: "side", open: false }); }}>
           <CircleHelp size={16} />
@@ -302,7 +305,7 @@ export function ActivityBar() {
       ...low.map((v) => ({ label: v.label, warm: `view:${opens(v, s.view)}`, onClick: () => d({ type: "view", view: opens(v, s.view) }) })),
       "sep",
       ...(has("terminal") ? [{ label: s.bottomOpen ? "Hide terminal" : "Terminal", onClick: () => d({ type: "bottom", open: !s.bottomOpen }) }] : []),
-      ...(LOOK.themeButton ? [{ label: s.prefs.theme === "dark" ? "Switch to light mode" : "Switch to dark mode", onClick: () => d({ type: "prefs", prefs: { theme: s.prefs.theme === "dark" ? "light" : "dark" } }) }] : []),
+      ...(LOOK.themeButton ? [{ label: `Switch to ${otherTheme(s.prefs.theme)} mode`, onClick: () => d({ type: "prefs", prefs: { theme: otherTheme(s.prefs.theme) } }) }] : []),
       { label: "Search", onClick: () => d({ type: "palette", open: true }) },
     ], "More", "start", "beside");
   };
@@ -427,7 +430,7 @@ export function StatusBar() {
       {has("crew") && !SOLO && <button className="sb-item" onClick={() => { d({ type: "crew", mode: rosterMode() }); d({ type: "view", view: "agents" }); }}>Fleet {working} working · {live}/{agents.length} up</button>}
       {ADDON_STATUS.map((S, i) => <S key={i} />)}
       <span className="sb-spacer" />
-      {LOOK.statusMark && <span className="sb-item atlas-build-mark" title="Custom layout revision">{LOOK.statusMark}</span>}
+      {LOOK.statusMark && <span className="sb-item layout-mark" title="This layout's version">{LOOK.statusMark}</span>}
       {running > 0 && <button className="sb-item" onClick={() => d({ type: "view", view: "studio" })}>Studio {running} running</button>}
       {has("terminal") && <button className="sb-item" onClick={() => d({ type: "bottom", open: !s.bottomOpen })}>
         <SquareTerminal size={12} /> {sessions.length} terminal{sessions.length === 1 ? "" : "s"}

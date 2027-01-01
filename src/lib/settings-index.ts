@@ -42,7 +42,7 @@ export const SETTINGS_INDEX: SettingHit[] = [
   { label: "Open on", page: "startup", also: "start page first screen" },
   { label: "Demo Mode", page: "startup", also: "sample data recording" },
   { label: "Setup walkthrough", page: "startup", also: "onboarding tour", owner: true },
-  { label: "Update track", page: "updates", also: "version stable beta", owner: true },
+  { label: "Update track", page: "updates", also: "version stable nightly beta which track", owner: true },
   { label: "This OS", page: "advanced", also: "name server" },
   { label: "Server config", page: "advanced", also: "file workspaces" },
   { label: "Reset layout", page: "advanced", also: "close tabs panels broken" },

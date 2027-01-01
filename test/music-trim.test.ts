@@ -1,102 +1,81 @@
-// The owner's Trim intro, using the actual MP3 encoder, app route and backup in a scratch Library.
+// Trim and Restore as the owner uses them: a real server, real MP3s in a made-up Library, and the sound listened to after.
+// (The cutting itself, and what it won't cut: test/mp3-cut.test.ts.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import sharp from "sharp";
-import { pictureOf, readTag } from "../server/id3.ts";
+import { pictureOf } from "../server/id3.ts";
+import { sumOf, tagsAround } from "../server/mp3-cut.ts";
 import { AGENT_KEY, client, configure, sandbox, start, stop, TOKEN } from "./helpers.ts";
+import { toneAt } from "./helpers-sound.ts";
 
-const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
-const digest = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
-function ffmpeg(args: string[]) {
-  const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args]);
-  assert.equal(r.status, 0, String(r.stderr)); return r.stdout;
-}
-function frequency(abs: string) {
-  const pcm = ffmpeg(["-i", abs, "-t", "0.5", "-map", "0:a:0", "-ac", "1", "-ar", "44100", "-f", "s16le", "pipe:1"]);
-  let n = 0;
-  for (let i = 2; i < pcm.length; i += 2) if (pcm.readInt16LE(i - 2) <= 0 && pcm.readInt16LE(i) > 0) n++;
-  return n * 2;
-}
+const NO_FFMPEG = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status !== 0 && "no ffmpeg here";
+const ffmpeg = (args: string[]) => { const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...args]); assert.equal(r.status, 0, `ffmpeg: ${r.stderr}`); };
 const ok = (r: { status: number; data: any }) => { assert.equal(r.status, 200, JSON.stringify(r.data)); return r.data; };
 
-test("Trim intro cuts the saved audio from the requested sample time and keeps a byte-identical original", { skip: !hasFfmpeg }, async () => {
+test("a long intro comes off: the song starts where the owner said, looks the same everywhere else, and is never cut twice, not even when the server stops halfway", { skip: NO_FFMPEG }, async () => {
   const box = await sandbox();
-  configure(box, (cfg) => { cfg.features = { music: true }; });
-  const file = "Music/Sample Artist/Sample Album/01. Sample Song.mp3", abs = join(box.library, file);
-  mkdirSync(dirname(abs), { recursive: true });
-  const pic = join(box.dir, "cover.jpg");
-  await sharp({ create: { width: 20, height: 20, channels: 3, background: "#a066c0" } }).jpeg().toFile(pic);
-  ffmpeg(["-f", "lavfi", "-i", "sine=frequency=350:duration=2", "-f", "lavfi", "-i", "sine=frequency=850:duration=7", "-i", pic,
-    "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1[a]", "-map", "[a]", "-map", "2:v:0", "-disposition:v:0", "attached_pic",
-    "-c:a", "libmp3lame", "-b:a", "256k", "-c:v", "copy", "-id3v2_version", "3", "-write_id3v1", "1",
-    "-metadata", "title=Sample Song", "-metadata", "artist=Sample Artist", "-metadata", "comment=Keep me", "-metadata", "track=1", abs]);
-  const original = readFileSync(abs), originalTag = readTag(original)!;
-  assert.ok(originalTag.frames.some((f) => f.id === "APIC"), "fixture contains artwork");
-  assert.ok(Math.abs(frequency(abs) - 350) < 10, "fixture opens with the lower tone");
-  const neighborFile = "Music/Sample Artist/Sample Album/02. Neighbor.mp3", neighbor = join(box.library, neighborFile);
-  writeFileSync(neighbor, original);
-  const at = "2026-11-24T22:30:00.000Z", url = "https://www.youtube.com/watch?v=abc123DEF45";
-  const check = { state: "look", reason: "It has a long intro", by: "shazam", length: 9, trimmed: 9, exact: false, heard: null, expected: 7, at };
-  const tracks = [
-    { id: "trimtrack1", title: "Sample Song", artist: "Sample Artist", album: "Sample Album", track: 1, state: "done", file, check, updatedAt: at, duration: 9, url },
-    { id: "trimtrack2", title: "Neighbor", state: "done", file: neighborFile, check: { ...check, state: "verified", by: "owner" }, updatedAt: at },
-  ];
-  const list = "/os/api/music/lists/trimlist01", route = `${list}/tracks/trimtrack1/trim`;
-  const data = join(box.dir, "data"); mkdirSync(data, { recursive: true });
-  const state = join(data, "music.json");
-  writeFileSync(state, JSON.stringify([{ id: "trimlist01", name: "Trimming test", folder: "Music", tracks, createdAt: at, updatedAt: at }]));
-  let srv = await start(box); const api = client(box);
-  const request = { start: "0:02.000", file, version: at };
+  configure(box, (c) => { c.features = { music: true }; });
+  const inLibrary = (rel: string) => join(box.library, rel), folder = "Music/Juno Vale/First Light";
+  const SONG = `${folder}/04. Long Way In.mp3`, NEXT = `${folder}/05. Short Way Out.mp3`;
+  mkdirSync(inLibrary(folder), { recursive: true });
+  // three seconds of talking (a low tone), then eight of the song (a high one), with a picture and both kinds of tag
+  const picture = join(box.dir, "front.jpg");
+  await sharp({ create: { width: 24, height: 24, channels: 3, background: "#2f7d5b" } }).jpeg().toFile(picture);
+  ffmpeg(["-f", "lavfi", "-i", "sine=frequency=260:duration=3", "-f", "lavfi", "-i", "sine=frequency=1040:duration=8", "-i", picture,
+    "-filter_complex", "[0][1]concat=n=2:v=0:a=1[song]", "-map", "[song]", "-map", "2", "-c:v", "copy", "-disposition:v", "attached_pic",
+    "-c:a", "libmp3lame", "-b:a", "256k", "-id3v2_version", "3", "-write_id3v1", "1", "-metadata", "title=Long Way In", "-metadata", "comment=from the radio", inLibrary(SONG)]);
+  const whole = readFileSync(inLibrary(SONG));
+  writeFileSync(inLibrary(NEXT), whole);
+  const day = "2026-12-20T09:00:00.000Z", heard = { state: "look", reason: "three seconds longer than the song", by: "shazam", at: day };
+  const saved = (id: string, title: string, file: string, more: object) => ({ id, title, artist: "Juno Vale", album: "First Light", state: "done", file, updatedAt: day, ...more });
+  const store = join(box.dir, "data", "music.json"); mkdirSync(dirname(store), { recursive: true });
+  writeFileSync(store, JSON.stringify([{ id: "radiolist1", name: "From the Radio", folder: "Music", createdAt: day, updatedAt: day, tracks: [
+    saved("longwayin1", "Long Way In", SONG, { track: 4, duration: 11, url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", check: heard }),
+    saved("shortway01", "Short Way Out", NEXT, { track: 5, check: { ...heard, state: "verified", by: "owner" } }),
+  ] }]));
+  const LIST = "/os/api/music/lists/radiolist1", TRIM = `${LIST}/tracks/longwayin1/trim`, ask = { file: SONG, version: day, start: "0:03" };
+  const leftovers = () => readdirSync(inLibrary(folder)).filter((n) => n.startsWith("."));
+  let srv = await start(box);
   try {
-    const forbidden = await fetch(box.base + route, { method: "POST", headers: { authorization: `Bearer ${AGENT_KEY}`, "content-type": "application/json" }, body: JSON.stringify(request) });
-    assert.equal(forbidden.status, 403);
-    for (const start of [-1, 0, "not a time", 8]) assert.equal((await api.post(route, { ...request, start })).status, 400);
-    assert.equal((await api.post(route, { ...request, version: "stale" })).status, 409);
-    assert.deepEqual(readFileSync(abs), original);
-    assert.equal(existsSync(join(box.library, "Replaced songs")), false);
-    const trimmed = ok(await api.post(route, request));
-    assert.equal(trimmed.trim.start, 2);
-    assert.equal(trimmed.file, file); assert.equal(trimmed.url, url);
-    assert.equal(trimmed.check, null); assert.equal(trimmed.trim.check, "look");
-    assert.ok(Math.abs(trimmed.trim.length - 7) < 0.15);
-    assert.match(trimmed.trim.original, /^Replaced songs\/Trim originals\//);
-    assert.deepEqual(readFileSync(join(box.library, trimmed.trim.original)), original);
-    assert.deepEqual(readFileSync(neighbor), original);
-    assert.equal(ok(await api.get(list)).tracks[1].check.by, "owner");
-    const result = readFileSync(abs), resultTag = readTag(result)!;
-    assert.deepEqual(result.subarray(0, resultTag.end), original.subarray(0, originalTag.end), "every ID3v2 byte including artwork stays");
-    assert.equal(original.subarray(-128, -125).toString(), "TAG");
-    assert.deepEqual(result.subarray(-128), original.subarray(-128), "the ID3v1 tag stays");
-    assert.ok(Math.abs(frequency(abs) - 850) < 10, "the MP3 opens on the song, not the intro");
-    assert.equal(readdirSync(dirname(abs)).some((name) => name.startsWith(".music-trim-")), false);
-    // Re-create the last journal state (rename finished, row save interrupted) before restarting.
+    const api = client(box);
+    // who and what is turned away, with the song as it was
+    const agent = await fetch(box.base + TRIM, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${AGENT_KEY}` }, body: JSON.stringify(ask) });
+    assert.equal(agent.status, 403, "an agent never cuts a song");
+    for (const start of ["the chorus", "-3", 0, "", 7]) assert.equal((await api.post(TRIM, { ...ask, start })).status, 400, `start: ${start}`);
+    for (const old of [{ version: "2026-12-19T09:00:00.000Z" }, { file: NEXT }]) assert.equal((await api.post(TRIM, { ...ask, ...old })).status, 409, "the song isn't how the owner last saw it");
+    assert.ok(readFileSync(inLibrary(SONG)).equals(whole));
+    assert.ok(!existsSync(inLibrary("Replaced songs")), "and no copy of it was made");
+
+    const t = ok(await api.post(TRIM, ask));
+    assert.deepEqual([t.file, t.url, t.trim.start, t.trim.end ?? null, t.duration], [SONG, "https://www.youtube.com/watch?v=aaaaaaaaaaa", 3, null, 8]);
+    assert.deepEqual([t.check, t.trim.check], [null, "look"], "what Shazam said was about the longer one; it's kept with the trim");
+    assert.ok(Math.abs(toneAt(inLibrary(SONG), 0) - 1040) < 15, "it opens on the song");
+    const cut = readFileSync(inLibrary(SONG)), tagsNow = tagsAround(cut), tagsThen = tagsAround(whole);
+    assert.ok(tagsNow.front.equals(tagsThen.front) && tagsNow.back.equals(tagsThen.back) && tagsThen.back.length === 128, "name, picture and comment, byte for byte");
+    assert.ok(pictureOf(cut), "the picture is still in it");
+    assert.ok(t.trim.original.startsWith("Replaced songs/Trim originals/") && readFileSync(inLibrary(t.trim.original)).equals(whole), "the whole song is kept");
+    assert.ok(readFileSync(inLibrary(NEXT)).equals(whole), "the song after it isn't touched");
+    assert.equal(ok(await api.get(LIST)).tracks[1].check.by, "owner");
+    assert.deepEqual(leftovers(), []);
+
+    // the server stops after the new MP3 is in and before the list says so; the next start finishes the job
     await stop(srv);
-    const raw = JSON.parse(readFileSync(state, "utf8")), saved = raw[0].tracks[0];
-    saved.trimming = { job: "recovery", start: 2, original: saved.trim.original, staging: join(dirname(abs), ".music-trim-trimtrack1-recovery"), sha: digest(original), made: digest(result), before: saved.trim.before, length: saved.trim.length };
-    saved.check = check; delete saved.trim;
-    writeFileSync(state, JSON.stringify(raw));
+    const lists = JSON.parse(readFileSync(store, "utf8")), row = lists[0].tracks[0], { start: from, original, before, length } = row.trim;
+    delete row.trim;
+    Object.assign(row, { check: heard, trimming: { job: "halfway", staging: join(inLibrary(folder), ".music-trim-longwayin1-halfway"), sha: sumOf(whole), made: sumOf(cut), start: from, original, before, length } });
+    writeFileSync(store, JSON.stringify(lists));
     srv = await start(box);
-    const reread = ok(await api.get(list)).tracks[0];
-    assert.equal(reread.trim.start, 2);
-    assert.equal(reread.check, null);
-    assert.equal(reread.trimming, null);
-    assert.equal((await api.post(route, { ...request, version: reread.updatedAt })).status, 409);
-    assert.deepEqual(readFileSync(abs), result, "no second cut");
+    const back = ok(await api.get(LIST)).tracks[0];
+    assert.deepEqual([back.trim?.start, back.trimming, back.check], [3, null, null]);
+    assert.equal((await api.post(TRIM, { ...ask, version: back.updatedAt })).status, 409, "a trimmed song isn't trimmed again");
+    assert.ok(readFileSync(inLibrary(SONG)).equals(cut));
   } finally { await stop(srv); }
 });
 
-function tailFrequency(abs: string, fromSec: number) {
-  const pcm = ffmpeg(["-ss", String(fromSec), "-i", abs, "-t", "0.5", "-map", "0:a:0", "-ac", "1", "-ar", "44100", "-f", "s16le", "pipe:1"]);
-  let n = 0;
-  for (let i = 2; i < pcm.length; i += 2) if (pcm.readInt16LE(i - 2) <= 0 && pcm.readInt16LE(i) > 0) n++;
-  return n * 2;
-}
-
-test("Start + end trim, restore original, folder-list trim, and cover art endpoint", { skip: !hasFfmpeg }, async () => {
+test("Start + end trim, restore original, folder-list trim, and cover art endpoint", { skip: NO_FFMPEG }, async () => {
   const box = await sandbox();
   const folderRoot = join(box.dir, "kira-music-folder");
   mkdirSync(join(folderRoot, "Fav Artist", "Fav Album"), { recursive: true });
@@ -175,8 +154,8 @@ test("Start + end trim, restore original, folder-list trim, and cover art endpoi
     assert.equal(trimmed.trim.end, 8);
     assert.ok(Math.abs(trimmed.trim.length - 6) < 0.15, `expected ~6s, got ${trimmed.trim.length}`);
     assert.equal(trimmed.duration, 6);
-    assert.ok(Math.abs(frequency(dlAbs) - 850) < 12, "starts on middle 850 Hz tone");
-    assert.ok(Math.abs(tailFrequency(dlAbs, 5.2) - 850) < 12, "ends on middle 850 Hz tone, 1400 Hz outro cut");
+    assert.ok(Math.abs(toneAt(dlAbs, 0.05) - 850) < 12, "starts on middle 850 Hz tone");
+    assert.ok(Math.abs(toneAt(dlAbs, 5.2) - 850) < 12, "ends on middle 850 Hz tone, 1400 Hz outro cut");
     assert.deepEqual(readFileSync(join(box.library, trimmed.trim.original)), dlOrig, "untrimmed original preserved byte for byte");
 
     // 3. Agent cannot restore; owner restores original byte for byte and backup stays in Trim originals
@@ -193,7 +172,7 @@ test("Start + end trim, restore original, folder-list trim, and cover art endpoi
     assert.equal(endOnly.trim.start, 0);
     assert.equal(endOnly.trim.end, 8);
     assert.ok(Math.abs(endOnly.trim.length - 8) < 0.15);
-    assert.ok(Math.abs(frequency(dlAbs) - 350) < 12, "end-only trim keeps original intro");
+    assert.ok(Math.abs(toneAt(dlAbs, 0.05) - 350) < 12, "end-only trim keeps original intro");
 
     // 4. Folder list: cover fallback from cover.jpg + end-only trim works on folder list songs too
     const added = ok(await api.post("/os/api/music/folders", { ws: 0, path: "" }));
@@ -214,7 +193,7 @@ test("Start + end trim, restore original, folder-list trim, and cover art endpoi
   } finally { await stop(srv); }
 });
 
-test("Hardening: 8.7-3.7 exact 5s cut, restore rejects post-trim edits, restore crash recovery, grouped APIC, and symlink sidecar refusal", { skip: !hasFfmpeg }, async () => {
+test("Hardening: 8.7-3.7 exact 5s cut, restore rejects post-trim edits, restore crash recovery, grouped APIC, and symlink sidecar refusal", { skip: NO_FFMPEG }, async () => {
   // 1. Grouped ID3v2.3 APIC frame (1-byte group id before encoding byte)
   const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
   const apicPayload = Buffer.concat([Buffer.from([0x01, 0x00]), Buffer.from("image/jpeg\0", "latin1"), Buffer.from([3, 0]), fakeJpeg]);
@@ -275,7 +254,7 @@ test("Hardening: 8.7-3.7 exact 5s cut, restore rejects post-trim edits, restore 
     await stop(srv);
     writeFileSync(abs, origBytes);
     const raw = JSON.parse(readFileSync(statePath, "utf8"));
-    raw[0].tracks[0].restoring = { job: "rec1", staging: join(dirname(abs), ".music-restore-e1-rec1"), sha: digest(origBytes), fromSha: digest(retaggedBytes), before: 10 };
+    raw[0].tracks[0].restoring = { job: "rec1", staging: join(dirname(abs), ".music-restore-e1-rec1"), sha: sumOf(origBytes), fromSha: sumOf(retaggedBytes), before: 10 };
     writeFileSync(statePath, JSON.stringify(raw));
     srv = await start(box);
     const recovered = ok(await api.get("/os/api/music/lists/edge01")).tracks[0];

@@ -6,7 +6,8 @@
 // The bar is 50 ms warm and 250 ms cold at FULL size, on a quiet machine: `node scripts/phone-load.ts` measures that.
 // This test runs beside everything else on a shared machine, so it only catches the kind of mistake the bar is for:
 // a page that reads a whole big folder, or thousands of rows, while its request holds the thread. Those take hundreds
-// of milliseconds even at this size; the limits here are three times the bar.
+// of milliseconds even at this size; the limits here are three times the bar, and three times that again on GitHub's
+// shared machines (CI is set there), where a neighbor can hold a processor for longer than a page does.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +22,8 @@ test("os.areas, Today, Jot's list and every area's first page give the OS's thre
   try {
     const rows = await measureAll(os, lagFile, (line) => t.diagnostic(line), 35_000); // (35 s: the short caches have run out, so "warm" reads again)
     assert.ok(rows.length >= 15, "the areas with pages were measured");
-    const over = rows.filter((row) => row.cold.longest > 750 || row.cold.after > 750 || row.warm.longest > 150 || row.warm.after > 150)
+    const shared = process.env.CI ? 3 : 1, cold = 750 * shared, warm = 150 * shared;
+    const over = rows.filter((row) => row.cold.longest > cold || row.cold.after > cold || row.warm.longest > warm || row.warm.after > warm)
       .map((row) => `${row.what}: cold ${row.cold.longest} ms (${row.cold.after} after), warm ${row.warm.longest} ms (${row.warm.after} after)`);
     assert.deepEqual(over, [], "a request held the OS's thread far longer than the bar");
 

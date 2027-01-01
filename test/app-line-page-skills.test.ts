@@ -28,14 +28,14 @@ test("one agent's skills: most used first, one line each, how much each is used,
   assert.deepEqual(page.tabs, [{ label: "In Use", path: "agent/default", on: true, count: 72 }, { label: "Unused", path: "agent/default/unused", on: false, count: 43 },
     { label: "Archived", path: "agent/default/archived", on: false, count: 1 }]);
   // when it was last checked, and nothing the check wrote about its own run
-  assert.match(blocksOf(page, "text")[0].text, /^Its skills were last checked [A-Z][a-z]{2} [A-Z][a-z]{2} \d+\.$/);
+  assert.match(blocksOf(page, "text")[0].text, /^Its skills were last checked [A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?\.$/);
   assert.doesNotMatch(JSON.stringify(page), /Marked 1 skill stale/);
   assert.deepEqual(blocksOf(page, "section"), [{ kind: "section", label: "Most Used First", count: "72" }]);
   const rows = blocksOf(page, "row");
   assert.equal(rows.length, 60);
   assert.deepEqual(rows[0], { kind: "row", title: "Morning digest", id: "morning-digest", lines: 2, value: "212 uses", open: { path: "agent/default/skill/morning-digest" },
     sub: "Pinned · Last used 2 hr ago · Read the bakery inbox and write the morning digest, shortest first." });
-  assert.match(rows[1].sub!, /^Last used [A-Z][a-z]{2} [A-Z][a-z]{2} \d+ · Add up the week's orders by customer\. Uses the sheet key \[redacted\]\.$/);
+  assert.match(rows[1].sub!, /^Last used [A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})? · Add up the week's orders by customer\. Uses the sheet key \[redacted\]\.$/);
   assert.match(rows[2].sub!, /^Comes with Hermes · Last used yesterday · Search the web/);
   assert.match(rows[4].sub!, /^Going stale · Last used /);
   const rest = await os.page("skills", { path: "agent/default", cursor: page.next! });

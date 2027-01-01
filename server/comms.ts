@@ -11,7 +11,6 @@ import { DatabaseSync } from "node:sqlite";
 import { config, hermesKey, HERMES_HOME } from "./config.ts";
 import * as features from "./features.ts";
 import { lookingAt, notify } from "./notify.ts";
-import { chatConnectionFailure } from "./chat-diagnostics.ts";
 import * as activity from "./chat-activity.ts";
 import * as chatApprovals from "./chat-approvals.ts";
 import { BRIEF_END as BLOCK_BRIEF_END, blockTitle, briefHead, storedWords, stripBlocksIn } from "./chat-blocks.ts";
@@ -42,37 +41,33 @@ export async function call(profile: string, path: string, init: RequestInit = {}
   const text = await r.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
-  if (!r.ok) {
-    const error = new Error(data?.error?.message ?? data?.error ?? `Hermes ${r.status}`) as Error & { status: number };
-    error.status = r.status;
-    throw error;
-  }
+  if (!r.ok) throw Object.assign(new Error(data?.error?.message ?? data?.error ?? `Hermes ${r.status}`), { status: r.status });
   return data;
 }
 
-const connectionStates = new Map<string, string>();
-function recordConnectionState(profile: string, state: string, status?: number) {
-  const value = `${state}:${status ?? ""}`;
-  if (connectionStates.get(profile) === value) return;
-  connectionStates.set(profile, value);
-  if (state !== "capabilities_ok") console.info(`bwos: chat connection ${profile}: ${state}${status ? ` HTTP ${status}` : ""}`);
+/** Why an agent can't be reached, in the OS's own words: Hermes' could carry an address or a key. */
+function whyNot(e: any): string {
+  if (e?.status === 401 || e?.status === 403) return "Hermes turned down the key this OS has for it. Its key needs to be saved again.";
+  if (e?.status === 404) return "Hermes answered, but not as this OS expects. It may need an update.";
+  if (e?.status === 429) return "Hermes is busy. Try again in a moment.";
+  if (e?.name === "TimeoutError" || e?.name === "AbortError" || e?.status === 408 || e?.status === 504) return "Hermes took too long to answer. Try again in a moment.";
+  return e?.status ? "Hermes had a problem answering. Try again in a moment." : "Hermes isn't answering. It may be off or starting up.";
 }
+const logged = new Map<string, string>(); // each agent's state as last written to the log: a change is a line, a poll isn't
+function note(profile: string, state: string) {
+  if ((logged.get(profile) ?? "ok") !== state) console.info(`bwos: ${profile}'s chat connection: ${state}`);
+  logged.set(profile, state);
+}
+/** The agents to talk to, and whether each answers right now. */
 export async function profiles() {
-  if (!config.hermes.api) return { enabled: false, profiles: [] };
-  const out = await Promise.all(config.hermes.profiles.map(async (p) => {
-    const checkedAt = new Date().toISOString();
-    if (!hermesKey(p.id)) { recordConnectionState(p.id, "credential_unavailable"); return { ...p, ok: false, checkedAt, code: "credential_unavailable", error: "This app has no usable saved key for the configured Hermes profile. Use the approved secure setup, not chat." }; }
-    try {
-      await call(p.id, "/v1/capabilities");
-      recordConnectionState(p.id, "capabilities_ok");
-      return { ...p, ok: true, checkedAt };
-    } catch (error) {
-      const failure = chatConnectionFailure(error);
-      recordConnectionState(p.id, failure.code, failure.httpStatus);
-      return { ...p, ok: false, checkedAt, ...failure };
+  const reach = async (p: (typeof config.hermes.profiles)[number]): Promise<typeof p & { ok: boolean; error?: string }> => {
+    if (!hermesKey(p.id)) { note(p.id, "no key"); return { ...p, ok: false, error: "This OS has no key for it yet." }; }
+    try { await call(p.id, "/v1/capabilities"); note(p.id, "ok"); return { ...p, ok: true }; } catch (e: any) {
+      note(p.id, e?.status ? `HTTP ${e.status}` : String(e?.cause?.code ?? e?.name ?? "no answer"));
+      return { ...p, ok: false, error: whyNot(e) };
     }
-  }));
-  return { enabled: true, profiles: out };
+  };
+  return config.hermes.api ? { enabled: true, profiles: await Promise.all(config.hermes.profiles.map(reach)) } : { enabled: false, profiles: [] };
 }
 
 const unwrap = (d: any) => (Array.isArray(d) ? d : d?.sessions ?? d?.data ?? d?.items ?? []);
@@ -463,8 +458,14 @@ export const steer = (profile: string, runId: string, input: string) =>
 // An agent stopped to ask in a chat the OS carries. The answer goes to that run and that one question of it; the place that
 // holds every waiting question (server/chat-approvals.ts) hears of it whichever screen it was given on.
 const approvalKey = (profile: string, runId: string, requestId: string) => `stream:${profile}:${runId}:${requestId}`;
-const answerRun = (profile: string, runId: string, choice: string, requestId?: string, signal?: AbortSignal) =>
-  call(profile, `/v1/runs/${encodeURIComponent(runId)}/approval`, { method: "POST", signal, body: JSON.stringify({ choice, ...(requestId ? { request_id: requestId } : {}) }) });
+// Hermes numbers each go of a run (`execution_generation`, on the question itself) and takes an answer only with that same
+// number: without it the answer is refused outright. A Hermes from before that sends none, and gets none back.
+const goOf = new Map<string, number>(), GOES_KEPT = 600;
+const answerRun = (profile: string, runId: string, choice: string, requestId?: string, signal?: AbortSignal) => {
+  const go = requestId ? goOf.get(approvalKey(profile, runId, requestId)) : undefined;
+  return call(profile, `/v1/runs/${encodeURIComponent(runId)}/approval`, { method: "POST", signal,
+    body: JSON.stringify({ choice, ...(requestId ? { request_id: requestId } : {}), ...(go !== undefined ? { execution_generation: go } : {}) }) });
+};
 /** The buttons in the chat itself, where Hermes also offers a yes for the whole chat. (Its yes for good isn't given from
  *  the OS: nothing is allowed for ever by one press.) What was given is what the record says. An answer names its question
  *  whenever the OS holds one of that reply's (Hermes would otherwise give it to whichever waits first), and a step nobody
@@ -488,9 +489,9 @@ export async function approve(profile: string, runId: string, choice: unknown, r
   }
   return { ok: true };
 }
-/** Did that question take the answer? No: it wasn't waiting any more. */
-async function took(sent: Promise<unknown>) {
-  try { await sent; return true; }
+/** Did that question take the answer? No: it wasn't waiting any more (Hermes refuses it, or says another landed first). */
+async function took(sent: Promise<any>) {
+  try { return (await sent)?.status !== "already_resolved"; }
   catch (error) { const status = (error as { status?: number }).status; if (status === 409 || status === 404) return false; throw error; }
 }
 /** Holds a stream's approval.request for every screen, and gives back the key it's held under. */
@@ -506,6 +507,10 @@ function approvalAsked(profile: string, session: string, p: any): string | null 
     return null;
   }
   const key = approvalKey(profile, run, request), now = Date.now();
+  if (Number.isInteger(p.execution_generation)) {
+    goOf.set(key, p.execution_generation);
+    if (goOf.size > GOES_KEPT) goOf.delete(goOf.keys().next().value!); // (the oldest)
+  }
   const wait = typeof p.timeout_s === "number" && p.timeout_s > 0 ? p.timeout_s * 1000 : chatApprovals.WAIT_MS;
   chatApprovals.ask({
     key, profile, session, request, at: now, expires: now + wait, whole: typeof p.command === "string",

@@ -58,6 +58,7 @@ summary{cursor:pointer}
 .who-pill{display:inline-flex;align-items:center;gap:.4rem;min-height:32px;padding:.3rem .7rem;background:var(--surface-inset);border:1px solid var(--border);color:var(--ink);font-size:.82rem;font-weight:600;border-radius:var(--radius-pill);text-decoration:none;min-width:0;max-width:100%;overflow-wrap:anywhere}
 a.who-pill:hover{border-color:var(--border-strong)}
 .who-pill.cta{min-height:40px;padding:6px 12px;border:1.5px solid var(--border-strong);background:var(--surface);font-size:13px}
+.topbar-inner:has(.who-pill.back){flex-wrap:nowrap}
 .who-pill.back{min-height:38px;padding:6px 12px;font-size:13px;white-space:nowrap;flex:none}
 .flash{margin-top:1rem;border:1px solid var(--border-strong);border-left:4px solid var(--pass-bar);background:var(--surface);border-radius:var(--radius);padding:.75rem 1rem;font-weight:600;color:var(--ink)}
 .flash.error{border-left-color:var(--fail-bar);background:var(--fail-bg);color:var(--fail-ink)}

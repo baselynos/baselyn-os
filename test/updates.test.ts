@@ -299,6 +299,21 @@ test("publish-core-release.sh strips the house-only paths and refuses a core tre
   assert.doesNotMatch(refusal, /192\.168\.77/, "the refusal names the file, never the detail");
   assert.equal(git(targetBare, "rev-list", "--count", "main"), "1", "a refused publish doesn't advance the core");
 
+  // The license names its owner: that one line, word for word, and once.
+  const own = "Copyright (c) 2026 Homer of homebox", license = (...more: string[]) => writeFileSync(join(devClone, "LICENSE"), ["MIT License", "", ...more, ""].join("\n"));
+  writeFileSync(join(devClone, "docs", "GUIDE.md"), "Safe text");
+  writeFileSync(join(devClone, "deploy", "vm", "core-license-line"), `${own}\n`);
+  license(own);
+  commit("A license");
+  publish();
+  assert.match(git(targetBare, "show", "main:LICENSE"), /Homer of homebox/);
+  for (const [i, more] of [[own, "", "Runs on homebox."], [`${own} and the others at homebox`], [own, "Copyright (c) 2026 The homebox household"], [own, own]].entries()) {
+    license(...more);
+    commit(`A license that says too much ${i}`);
+    assert.throws(publish, /REFUSED .*LICENSE/, more.join(" | "));
+  }
+  rmSync(join(devClone, "LICENSE"));
+
   // A binary can disclose a private name in its path even when grep skips its contents.
   writeFileSync(join(devClone, "docs", "GUIDE.md"), "Safe text");
   const image = join(devClone, "homebox.png");
@@ -311,7 +326,7 @@ test("publish-core-release.sh strips the house-only paths and refuses a core tre
   writeFileSync(join(devClone, "docs", "GUIDE.md"), "Point it at http://<gpu-box>:8766 (or 192.168.50.8 on a test network)\n");
   commit("Guide uses a placeholder again");
   publish();
-  assert.equal(git(targetBare, "rev-list", "--count", "main"), "2");
+  assert.equal(git(targetBare, "rev-list", "--count", "main"), "3");
 
   // The release message reaches every install's Updates screen: a line that names a house detail stays out of it, and a
   // subject that does becomes the plain dated one.
@@ -326,14 +341,14 @@ test("publish-core-release.sh strips the house-only paths and refuses a core tre
   assert.match(msg, /^Core OS release \(\d{4}-\d{2}-\d{2}\)/, msg);
   assert.match(msg, /- Faster start/, msg);
   assert.doesNotMatch(msg, /homebox|private\/feature/, msg);
-  assert.equal(git(targetBare, "rev-list", "--count", "main"), "3");
+  assert.equal(git(targetBare, "rev-list", "--count", "main"), "4");
 
   // A house-only path that climbs out of the repo is refused before anything is removed.
   writeFileSync(join(devClone, "deploy", "vm", "core-house-only"), "deploy/vm/\n../../etc\n");
   writeFileSync(join(devClone, "app.txt"), "core v2\n");
   commit("Bad house-only path");
   assert.throws(() => publish(), /outside the repo/);
-  assert.equal(git(targetBare, "rev-list", "--count", "main"), "3");
+  assert.equal(git(targetBare, "rev-list", "--count", "main"), "4");
 });
 
 test("Stable vs Nightly tracks, live progress stages, Changelog endpoint, and promote-stable.sh", async () => {
@@ -392,6 +407,11 @@ test("Stable vs Nightly tracks, live progress stages, Changelog endpoint, and pr
   assert.equal(onStable.track, "stable");
   assert.equal(onStable.availableCount, 0);
   assert.deepEqual(onStable.availableTracks, ["stable", "nightly"]);
+  // both tracks' places come with it: Nightly has one update this OS (and Stable) doesn't
+  assert.equal(onStable.nightlyAhead, 1);
+  assert.deepEqual(onStable.tracks.map((t: any) => [t.id, t.waiting]), [["stable", 0], ["nightly", 1]]);
+  for (const t of onStable.tracks) assert.ok(Number.isFinite(Date.parse(t.date)), "a track says the day of its newest version");
+  assert.doesNotMatch(JSON.stringify(onStable.tracks), /[0-9a-f]{40}/, "never a commit name");
 
   // Switch to Nightly: immediately detects the pending Nightly release + parsed CHANGELOG section
   const onNightly: any = await (await fetch(`${box.base}/os/api/updates/track`, {
@@ -401,6 +421,8 @@ test("Stable vs Nightly tracks, live progress stages, Changelog endpoint, and pr
   })).json();
   assert.equal(onNightly.track, "nightly");
   assert.equal(onNightly.availableCount, 1);
+  // choosing a track moves nothing by itself: this OS is still short of Nightly by the same one update
+  assert.deepEqual(onNightly.tracks, onStable.tracks);
   assert.equal(onNightly.pendingReleases.length, 1);
   assert.equal(onNightly.pendingReleases[0].title, "Nightly Drop");
   assert.equal(onNightly.pendingReleases[0].pending, true);
@@ -423,6 +445,14 @@ test("Stable vs Nightly tracks, live progress stages, Changelog endpoint, and pr
   assert.equal(runningState.state, "running");
   assert.deepEqual(runningState.progress, { step: "building", label: "Building the new interface…", percent: 80 });
 
+  // on the newest Nightly, then back to Stable: this OS is ahead of Stable, and nothing is offered
+  rmSync(join(statusDir, "joel-os-update.status"));
+  git(install, "merge", "--ff-only", "origin/nightly");
+  const back: any = await (await fetch(`${box.base}/os/api/updates/track`, { method: "PUT", headers: owner, body: JSON.stringify({ track: "stable" }) })).json();
+  assert.equal(back.availableCount, 0);
+  assert.equal(back.nightlyAhead, 1);
+  assert.deepEqual(back.tracks.map((t: any) => [t.id, t.waiting]), [["stable", 0], ["nightly", 0]]);
+
   // promote-stable.sh fast-forwards stable to nightly and tags it
   if (existsSync(PROMOTE)) {
     execFileSync("bash", [PROMOTE, "--target", remoteBare], {
@@ -432,5 +462,14 @@ test("Stable vs Nightly tracks, live progress stages, Changelog endpoint, and pr
     const tags = git(remoteBare, "tag", "--list", "v*");
     assert.ok(tags.length > 0, "promote-stable.sh should create a dated vYYYY.MM.DD tag");
     assert.equal(git(remoteBare, "for-each-ref", "--format=%(taggername) %(taggeremail)", "refs/tags"), "Baselyn OS <release@baselynos.invalid>");
+    const level: any = await (await fetch(`${box.base}/os/api/updates?fresh=1`, { headers: owner })).json();
+    assert.equal(level.nightlyAhead, 0);
+  }
+  // a source with one track has nothing to compare: no places, so no map
+  git(remoteBare, "symbolic-ref", "HEAD", "refs/heads/stable");
+  git(remoteBare, "branch", "-D", "nightly");
+  const single: any = await (await fetch(`${box.base}/os/api/updates?fresh=1`, { headers: owner })).json();
+  assert.deepEqual([single.availableTracks, single.tracks, single.nightlyAhead], [["stable"], [], 0]);
+  {
   }
 });

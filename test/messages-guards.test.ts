@@ -8,7 +8,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { chmodSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import * as mc from "../server/messages-crypto.ts";
@@ -215,8 +215,9 @@ test("G3: opening a thread fetches no link; Show preview does, and keeps it insi
   assert.equal((await thread(robin, ll)).previews[url]?.url, url, "the thread shows a preview once it was asked for");
 });
 
-test("G5: the backup script leaves out unopened locked notes, a half-done save and Messages' temporary files", () => {
-  const script = readFileSync(resolve(import.meta.dirname, "..", "deploy", "snapshots", "os-data-backup.sh"), "utf8");
+const BACKUP = resolve(import.meta.dirname, "..", "deploy", "snapshots", "os-data-backup.sh");
+test("G5: the backup script leaves out unopened locked notes, a half-done save and Messages' temporary files", { skip: !existsSync(BACKUP) && "the backup script isn't in this checkout (the public copy)" }, () => {
+  const script = readFileSync(BACKUP, "utf8");
   for (const p of ["messages/locked-*.json", "messages/journal.json", "messages/.tmp-*"]) assert.ok(script.includes(`--exclude='${p}'`), p);
 });
 

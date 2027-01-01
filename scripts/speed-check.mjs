@@ -91,7 +91,7 @@ const SHOWS = {
   ready: `document.body.textContent.includes("Call the tile shop")`,
   agents: `document.querySelector(".center")?.textContent.includes("Chat with Ada")`,
   projects: `document.querySelector(".center")?.textContent.includes("Project 07")`,
-  calendar: `document.querySelector(".native-calendar")?.textContent.includes("Call the tile shop")`,
+  calendar: `document.querySelector(".cv")?.textContent.includes("Call the tile shop")`,
 };
 const chatRow = (name) => `[...document.querySelectorAll(".chat-row")].find((r) => r.querySelector(".ellipsis")?.textContent === ${JSON.stringify(name)})`;
 const ADA = `[...document.querySelectorAll(".side button.row")].find((b) => b.textContent.includes("Ada"))`;

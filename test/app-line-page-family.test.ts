@@ -53,7 +53,7 @@ test("the ideas: cards to look at, what is accepted, just done, coming up, the w
   const [patch, dinner] = blocksOf(page, "card");
   assert.deepEqual({ ...patch, label: "" }, { kind: "card", title: "Pumpkin patch morning", label: "", open: { path: `idea/${IDEA.patch}` },
     body: "Leave 9:15 AM · back 1:00 PM\nLantern Farm, Millbrook\n$12 each · $36 in all\nThe hay ride runs until noon" });
-  assert.match(patch.label!, /^Idea · [A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  assert.match(patch.label!, /^Idea · [A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?$/);
   assert.match(dinner.label!, /^Date idea · /);
   assert.equal(patch.actions, undefined, "no Accept from the phone");
   const rows = blocksOf(page, "row"), by = (title: string) => rows.find((row) => row.title === title)!;

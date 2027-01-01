@@ -8,8 +8,6 @@ data/
 public/excalidraw-assets/
 public/pdfjs/
 .artifacts/
-.vite-flip-cache/
-test/flip-evidence/
 # the add-ons installed from the catalog (each one's folder ignores itself), the lock and pending marker for changes to
 # the OS's code, and what a switch puts aside until it's settled (server/catalog-txn.ts)
 /addons/.catalog.json

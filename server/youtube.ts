@@ -333,8 +333,9 @@ async function h264(j: Job, abs: string, dir: string) {
 // An SMB share (another person's NAS) refuses to rename a folder for a moment after a file in it was closed or removed
 // ("permission denied" / "busy"): try again a few times before calling it a failure.
 const RETRY = new Set(["EACCES", "EBUSY", "EPERM", "ENOTEMPTY"]);
-async function settleRename(from: string, to: string) {
+async function settleRename(from: string, to: string, still?: () => void) { // (`still` throws when it mustn't go ahead any more: asked before every try)
   for (let i = 0; ; i++) {
+    still?.();
     try { renameSync(from, to); return; }
     catch (e: any) { if (!RETRY.has(e?.code) || i >= 7) throw e; await new Promise((r) => setTimeout(r, 300 * (i + 1))); }
   }

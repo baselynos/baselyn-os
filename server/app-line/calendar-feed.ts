@@ -5,14 +5,16 @@
 //     the two weeks behind today and the month ahead);
 //   · a read that failed is not tried again for a minute (the last good one is shown meanwhile, if it is of today);
 //   · a read may take 30 seconds at most, and answers no more than 2,000 events;
-//   · a phone that stops waiting stops only its own wait, never the read the others are waiting on.
+//   · a phone that stops waiting stops only its own wait, never the read the others are waiting on;
+//   · a phone waits five seconds for a page, so a slow add-on doesn't keep it longer than CALENDAR.soonMs: it's given
+//     today's last read, or none of the Calendar view's dates and the word that some are missing, and the read goes on.
 // A family copy (config family.replica) has no calendar of its own to ask: it reads the month that came over from
 // the other OS, from this OS's own disk, and never the network.
-import { SERVER_ADDONS } from "../../addons/server.ts";
 import type { CalendarEvent } from "../../src/lib/calendar.ts";
 import { addDays, dayOf, type Month } from "../../src/lib/family.ts";
-import { aggregateCalendar, savedImports } from "../atlas-calendar.ts";
-import { config, DATA } from "../config.ts";
+import { readCalendar } from "../calendar.ts";
+import { addonDates } from "../calendar-dates.ts";
+import { config } from "../config.ts";
 import * as family from "../family.ts";
 import * as copy from "../family-copy.ts";
 import { CALENDAR } from "./limits.ts";
@@ -47,9 +49,10 @@ const familyFeed = shared(async (day, signal): Promise<{ from: string; month: Mo
 // The Calendar view's own sources (an OS with that view). They are asked for a day more on each side than is shown:
 // that reader counts its days in its own fixed zone, and the days shown here are this OS's.
 const viewFeed = shared(async (day): Promise<{ from: string; events: CalendarEvent[]; partial: boolean }> => {
-  // The Family feed above is the only calendar source a copy offers to a phone, even on the Atlas layout.
+  // The Family feed above is the only calendar source a copy offers to a phone, whatever its add-ons can read.
   if (config.family.replica) return { from: day, events: [], partial: false };
-  const feed = await aggregateCalendar({ from: addDays(day, -1), to: addDays(day, AHEAD + 2) }, () => savedImports(DATA), SERVER_ADDONS.flatMap((addon) => addon.calendar?.() ?? []));
+  const { sources, feeds } = addonDates();
+  const feed = await readCalendar({ from: addDays(day, -1), to: addDays(day, AHEAD + 2) }, sources, feeds);
   return { from: day, events: feed.events.slice(0, CALENDAR.events), partial: feed.errors.length > 0 };
 });
 
@@ -71,5 +74,10 @@ export const familyMonth = (signal?: AbortSignal, { useLast = false } = {}) => {
 };
 /** The last Family read, if already available for the current day. */
 export const lastFamilyMonth = familyFeed.last;
-/** The Calendar view's events around today. */
-export const viewEvents = (signal?: AbortSignal) => waited(viewFeed.get(), signal);
+/** The Calendar view's events around today: what's there within a phone's patience. */
+export function viewEvents(signal?: AbortSignal, soonMs: number = CALENDAR.soonMs) {
+  const read = viewFeed.get();
+  let timer: ReturnType<typeof setTimeout>;
+  const soon = new Promise<Awaited<typeof read>>((done) => { timer = setTimeout(() => done(viewFeed.last() ?? { from: today(), events: [], partial: true }), soonMs); });
+  return waited(Promise.race([read, soon]).finally(() => clearTimeout(timer)), signal);
+}

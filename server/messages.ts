@@ -63,7 +63,7 @@ import * as vault from "./vault.ts";
 import * as mc from "./messages-crypto.ts";
 import {
   DEFAULT_CHOICES, SECRET_CHOICES, INVITE_PREFIX, LIMITS, LOCKED_EXPIRY, NEEDS_HTTPS, linksIn,
-  type ItemView, type LockedExpiry, type LockedState, type OutState, type Overview, type PersonState, type PersonView, type Thread, type Network, type MessageShare,
+  type ItemView, type LockedExpiry, type LockedState, type OutState, type Overview, type PersonState, type PersonView, type Thread, type Network, type JoinCode, type MessageShare,
 } from "../src/lib/messages.ts";
 import { isLocalHostname } from "../src/lib/project-collab.ts";
 
@@ -3246,16 +3246,18 @@ const relayOrigin = () => {
 let onlineAt = 0,
   pulseAt = 0,
   networkRevision = 0,
-  configuring = false;
+  configuring = false,
+  needsCode = false; // the line is invite only and turned the last save away: every screen asks for the code
 const presence = new Map<string, { online?: boolean; lastSeen?: number }>();
 const contactPhotos = new Map<string, { tag: string; photo: string }>();
 const networkView = (): Network => ({ ...profile(), blocks: 1,
   ...(profile().safety && { coverOffensive: !!loadLinks().settings.coverOffensive, abuseContact: contactAddress(profile().abuseContact) || undefined }),
   ...(loadLinks().erase && { deletePending: true as const }),
+  ...(needsCode && { needsCode: true as const }),
   editable: true, photos: true, connected: profile().mode !== "local" && Date.now() - onlineAt < 45000 });
 const networkBusy = "Messages can’t reach the relay. Try again in a moment.";
 const networkOnly = "Choose Private or Public in Messages to use the relay.";
-async function relay(op: "profile" | "search" | "connect" | "sync" | "wait" | "report" | "block" | "erase", data: unknown, turn: Turn, cancel?: AbortSignal) {
+async function relay(op: "profile" | "search" | "connect" | "sync" | "wait" | "report" | "block" | "erase" | "codes", data: unknown, turn: Turn, cancel?: AbortSignal) {
   if (!stillOn(turn)) throw bad(SWITCHED_OFF, 409);
   const path = "/v1/" + op,
     body = bytesOf(data),
@@ -3284,7 +3286,13 @@ async function relay(op: "profile" | "search" | "connect" | "sync" | "wait" | "r
       await r.body?.cancel();
       if (r.status === 422 && op === "profile") throw bad("Choose a different name or username without offensive words.");
       if (r.status === 409 && op === "profile") throw bad("That username is taken. Choose another.", 409);
-      if (r.status === 429) throw bad("There’s a lot waiting. Try again in a minute.", 429);
+      // a line that's invite only (server/message-joining.ts): `joinCode` has the screen ask for one (a phone gets only the
+      // words, and reads `needsCode` after them)
+      if (op === "profile" && (r.status === 428 || r.status === 410)) needsCode = true;
+      if (r.status === 428 && op === "profile") throw bad("This line is invite only. Enter the join code you were given.", 409, { joinCode: true });
+      if (r.status === 410 && op === "profile") throw bad("That join code doesn’t work. It may be used already or too old. Ask for a new one.", 409, { joinCode: true });
+      if (r.status === 404 && op === "codes") throw bad("That code was used or cancelled already.", 409);
+      if (r.status === 429) throw bad(op === "codes" ? "Cancel a code that’s still open, or wait a minute, and try again." : "There’s a lot waiting. Try again in a minute.", 429);
       if (r.status === 404 || r.status === 403) throw bad("This account isn’t available right now.", 409);
       throw bad(networkBusy, 503);
     }
@@ -3299,6 +3307,21 @@ async function relay(op: "profile" | "search" | "connect" | "sync" | "wait" | "r
     if (e instanceof ContentError) throw e;
     throw bad(networkBusy, 503);
   }
+}
+/** What the line says about itself and this member, in every answer to a save or a sync. */
+const lineSays = (r: any): Pick<Profile, "safety" | "abuseContact" | "lineHost"> => ({
+  safety: r.safety === 1 ? 1 : undefined, abuseContact: (r.safety === 1 && contactAddress(r.abuseContact)) || undefined, lineHost: r.host === 1 ? true : undefined,
+});
+/** The line's join codes, for its host: what's open and used, a new one (`make`: who it's for), one taken back (`cancel`). */
+async function joinCodes(ask: { make?: string; cancel?: string }, turn: Turn): Promise<{ codes: JoinCode[]; code?: string; ref?: string }> {
+  requireOnline();
+  if (!profile().lineHost) throw bad("Only the person who runs this line can let people in.", 403);
+  const r = await relay("codes", ask, turn), when = (n: unknown) => (Number.isSafeInteger(n) ? Number(n) : 0);
+  if (!Array.isArray(r.codes)) throw bad(networkBusy, 503);
+  return {
+    codes: r.codes.slice(0, 200).map((c: any) => ({ ref: String(c?.ref ?? ""), who: textOf(c?.who, 60) ?? "", made: when(c?.made), used: c?.used ? when(c.used) : null, expires: when(c?.expires) })),
+    ...(typeof r.code === "string" && { code: r.code.slice(0, 40), ref: String(r.ref ?? "") }),
+  };
 }
 export async function configureNetwork(input: any, turn = turnNow()) {
   requireAccountReady();
@@ -3333,16 +3356,16 @@ export async function configureNetwork(input: any, turn = turnNow()) {
       if (!photo) throw bad("Choose a small square photo and try again.");
     }
     const next: Profile = { handle, displayName, offlineSearch, mode, presence: show, lastSeen, ...(photo && { photo }) };
-    if (old.safety) { next.safety = 1; next.abuseContact = old.abuseContact; }
+    Object.assign(next, old.safety && { safety: 1, abuseContact: old.abuseContact }, old.lineHost && { lineHost: true });
     if (handle && (mode !== "local" || old.mode !== "local" || old.hidePending)) {
       try {
         rotate(Date.now());
-        const r = await relay("profile", { ...next, previousHandle: old.handle, photo: mode === "local" ? null : photo ?? null, card: myCard(displayName || ownerName()), box: myBox() }, turn);
+        const r = await relay("profile", { ...next, previousHandle: old.handle, photo: mode === "local" ? null : photo ?? null, card: myCard(displayName || ownerName()), box: myBox(),
+          ...(typeof input.joinCode === "string" && input.joinCode.trim() && { join: input.joinCode.trim().slice(0, 100) }) }, turn);
         if (offlineSearch && !r.editable) throw bad("Update the Messages relay to stay visible offline.", 409);
         if ((photo || old.photo) && !r.photos) throw bad("This relay needs an update for profile pictures.", 409);
         if (r.handle !== handle) throw bad(networkBusy, 503);
-        next.safety = r.safety === 1 ? 1 : undefined;
-        next.abuseContact = (next.safety && contactAddress(r.abuseContact)) || undefined;
+        Object.assign(next, lineSays(r));
       } catch (e) {
         // Stop messaging locally even if the relay cannot yet remove the listing.
         if (mode !== "local") throw e;
@@ -3354,6 +3377,7 @@ export async function configureNetwork(input: any, turn = turnNow()) {
       if (!old.handle && next.handle) t.links.settings.coverOffensive ??= true;
       t.links.network = next;
     });
+    needsCode = false;
     onlineAt = mode === "local" ? 0 : Date.now();
     pulseAt = 0;
     presence.clear(); contactPhotos.clear();
@@ -3613,11 +3637,9 @@ async function syncNetwork() {
     const nextAck: number[] = [];
     let blocked = false;
     change((t) => {
-      const safety = result.safety === 1 ? 1 : undefined;
-      const abuseContact = (safety && contactAddress(result.abuseContact)) || undefined;
-      if (t.links.network && (t.links.network.safety !== safety || t.links.network.abuseContact !== abuseContact)) {
-        t.links.network.safety = safety;
-        t.links.network.abuseContact = abuseContact;
+      const net = t.links.network, says = lineSays(result);
+      if (net && (Object.keys(says) as (keyof typeof says)[]).some((k) => net[k] !== says[k])) {
+        Object.assign(net, says);
         t.after.push(() => changed(null));
       }
       for (const d of decisions) {
@@ -3932,6 +3954,9 @@ const actions: Action[] = [
   { method: "GET", path: "", run: () => overview() },
   { method: "PUT", path: "/settings", run: (_, v) => setSettings(v) },
   { method: "PUT", path: "/network", run: (_, v, _u, t) => configureNetwork(v, t) },
+  { method: "GET", path: "/network/codes", run: (_, _v, _u, t) => joinCodes({}, t) },
+  { method: "POST", path: "/network/codes", run: (_, v, _u, t) => joinCodes({ make: textOf(v?.who, 60) ?? "" }, t) },
+  { method: "DELETE", path: "/network/codes/:id", run: ([id], _v, _u, t) => joinCodes({ cancel: id }, t) },
   { method: "POST", path: "/search", run: (_, v) => searchNetwork(v) },
   { method: "POST", path: "/pulse", run: () => pulse() },
   { method: "POST", path: "/connect", run: (_, v) => connectNetwork(v) },

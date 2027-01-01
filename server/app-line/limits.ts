@@ -20,4 +20,4 @@ export const DEVICE = { pagesPerMinute: 120, transfers: 96, refs: 1024, cursors:
 export const KEPT = { transfers: 512, refs: 4096, jotKeys: 2000, jotKeyMs: 24 * 3_600_000, deletedJots: 500, deletedJotMs: 30 * 86_400_000 } as const;
 
 /** The shared calendar read (calendar-feed.ts): how fresh, how long a failure is left alone, how long one may take. */
-export const CALENDAR = { freshMs: 60_000, coolMs: 60_000, ms: 30_000, events: 2000 } as const;
+export const CALENDAR = { freshMs: 60_000, coolMs: 60_000, ms: 30_000, events: 2000, soonMs: 3500 } as const;

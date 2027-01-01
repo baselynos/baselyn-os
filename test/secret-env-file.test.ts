@@ -11,6 +11,7 @@ import { BUSY, envLineProblem, envLockPath, EnvKeyThere, setEnvLine, sweepEnvTem
 
 const NAME = "SQUARE_ACCESS_TOKEN";
 const SIGN_IN = join(import.meta.dirname, "..", "deploy", "vm", "sign-in.sh");
+const HOUSE = !existsSync(SIGN_IN) && "deploy/vm isn't in this checkout (the public copy)";
 const OTHER = "# The OS's secrets (chmod 600)\nBWOS_TOKEN=owner-made-up-token-xxxxxxxxxxxx\nexport HERMES_KEY_MIRA='made up'\n\nXAI_API_KEY=\"fake-xai-key\"\n";
 
 const box = () => mkdtempSync(join(tmpdir(), "bwos-envfile-"));
@@ -52,7 +53,7 @@ test("awkward values read the same in systemd, dash and bash; other lines stay b
   }
 });
 
-test("the Python line rewriters keep the line as written (sign-in.sh adds a sign-in after it)", async () => {
+test("the Python line rewriters keep the line as written (sign-in.sh adds a sign-in after it)", { skip: HOUSE }, async () => {
   for (const value of AWKWARD) {
     const { path } = envFile(OTHER);
     await setEnvLine(path, NAME, value);
@@ -217,7 +218,7 @@ test("one writer at a time: a kernel lock, waited on, never taken over by its ag
   assert.equal(existsSync(join(other.dir, "elsewhere")), false);
 });
 
-test("a slow writer still living past 30 seconds is never walked in on (Node and sign-in.sh both wait, then refuse)", { timeout: 60_000 }, async () => {
+test("a slow writer still living past 30 seconds is never walked in on (Node and sign-in.sh both wait, then refuse)", { skip: HOUSE, timeout: 60_000 }, async () => {
   const { path } = envFile(OTHER);
   const holder = await holdLock(path, 40);
   await sleep(31_000);
@@ -230,7 +231,7 @@ test("a slow writer still living past 30 seconds is never walked in on (Node and
   await gone(holder);
 });
 
-test("two writers racing: each waits its turn, and every write is there after", async () => {
+test("two writers racing: each waits its turn, and every write is there after", { skip: HOUSE }, async () => {
   const { path } = envFile(OTHER);
   const script = spawn("bash", [SIGN_IN, "add", "robin", "viewer"], { stdio: ["pipe", "ignore", "pipe"], env: { PATH: process.env.PATH ?? "", HOME: tmpdir(), BWOS_ENV: path } });
   script.stdin!.end("made-up-code-xxxxxxxxxxxxxxxxxxxx");
@@ -274,7 +275,7 @@ test("temp files a killed save left are swept (the OS does it at start): only it
   assert.deepEqual(readdirSync(dir).sort(), [".env.tmp-other", ".envy.tmp-bwos-0a1b2c3d4e5f", "env"]);
 });
 
-test("each of the four writers honors a lock another holds; all name the same file (BWOS_ENV too); copies are 600 from the start", async () => {
+test("each of the four writers honors a lock another holds; all name the same file (BWOS_ENV too); copies are 600 from the start", { skip: HOUSE }, async () => {
   const FAMILY = join(import.meta.dirname, "..", "deploy", "vm", "family-copy-key.sh");
   const AGENT_KEY_VM = join(import.meta.dirname, "..", "scripts", "bwos-agent-key-vm.py");
   const edit = /EDIT=\$\(cat <<'PY'\n([\s\S]*?)\nPY\n\)/.exec(readFileSync(FAMILY, "utf8"))![1];

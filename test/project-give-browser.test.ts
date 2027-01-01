@@ -98,7 +98,7 @@ for (const { name, size, mobile, project } of SIZES) {
     const menu = await add("Draft the menu");
     const key = (await robin.api.post(base + "/bridge-keys", { label: "Sam", role: "collaborator" })).data.key;
     const conn = (await sam.api.post("/os/api/connected-projects", { url: robin.box.base, key, label: project })).data.connection.id;
-    await fetch(`${robin.box.base}/os/api/bridge/v1/tasks/${menu}/poke`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ app: "Atlas", message: "I can have a first draft today." }) });
+    await fetch(`${robin.box.base}/os/api/bridge/v1/tasks/${menu}/poke`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ app: "Quill", message: "I can have a first draft today." }) });
     const ran = robin.sent.length + sam.sent.length;
     const page = await chrome!.newPage(size, { mobile });
     if (mobile) await page.touchOnly();
@@ -128,7 +128,7 @@ for (const { name, size, mobile, project } of SIZES) {
     try {
       // Robin's own project: a poke waiting, and Give to Scout on every open task
       await openTasks(robin, `/?project=${id}`);
-      await page.waitFor(says("Draft the menu", "Atlas from Sam wants to do this"), "the poke");
+      await page.waitFor(says("Draft the menu", "Quill from Sam wants to do this"), "the poke");
       await page.waitFor(says("Draft the menu", "I can have a first draft today."), "its words");
       assert.equal(robin.sent.length + sam.sent.length, ran, "a poke starts nothing");
       assert.equal(await page.eval(`(${row("Draft the menu")}).querySelector(".pc-task-open").getAttribute("aria-expanded")`), "false", "a poke is in sight without opening the task");

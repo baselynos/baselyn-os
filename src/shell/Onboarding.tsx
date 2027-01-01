@@ -270,6 +270,7 @@ export function OnboardingHost() {
   const [saving, setSaving] = useState(false);
   const [messageMode, setMessageMode] = useState<Network["mode"]>("local");
   const [username, setUsername] = useState("");
+  const [joinCode, setJoinCode] = useState<string>(); // (a line that's invite only asks for one)
 
   const pickRole = useCallback((nextRole: OnboardingRole) => {
     setRole(nextRole);
@@ -376,7 +377,7 @@ export function OnboardingHost() {
         blocks,
         experience,
         applyFeatures,
-        ...(st?.pending && st.canMessage ? { messaging: { mode: messageMode, handle: username, offlineSearch: messageMode === "public" } } : {}),
+        ...(st?.pending && st.canMessage ? { messaging: { mode: messageMode, handle: username, offlineSearch: messageMode === "public", ...(joinCode?.trim() && { joinCode }) } } : {}),
         skippedAgent: !st?.hermes.reachable,
       });
       if (res?.features?.features) {
@@ -393,11 +394,12 @@ export function OnboardingHost() {
         toast(d, applyFeatures ? `${PRODUCT} is set up and ready` : `${PRODUCT} is ready`);
       }
     } catch (e: any) {
+      if (e?.data?.joinCode) setJoinCode((typed) => typed ?? "");
       toast(d, e?.message ?? "Could not finish setup.", true);
     } finally {
       setSaving(false);
     }
-  }, [s.demo, d, role, focus, blocks, experience, applyFeatures, st, messageMode, username]);
+  }, [s.demo, d, role, focus, blocks, experience, applyFeatures, st, messageMode, username, joinCode]);
 
   // Tactile keyboard navigation: 1-6 pick/toggle options, Enter advances/finishes, Esc skips
   useEffect(() => {
@@ -574,6 +576,12 @@ export function OnboardingHost() {
                     <input className="input" id="ob-username" placeholder="username" value={username} autoComplete="off" spellCheck={false}
                       autoCapitalize="none" disabled={saving} maxLength={24} onChange={e=>setUsername(e.target.value.toLowerCase().replace(/^@/,""))}/>
                     <p>Start with a letter. Use 3–24 letters, numbers or underscores. Online status and last seen start off.</p>
+                    {joinCode !== undefined && <>
+                      <label htmlFor="ob-joincode">Join code</label>
+                      <input className="input" id="ob-joincode" placeholder="XXXX-XXXX-XXXX-XXXX" value={joinCode} autoComplete="off" spellCheck={false}
+                        autoCapitalize="characters" disabled={saving} maxLength={60} onChange={(e) => setJoinCode(e.target.value)} />
+                      <p>This line is invite only. Ask the person who runs it for a code, or turn off “Use online Messages” and do it later.</p>
+                    </>}
                   </>}
                 </MessageAudience>
               </section>}

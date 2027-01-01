@@ -115,7 +115,7 @@ test("one project: what is jotted for it, its talks, its files, its facts", asyn
   // a talk opens in the app; one this phone's talks list would not hold opens as the copy saved in the project
   const talk = rowOf(page, "Menu page copy");
   assert.deepEqual({ ...talk, sub: "" }, { kind: "row", title: "Menu page copy", sub: "", lead: { face: "default" }, open: { talk: "h:default:20261120_101500_ab12cd" } });
-  assert.match(talk.sub!, /^Juno · [A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  assert.match(talk.sub!, /^Juno · [A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?$/);
   const hidden = rowOf(page, "Print run");
   assert.equal(hidden.lead, undefined);
   assert.ok(hidden.open && "file" in hidden.open);
@@ -126,7 +126,7 @@ test("one project: what is jotted for it, its talks, its files, its facts", asyn
     [["Docs", "3"], ["Web pages", "1"], ["Pictures and media", "1"], ["Saved talks", "2"]]);
   const facts = Object.fromEntries(blocksOf(page, "fields")[0].items.map((item) => [item.label, item.value]));
   assert.deepEqual({ ...facts, Started: "", "Last change": "" }, { For: "A client", Contact: "Nadia · (555) 010-0142", "Right now": "Active", Started: "", "Last change": "" });
-  assert.match(facts.Started, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  assert.match(facts.Started, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?$/);
   const notes = blocksOf(page, "text").at(-1)!.text;
   assert.ok(notes.startsWith("Where it stands: the page is built and the copy is approved.\n\nPhotos") && notes.endsWith("…") && notes.length <= 601);
   const whole = await os.page("projects", { path: `${HARBOR}/notes` });

@@ -1,5 +1,4 @@
-// deploy/template/update.sh, the update every follower runs after the owner's deploy (Atlas does Atlas). A follower on main only
-// fast-forwards; one on a branch of its own gets main merged in. A collision, a failed build or a server that doesn't
+// deploy/template/update.sh, the update every follower runs after the owner's deploy. A follower on main only fast-forwards; one on a branch of its own gets main merged in. A collision, a failed build or a server that doesn't
 // come back leaves it on what it had, and says so in ~/.cache/<name>-update.status. npm, npx, systemctl, journalctl,
 // curl and sleep are stand-ins here; git is real.
 import { test } from "node:test";
@@ -59,7 +58,7 @@ function box(): Box {
   commit(b.work, { "package.json": "{}\n", "package-lock.json": "{\"v\":1}\n", "app.txt": "one\ntwo\nthree\n" }, "start");
   git(b.work, "push", "-q", "origin", "main");
   git(root, "clone", "-q", b.origin, b.os);
-  git(b.os, "config", "user.name", "Atlas"); git(b.os, "config", "user.email", "atlas@t");
+  git(b.os, "config", "user.name", "Juno"); git(b.os, "config", "user.email", "harbor@t");
   mkdirSync(join(b.os, "dist")); writeFileSync(join(b.os, "dist", "index.html"), "old");
   writeFileSync(join(b.os, ".gitignore"), "dist*\n"); git(b.os, "add", ".gitignore"); git(b.os, "commit", "-q", "-m", "ignore");
   git(b.os, "push", "-q", "origin", "main"); git(b.work, "pull", "-q");
@@ -102,30 +101,30 @@ test("a follower's main with commits of its own stops: that work belongs on a br
 
 test("a follower on its own branch gets main merged in, and keeps its own work", () => {
   const b = box();
-  git(b.os, "switch", "-q", "-c", "atlas");
-  commit(b.os, { "atlas.txt": "robin's look\n" }, "Atlas: a look");
+  git(b.os, "switch", "-q", "-c", "harbor");
+  commit(b.os, { "harbor.txt": "robin's look\n" }, "Juno: a look");
   const core = commit(b.work, { "app.txt": "one\nTWO\nthree\n" }, "core change"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 0, r.out);
-  assert.equal(git(b.os, "branch", "--show-current"), "atlas");
-  assert.equal(readFileSync(join(b.os, "atlas.txt"), "utf8"), "robin's look\n");
+  assert.equal(git(b.os, "branch", "--show-current"), "harbor");
+  assert.equal(readFileSync(join(b.os, "harbor.txt"), "utf8"), "robin's look\n");
   assert.equal(readFileSync(join(b.os, "app.txt"), "utf8"), "one\nTWO\nthree\n");
-  assert.equal(git(b.os, "rev-list", "--count", `${core}..HEAD`), "2", "Atlas's commit and the merge");
-  assert.match(git(b.os, "log", "-1", "--format=%an %s"), new RegExp(`^OS update Merge the core's main \\(${core}\\) into atlas$`));
-  assert.equal(r.status.state, "ok"); assert.equal(r.status.branch, "atlas"); assert.equal(r.status.core, core);
+  assert.equal(git(b.os, "rev-list", "--count", `${core}..HEAD`), "2", "Juno's commit and the merge");
+  assert.match(git(b.os, "log", "-1", "--format=%an %s"), new RegExp(`^OS update Merge the core's main \\(${core}\\) into harbor$`));
+  assert.equal(r.status.state, "ok"); assert.equal(r.status.branch, "harbor"); assert.equal(r.status.core, core);
   assert.equal(ui(b), head(b));
-  // The next deploy merges again on top; nothing of Atlas's is lost.
-  commit(b.os, { "atlas2.txt": "more\n" }, "Atlas: more");
+  // The next deploy merges again on top; nothing of Juno's is lost.
+  commit(b.os, { "harbor2.txt": "more\n" }, "Juno: more");
   commit(b.work, { "app.txt": "ONE\nTWO\nthree\n" }, "core again"); git(b.work, "push", "-q");
   assert.equal(run(b).code, 0);
-  assert.ok(existsSync(join(b.os, "atlas2.txt")));
+  assert.ok(existsSync(join(b.os, "harbor2.txt")));
   assert.equal(readFileSync(join(b.os, "app.txt"), "utf8"), "ONE\nTWO\nthree\n");
 });
 
 test("a collision is undone and named; the branch, the UI and the server stay as they were", () => {
   const b = box();
-  git(b.os, "switch", "-q", "-c", "atlas");
-  const was = commit(b.os, { "app.txt": "one\natlas\nthree\n" }, "Atlas changes line two");
+  git(b.os, "switch", "-q", "-c", "harbor");
+  const was = commit(b.os, { "app.txt": "one\nharbor\nthree\n" }, "Juno changes line two");
   commit(b.work, { "app.txt": "one\ncore\nthree\n" }, "core changes line two"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 3);
@@ -135,13 +134,13 @@ test("a collision is undone and named; the branch, the UI and the server stay as
   assert.ok(!existsSync(join(b.home, "calls")), "no npm, no build, no restart");
   assert.equal(r.status.state, "conflict");
   assert.match(r.status.detail, /app\.txt/);
-  assert.match(r.status.detail, new RegExp(`atlas is still ${was}`));
+  assert.match(r.status.detail, new RegExp(`harbor is still ${was}`));
 });
 
 test("a merge that doesn't build goes back: code and node_modules as they were", () => {
   const b = box();
-  git(b.os, "switch", "-q", "-c", "atlas");
-  const was = commit(b.os, { "atlas.txt": "x\n" }, "Atlas");
+  git(b.os, "switch", "-q", "-c", "harbor");
+  const was = commit(b.os, { "harbor.txt": "x\n" }, "Juno");
   commit(b.work, { "BREAKS_BUILD": "", "package-lock.json": "{\"v\":2}\n" }, "core breaks the build"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 1);
@@ -156,8 +155,8 @@ test("a merge that doesn't build goes back: code and node_modules as they were",
 
 test("a merge that builds but doesn't start goes back and runs the old one again", () => {
   const b = box();
-  git(b.os, "switch", "-q", "-c", "atlas");
-  const was = commit(b.os, { "atlas.txt": "x\n" }, "Atlas");
+  git(b.os, "switch", "-q", "-c", "harbor");
+  const was = commit(b.os, { "harbor.txt": "x\n" }, "Juno");
   commit(b.work, { "CRASHES": "" }, "core crashes on start"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 1, r.out);
@@ -180,14 +179,14 @@ test("when the old one doesn't start either, it says broken", () => {
 
 test("uncommitted changes (the agent mid-edit) stop it with nothing touched", () => {
   const b = box();
-  git(b.os, "switch", "-q", "-c", "atlas");
-  const was = commit(b.os, { "atlas.txt": "x\n" }, "Atlas");
-  writeFileSync(join(b.os, "atlas.txt"), "half-typed\n");
+  git(b.os, "switch", "-q", "-c", "harbor");
+  const was = commit(b.os, { "harbor.txt": "x\n" }, "Juno");
+  writeFileSync(join(b.os, "harbor.txt"), "half-typed\n");
   commit(b.work, { "app.txt": "x\n" }, "core"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 1);
   assert.equal(head(b), was);
-  assert.equal(readFileSync(join(b.os, "atlas.txt"), "utf8"), "half-typed\n");
+  assert.equal(readFileSync(join(b.os, "harbor.txt"), "utf8"), "half-typed\n");
   assert.equal(r.status.state, "waiting");
   assert.ok(!existsSync(join(b.home, "calls")), "no npm, no build, no restart");
 });

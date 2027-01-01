@@ -216,11 +216,11 @@ export async function setRow(dbId: string, rowId: string, change: { title?: stri
   }
   if (demoNet()) { const open = cache.get(rowId); if (open) put({ ...open, ...change, values: change.values ? strip({ ...open.values, ...change.values }) : open.values } as Page); return; }
   try {
-    // a Music Songs row: `music` says whether what she changed went into its MP3s too (server/pages-music.ts ownerUpdate)
-    const { music, ...pg } = await patch<Page & { music?: { message: string | null } }>(`/os/api/pages/${rowId}`, change);
-    const open = cache.get(rowId);
-    put(open ? { ...pg, body: open.body } : pg);
-    if (music?.message) sink(music.message); // saved here, not in the MP3: said, never shown as if it went through
+    const saved = await patch<Page & { music?: { message: string | null } }>(`/os/api/pages/${rowId}`, change);
+    const note = saved.music?.message; // a song whose MP3 didn't get the change (server/songs-write-back.ts)
+    delete saved.music;
+    put({ ...saved, body: cache.get(rowId)?.body ?? saved.body });
+    if (note) sink(note);
   } catch (e: any) { await refreshDb(dbId); sink(e?.message ?? String(e)); } // shown, and the database as it really is
 }
 const strip = (v: Values) => Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== "" && !(Array.isArray(x) && !x.length))) as Values;

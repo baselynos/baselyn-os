@@ -44,8 +44,8 @@ export const isStock = (i: Pick<Instance, "stock">) => i.stock === true;
 export type FeatureGroup = "Work" | "Crew" | "Make" | "System";
 type Def = { id: string; label: string; description: string; group: FeatureGroup; default: boolean; needs?: string; locked?: boolean };
 const REGISTRY = [
-  // Calendar: optional read-only planning view (Google calendars, native OS due dates, private imports, per-event checkoffs).
-  { id: "calendar", label: "Calendar", description: "Owner-only read-only Google calendars, native due dates and private reference/review snapshots.", group: "Work", default: false },
+  // Calendar: everything the OS has a date for, in a month or a list, with a tick of its own (server/calendar-dates.ts)
+  { id: "calendar", label: "Calendar", description: "Everything with a date in one place: reminders, tasks, ship dates and school work.", group: "Work", default: false },
   { id: "projects", label: "Projects", description: "A folder per client or venture, and the scope picker in the title bar.", group: "Work", default: true },
   // the automatic GitHub invite and removal from Share → Agent Bridge Keys (server/project-repo.ts): off until the owner
   // has seen a first real invite on a throwaway repo; the repo slot, its link and GitHub's own access page don't need it
@@ -180,7 +180,7 @@ Object.assign(ABSENT_WHY, ...DEFS.map((a) => a.absentWhy ?? {})); // the add-ons
 const ROUTES: [RegExp, FeatureKey][] = [
   [/^\/os\/api\/app-line(\/|$)/, "appLine"],
   [/^\/os\/api\/(?:agent\/browser|desktop\/line)(?:\/|$)/, "desktopLine"],
-  [/^\/os\/api\/atlas\/calendar(\/|$)/, "calendar"],
+  [/^\/os\/api\/calendar(\/|$)/, "calendar"],
   [/^\/os\/api\/(agent\/)?(finance|invoices|quotes)(\/|$)/, "finance"],
   [/^\/os\/api\/(agent\/)?school(\/|$)/, "school"],
   [/^\/os\/api\/(agent\/)?family\/kitchen(\/|$)/, "kitchen"], // Family → Kitchen (server/kitchen.ts), and the household agent's look (server/kitchen-agent.ts)

@@ -50,6 +50,9 @@ function bracket(t: string): number {
 }
 // a message sent while the agent was busy: Hermes says where it came from first, then the words
 const ORIGIN = /^Gateway message origin \(JSON data[^\n]*\n(\{[^\n]*\})\n(?:Do not guess[^\n]*\n)?/, LATE_END = /\n?\[\/OUT-OF-BAND USER MESSAGE\][\s\S]*$/;
+// older lines from the chat, put above a message (what was replied to, what was said lately) with their writers' names on
+// them. None of it is this message: that starts after the mark
+const QUOTED = /^\[(?:Context around the replied-to message|Recent channel messages|Messages prefixed with \[unverified\])/, NEW = "\n[New message]\n";
 export type Typed = { text: string; who: string; /** the account it was sent from, when it says */ by?: string };
 /** The words somebody typed and the name in front of them, or null when nobody did. Hermes puts a name there only where
  *  several people write (`shared`); anywhere else a bracket is the owner's own. */
@@ -67,6 +70,8 @@ export function typed(raw: string, shared = true): Typed | null {
     const rest = afterNote(t);
     if (rest !== null) { t = rest; any = true; continue; }
     if (AUTOMATIC.test(t)) return null;
+    const mark = QUOTED.test(t) ? t.indexOf(NEW) : -1;
+    if (mark >= 0) { t = t.slice(mark + NEW.length).trimStart(); any = true; continue; }
     if (AROUND.test(t)) {
       const end = bracket(t);
       if (end < 0) return null; // cut off half-way: nothing of the owner's to find

@@ -13,7 +13,7 @@
 // branch that brings in add-ons written before this guard records theirs once with
 //   UI_GUARD_SEED=addons/<id> node --test test/ui-guard.test.ts   (only when that add-on has no baseline yet)
 // A passing guard proves the patterns it reads, nothing more: a part drawn some way it doesn't know is a reviewer's to
-// catch. The Atlas layout's files (FILE_SKIP) belong to its own branch and aren't read.
+// catch.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -27,13 +27,6 @@ const BASELINE = join(REPO, "test/ui-guard.baseline.json");
 const SHARED = new Set(["src/components/ui.tsx", "src/components/Dialog.tsx", "src/components/MediaViewer.tsx", "src/components/ContextMenu.tsx",
   "src/components/context-menu.css", "src/components/place.ts", "src/components/SideSection.tsx", "src/components/Help.tsx",
   "src/components/help.css", "src/views/settings-row.tsx", "src/styles.css"]);
-/** Not read at all, with why. */
-const FILE_SKIP: Record<string, string> = {
-  "src/views/calendar.tsx": "the Atlas layout (its own branch's to change)",
-  "src/views/calendar-agenda.tsx": "the Atlas layout",
-  "src/views/calendar.css": "the Atlas layout",
-  "src/shell/CalendarNavIcon.tsx": "the Atlas layout",
-};
 /** A rule that doesn't apply to a file, with why. */
 const RULE_SKIP: Record<string, { rules: string[]; why: string }> = {
   "src/office/doc/doc.css": { rules: ["css-hard-colour", "css-hard-radius"], why: "a document's own content (ink, highlights, page) is the document's, not the OS's" },
@@ -101,7 +94,7 @@ function scanned() {
   const all = [...walk(join(REPO, "src")), ...readdirSync(join(REPO, "addons"), { withFileTypes: true })
     .filter((e) => e.isDirectory()).flatMap((e) => walk(join(REPO, "addons", e.name)))];
   return all.map((p) => relative(REPO, p).split("\\").join("/"))
-    .filter((f) => /\.(tsx|ts|css)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.endsWith(".d.ts") && !SHARED.has(f) && !(f in FILE_SKIP));
+    .filter((f) => /\.(tsx|ts|css)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.endsWith(".d.ts") && !SHARED.has(f));
 }
 
 // ── TypeScript / TSX ─────────────────────────────────────────────────────────────────────────────────────────────

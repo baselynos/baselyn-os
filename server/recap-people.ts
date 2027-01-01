@@ -1,12 +1,14 @@
 // Which of the people who write to the agents is the owner, for the year recap: somebody else's messages are never in it.
 // The count (server/recap-worker.ts) keeps every person as a fingerprint: of the account a chat was opened by ("u…"), and
 // of the name a chat app put in front of a message where several people write ("n…"). "" is a place only the owner writes
-// in (the OS, its phone app, a terminal). "?discord" is a private chat on Discord with nothing to say who's in it, and
-// "*discord" somebody in a shared one, who's never taken for the owner.
+// in (the OS, its phone app, a terminal). "?discord" is a private chat on Discord with nothing to say who's in it,
+// "*discord" somebody in a shared one, and "*cli" a script that asked one thing in a terminal, who's never the owner.
 //   • A name goes with the account that opens chats under it, so a new name on the same account is still the owner.
 //   • The owner's account in an app is the one that goes by their name. With two people of that name, it's the one called
 //     exactly that; when that doesn't settle it either, nobody's messages from that app are counted.
-//   • Where nobody goes by their name, it's the only account that writes to the agents privately. Never "whoever wrote most".
+//   • Where nobody goes by their name, it's the only account that writes to the agents privately. With none that does, it's
+//     the only one there is, as long as every name seen there is that account's too. Never "whoever wrote most".
+//   • A message with nothing to say whose it is goes with the owner only where nobody else has ever been seen.
 import type { DatabaseSync } from "node:sqlite";
 
 /** Where nobody but the owner writes: these are no chat app's. */
@@ -33,14 +35,15 @@ export function ownersOf(people: { k: string; app: string; own: number }[], link
       if (to.length && to[0].n >= all * 0.9) account.set(k, to[0].id); // (two accounts under one name: neither)
     }
     const alike = names.filter((p) => p.own), exact = alike.filter((p) => p.own === 2), theirs = exact.length ? exact : alike;
-    const accounts = new Set(theirs.flatMap((p) => account.get(p.k) ?? [])), writing = here.filter((p) => p.k[0] === "u" && p.own);
-    const id = accounts.size === 1 ? [...accounts][0] : !alike.length && writing.length === 1 ? writing[0].k : null;
+    const accounts = new Set(theirs.flatMap((p) => account.get(p.k) ?? [])), known = here.filter((p) => p.k[0] === "u"), writing = known.filter((p) => p.own);
+    const alone = !writing.length && known.length === 1 && names.every((p) => account.get(p.k) === known[0].k) ? known : writing;
+    const id = accounts.size === 1 ? [...accounts][0] : !alike.length && alone.length === 1 ? alone[0].k : null;
     if (id) { mine.add(id); for (const [name, to] of account) if (to === id) mine.add(name); }
     // a name with no account behind it anywhere: an older Hermes kept none
     const loose = theirs.filter((p) => !linked.has(p.k));
     if (loose.length === 1 && accounts.size < 2 && theirs.every((p) => p === loose[0] || mine.has(p.k))) mine.add(loose[0].k);
     const sure = here.filter((p) => p.k[0] === "n" || p.k[0] === "u");
-    if (sure.length && sure.every((p) => mine.has(p.k))) mine.add(`?${app}`); // (nobody else is known there, and the owner is)
+    if (sure.length && sure.every((p) => mine.has(p.k))) { mine.add(`?${app}`); if (known.length) mine.add(`*${app}`); } // (nobody else is known there, and the owner is)
   }
   return mine;
 }

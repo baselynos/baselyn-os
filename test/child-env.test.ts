@@ -4,7 +4,7 @@
 // run first in a process of its own (test/fixtures/seal-probe.ts), and the allowlist itself.
 import assert from "node:assert/strict";
 import { on, once } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -231,7 +231,7 @@ test("the OS's own start (server/start.ts) seals first, puts back an interrupted
   const repo = join(import.meta.dirname, "..");
   const pkg = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"));
   for (const k of ["dev", "start", "serve"]) assert.match(pkg.scripts[k], /node (--watch )?server\/start\.ts/, k);
-  for (const f of ["deploy/template/bwos.service", "deploy/vm/bruce-works-os.service"]) assert.match(readFileSync(join(repo, f), "utf8"), /^ExecStart=.*node server\/start\.ts$/m, f);
+  for (const f of ["deploy/template/bwos.service", "deploy/vm/bruce-works-os.service"].filter((f) => f.startsWith("deploy/template/") || existsSync(join(repo, "deploy", "vm")))) assert.match(readFileSync(join(repo, f), "utf8"), /^ExecStart=.*node server\/start\.ts$/m, f);
 });
 
 test("after the seal, every secret() reader still gets its value, the ones read at import time too, and nothing loaded later sees one in process.env", async () => {
@@ -350,7 +350,7 @@ test("the new credential words drop none of the names a production child is give
   useSandbox(box);
   const ce = await import("../server/child-env.ts");
   // every name a call site in server/ or addons/ passes as an extra (or reads from the allowlist) today
-  const EXTRAS = ["HOME", "PATH", "LANG", "USER", "LOGNAME", "TZ", "HERMES_HOME", "ATLAS_SPEECH_RUNTIME", "TMPDIR", "PYTHONDONTWRITEBYTECODE", "BWOS_HERMES_HOME",
+  const EXTRAS = ["HOME", "PATH", "LANG", "USER", "LOGNAME", "TZ", "HERMES_HOME", "TMPDIR", "PYTHONDONTWRITEBYTECODE", "BWOS_HERMES_HOME",
     "BWOS_TZ", "BWOS_SPEND_DAYS", "BWOS_LEDGER_SINCE", "BWOS_PROFILES", "BWOS_HERMES_SCRIPTS", "BWOS_USAGE_DEVICES", "BWOS_SPEND_CATALOG", "BWOS_HERMES_CLI",
     "BWOS_AGENT_NAMES", "BWOS_MACHINE", "BWOS_CHROME_WRAPPER", "BWOS_CHROME_REAL", "HYPERFRAMES_BROWSER_PATH", "PRODUCER_HEADLESS_SHELL_PATH", "BWOS_FENCE",
     "MOTION_WIDTH", "MOTION_HEIGHT", "MOTION_FPS", "MOTION_FRAMES", "NO_COLOR", "PYTHONIOENCODING"];

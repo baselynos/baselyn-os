@@ -60,7 +60,10 @@ db.exec(`
 `);
 
 const now = () => new Date().toISOString();
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today, and this year, where the owner is. The server's own clock is often UTC: there, every evening is already
+ *  tomorrow, and on December 31 the next invoice was numbered for the new year while it was dated and filed in the old. */
+const today = () => Docs.localToday();
+const thisYear = () => today().slice(0, 4);
 const sid = (...parts: string[]) => createHash("sha1").update(parts.join("|")).digest("hex").slice(0, 16);
 const num = (v: unknown) => {
   const n = parseFloat(String(v ?? "").replace(/[$,\s]/g, ""));
@@ -385,7 +388,7 @@ const ISSUED = ["sent", "open", "unpaid", "overdue"];
 
 function invoiceSummary() {
   const rows = db.prepare("select status, amount, issued_date, due_date, paid_date from business_invoices").all() as any[];
-  const y = String(new Date().getFullYear());
+  const y = thisYear();
   const outstanding = rows.filter((r) => ISSUED.includes(r.status));
   return {
     count: rows.length,
@@ -431,7 +434,7 @@ function scanDisk(dir: string, depth: number, out: Set<string>) {
   }
 }
 
-export function nextNumber(year = new Date().getFullYear()) {
+export function nextNumber(year = thisYear()) {
   const seen = new Set<string>();
   for (const r of db.prepare("select invoice_number from business_invoices where invoice_number is not null").all() as any[]) {
     for (const m of String(r.invoice_number).matchAll(NUM_RE)) seen.add(`${m[1]}-${m[2]}`);
@@ -659,7 +662,7 @@ function scanNames(dir: string, depth: number, visit: (name: string, path: strin
 }
 const documentDirs = () => [f.invoiceDir, f.quoteDir, join(config.library.root, "Documents"), ...f.invoiceScanDirs];
 
-export function nextQuoteNumber(year = new Date().getFullYear()) {
+export function nextQuoteNumber(year = thisYear()) {
   const { seen, add } = quoteSeen();
   for (const d of documentDirs()) scanNames(d, 5, (name) => add(name));
   let max = 0;

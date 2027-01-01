@@ -141,8 +141,8 @@ test("a project chat gets the brief, where we left off, then the note; its saved
   const hist = (await api.get(`/os/api/comms/default/sessions/${sid}/messages`)).data;
   assert.deepEqual([hist[0].content, hist[0].brief, hist[0].note, hist[0].left], ["Price the lumber", true, true, true]);
   const chats = join(biz, "Garden Shed", "Chats");
-  const file = await until(() => (existsSync(chats) ? readdirSync(chats) : []), (f) => f.length === 1);
-  const md = readFileSync(join(chats, file[0]), "utf8");
+  const saved = () => (existsSync(chats) ? readdirSync(chats) : []).map((f) => readFileSync(join(chats, f), "utf8"));
+  const [md] = await until(saved, (f) => f.length === 1 && f[0].includes("Price the lumber")); // (the file is there before its words are)
   assert.ok(md.includes("Price the lumber") && !md.includes("About this chat") && !md.includes("Project brief"), md.slice(0, 400));
   assert.equal(await say(sid, "and screws"), "and screws");
 });

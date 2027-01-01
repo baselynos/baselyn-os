@@ -25,7 +25,7 @@ test("the recent files, newest first, a tab per kind, and what a phone cannot be
     ["Care plan quote", "Doc", "Library · Documents · 16 bytes"], ["Plate prices", "Sheet", "Harbor Street Bakery · Docs · 13 bytes"], ["Menu draft v2", "PDF", "Library · Documents · 17 bytes"],
     ["Order sheet", "Sheet", "Shop files · 25 bytes"], ["Site walk notes", "Note", "Library · Documents · 107 bytes"], ["Spring menu deck", "Deck", "Library · Documents · 12 bytes"]]);
   assert.deepEqual(rows.slice(0, 3).map((row) => row.value), ["2 hr ago", "5 hr ago", YESTERDAY]);
-  assert.match(rows[3].value!, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  assert.match(rows[3].value!, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?$/);
   assert.equal(rows.length, 19, "20 of the list, less the one in a watched folder");
   assert.equal(rows.some((row) => /Receipt|Gone since/.test(row.title)), false);
   assert.deepEqual(page.blocks.at(-1), { kind: "text", look: "quiet", text: "1 more file can only be opened on your OS." });

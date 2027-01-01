@@ -4,11 +4,15 @@ import { useState, type ReactNode } from "react";
 import { Button, copyText, Loading, Menu, Seg } from "../components/ui";
 import { AlertTriangle, CheckCircle2, Copy, Download, RefreshCw, Wrench } from "lucide-react";
 import { Row, RowGroup } from "./settings-row";
+import { TrackMap } from "./track-map";
+import { trackPicture, trackWords } from "../lib/track-map";
 import { ago } from "../lib/format";
 import { plainError } from "../lib/plain-error";
 import { Agent, has, INSTANCE, PRODUCT } from "../lib/instance";
 import { toast, useStore } from "../lib/store";
 import { conflictFiles, conflictMessage, formatUpdateDate, useUpdates, type ChangelogPayload, type UpdateStatus } from "../lib/updates";
+
+const TRACKS_ARE = "Stable: tested milestone releases. Nightly: each day's changes as they ship.";
 
 function statusChip(st: UpdateStatus): { cls: string; text: string } {
   if (st.mode === "managed") return { cls: "quiet", text: "Managed" };
@@ -92,6 +96,7 @@ export function UpdatesSettings() {
 
   const chip = statusChip(st);
   const isRunning = st.running || reconnecting;
+  const mapped = trackPicture(st) !== null; // both tracks are published, so there are two to compare
   const merges = conflictFiles(st);
   const needsMerge = st.mode === "pull" && merges > 0 && !isRunning;
   const mergeNote = st.conflictAgentNote ?? st.lastResult?.agentNote ?? null;
@@ -139,9 +144,10 @@ export function UpdatesSettings() {
           <div className="upd-bar" role="progressbar" aria-label="Update" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="upd-bar-fill" style={{ width: `${pct}%` }} /></div>
           <div className="set-hint">If anything goes wrong, your OS goes back to its previous version by itself.</div>
         </div>}
-        {st.mode === "pull" && <Row label="Update track" state="Stable: tested milestone releases. Nightly: each day's changes as they ship.">
+        {st.mode === "pull" && <Row label="Update track" state={mapped ? trackWords(st) : TRACKS_ARE} hint={mapped ? TRACKS_ARE : undefined}>
           <Seg label="Update track" value={st.track} disabled={switchingTrack || isRunning} options={[{ id: "stable", label: "Stable" }, { id: "nightly", label: "Nightly" }]} onChange={(track) => void pickTrack(track)} />
         </Row>}
+        {mapped && <div className="set-row trk-row"><TrackMap status={st} /></div>}
         {st.mode === "pull" && (st.addons?.length ?? 0) > 0 && <Row label="Add-ons kept" state={st.addons!.filter((a) => a.problem).map((a) => a.problem).join(" ") || undefined}
           hint="Every update is checked with your add-ons in a separate copy first. One that would break an add-on is stopped before it changes anything.">
           <span className="dim">{st.addons!.map((a) => a.name).join(", ")}</span>

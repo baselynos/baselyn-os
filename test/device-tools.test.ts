@@ -19,10 +19,10 @@ test('device packs are fixed HTTPS data with hashes, independent of a user or ag
 });
 
 test('all 28 local voices are selectable, including Heart, with six featured picks', () => {
-  assert.equal(voiceFor('mira', 'xai_eve'), 'af_heart');
-  assert.equal(voiceFor('atlas', 'af_heart'), 'af_heart');
-  assert.equal(voiceFor('jade', 'heart'), 'af_heart');
-  assert.equal(voiceFor('atlas'), 'am_fenrir');
+  assert.equal(voiceFor('xai_eve'), 'af_heart');
+  assert.equal(voiceFor('af_heart'), 'af_heart');
+  assert.equal(voiceFor('heart'), 'af_heart');
+  assert.equal(voiceFor(), 'af_heart');
   assert.equal(voiceIds.length, 28);
   assert.equal(featured.length, 6);
   assert.deepEqual(filtered('Picks', []), featured);
@@ -31,7 +31,7 @@ test('all 28 local voices are selectable, including Heart, with six featured pic
   assert.equal(downloadSize('af_heart', ['af_bella']), '523 KB');
   assert.equal(downloadSize('bf_lily', ['bf_lily']), 'Downloaded');
   for (const id of voiceIds) {
-    assert.equal(voiceFor('atlas', id), id);
+    assert.equal(voiceFor(id), id);
     const names = pack(id).map((a) => a.name);
     assert.deepEqual(names.filter((n) => /^[ab][fm]_/.test(n)), [id + '.bin']);
     assert.equal(names.length, 8);

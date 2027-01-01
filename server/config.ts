@@ -225,9 +225,6 @@ type RawConfig = {
   crew?: { complete?: CompleteRaw & { fallback?: CompleteRaw & { on?: boolean } } };
   // The layout template the OS starts on (src/lib/layouts.ts): "standard" (the default).
   layout?: string;
-  // Calendar (server/atlas-calendar.ts, off unless features.calendar is on): google is the Google accounts it reads, by
-  // alias: { "personal": "<address>" } (up to 4; each alias's sign-in is ~/.hermes/atlas_planner/credentials/google/<alias>/token.json).
-  calendar?: { google?: Record<string, string> };
   // Add-ons & Skins catalog (server/catalog.ts, Settings → Add-ons & Skins): repo or raw catalog.json URL/path.
   // allowAddonInstalls: off by default while staged builds and updater-safe add-on lists are finished (skins always work).
   catalog?: { url?: string; repo?: string; branch?: string; allowAddonInstalls?: boolean };
@@ -255,20 +252,6 @@ type RawConfig = {
 };
 
 // BWOS_CONFIG lets a host keep its own config outside the repo (the VM does: ~/.config/bruce-works-os/config.json)
-/** Config calendar.google: { alias: address }, aliases a-z0-9_ (up to 32 long), plain email addresses, 4 at most; anything
- *  else stops the start, so a typo never quietly reads nobody's calendar. */
-function googleAliases(v: unknown): Record<string, string> {
-  if (v === undefined) return {};
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("config calendar.google must be { \"alias\": \"address\" }");
-  const out = Object.entries(v as Record<string, unknown>);
-  if (out.length > 4) throw new Error("config calendar.google: 4 accounts at most");
-  for (const [alias, address] of out) {
-    if (!/^[a-z][a-z0-9_]{0,31}$/.test(alias)) throw new Error(`config calendar.google: "${alias}" isn't an alias (a-z, 0-9, _)`);
-    if (typeof address !== "string" || !/^[^\s@/]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,}$/i.test(address)) throw new Error(`config calendar.google.${alias} isn't an email address`);
-  }
-  return Object.freeze(Object.fromEntries(out)) as Record<string, string>;
-}
-
 export const CONFIG_PATH = process.env.BWOS_CONFIG ? expand(process.env.BWOS_CONFIG) : join(ROOT, "bwos.config.json");
 /** The OS's own env file (the one its service starts with): BWOS_ENV, read the way every path here is (~ is the home
  *  folder, anything else relative to the core), else beside the config. The one answer for the secret card's writer
@@ -323,7 +306,7 @@ const desktopHost = raw.desktopLine?.host, desktopKeysFile = raw.desktopLine?.ke
 const desktopHosts = [...(raw.allowedHosts ?? []), `127.0.0.1:${raw.port}`, `localhost:${raw.port}`, `[::1]:${raw.port}`];
 
 export const config = {
-  ...raw,
+  ...raw, // (a block the core has no use for is an add-on's own: it comes through as written)
   instance: {
     product, owner: text(raw.instance?.owner, raw.instance?.product || raw.instance?.brand ? brand : DEFAULT_INSTANCE.owner, 40), brand, short,
     agent, agentProfile: profiles[0]?.id ?? "default", agentId: defaultAgentId, profiles: profiles.map((p) => ({ id: p.id, name: p.name })),
@@ -450,7 +433,6 @@ export const config = {
   },
   crew: { complete: parseComplete(raw.crew?.complete, { key: secret("BWOS_COMPLETE_KEY") || undefined }) },
   layout: typeof raw.layout === "string" ? raw.layout.trim() : "",
-  calendar: { google: googleAliases(raw.calendar?.google) },
   catalog: {
     url: typeof raw.catalog?.url === "string" ? raw.catalog.url.trim() : "",
     repo: typeof raw.catalog?.repo === "string" ? raw.catalog.repo.trim() : "",

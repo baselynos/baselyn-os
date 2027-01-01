@@ -5,6 +5,7 @@ import { api, post, put } from "./api";
 import { plainError } from "./plain-error";
 import { ME, PRODUCT } from "./instance";
 import { toast, useStore } from "./store";
+import type { TrackPlace } from "./track-map";
 import { updateSnapshots } from "./update-snapshot";
 
 export type UpdateMode = "pull" | "managed" | "disabled";
@@ -35,12 +36,18 @@ export type UpdateLastResult = {
 /** An add-on installed from the catalog, kept across updates (problem: what's wrong with its files, plain words). */
 export type KeptAddon = { name: string; problem: string | null };
 
+export type { TrackPlace } from "./track-map";
+
 export type UpdateStatus = {
   mode: UpdateMode;
   state: UpdateState;
   product: string;
   track: UpdateTrack;
   availableTracks: UpdateTrack[];
+  /** where Stable and Nightly stand beside this OS (an older server leaves it out; empty when only one is published) */
+  tracks?: TrackPlace[];
+  /** how many updates Nightly has that Stable doesn't have yet (an older server leaves it out) */
+  nightlyAhead?: number;
   currentDate: string | null;
   currentSummary: string | null;
   customBranch: boolean;
@@ -83,6 +90,11 @@ export const DEMO_STATUS: UpdateStatus = {
   product: PRODUCT,
   track: "stable",
   availableTracks: ["stable", "nightly"],
+  tracks: [
+    { id: "stable", date: new Date(Date.now() - 86_400_000).toISOString(), waiting: 2 },
+    { id: "nightly", date: new Date().toISOString(), waiting: 5 },
+  ],
+  nightlyAhead: 3,
   currentDate: new Date(Date.now() - 3 * 86_400_000).toISOString(),
   currentSummary: "Projects sharing and build checklists",
   customBranch: false,
@@ -212,7 +224,7 @@ export async function runUpdateNow(demo: boolean, dispatch: (a: any) => void): P
 
 export async function switchUpdateTrack(track: UpdateTrack, demo: boolean, dispatch: (a: any) => void): Promise<UpdateStatus | null> {
   if (demo) {
-    const next: UpdateStatus = { ...DEMO_STATUS, track };
+    const next: UpdateStatus = { ...DEMO_STATUS, track, availableCount: DEMO_STATUS.tracks?.find((t) => t.id === track)?.waiting ?? DEMO_STATUS.availableCount };
     store.mode(true);
     store.patch({ status: next, error: null });
     toast(dispatch, `Demo mode — switched to ${track === "nightly" ? "Nightly" : "Stable"}`);

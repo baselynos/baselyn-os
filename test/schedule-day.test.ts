@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import type { SchedItem } from "../src/lib/api.ts";
 import { dayPlan, jobName, needsLook, scheduleOf, whenOf, whenWords } from "../src/lib/schedule-day.ts";
 
+// The times below are one reader's clock, so it's the same clock wherever this runs.
+process.env.TZ = "America/Los_Angeles";
 const MIN = 60_000, H = 60 * MIN, iso = (t: number) => new Date(t).toISOString();
 const NOON = +new Date(2026, 11, 30, 12, 0), at = (day: number, h: number, m = 0) => +new Date(2026, 11, day, h, m);
 const job = (id: string, p: Partial<SchedItem>): SchedItem => ({ source: "hermes", id, name: id, agent: "Mira", profile: "default", store: "default", kind: "agent", schedule: { kind: "cron", text: "0 9 * * *", human: "", tz: "UTC" },

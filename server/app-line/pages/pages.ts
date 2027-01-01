@@ -3,7 +3,7 @@
 //   ""          the top pages, favorites first         recent      what changed lately
 //   p/<id>      one page, database or row              p/<id>/v/<view>   a database through another of its views
 import { blocksToMarkdown } from "../../../src/lib/notion-md.ts";
-import { bodyFacts, computeRow, plainText, viewRows, walk, type Block, type Page, type PageNode, type Prop, type Row } from "../../../src/lib/pages-model.ts";
+import { bodyFacts, computeRow, numberText, plainText, viewRows, walk, type Block, type Page, type PageNode, type Prop, type Row } from "../../../src/lib/pages-model.ts";
 import * as pages from "../../pages.ts";
 import * as projects from "../../projects.ts";
 import { count, cut, definePage, doc, fail, fields, finder, lookup, markdown, pathTo, row, say, section, shown as covered, slice, text, to, type PageBlock, type PageCtx } from "./kit.ts";
@@ -65,9 +65,6 @@ function words(page: Page, titleOf: (id: string) => string): PageBlock[] {
   return whole ? [markdown(whole.slice(0, MAX_TEXT)), ...(whole.length > MAX_TEXT ? [text("The rest of this page is on your OS.", "quiet")] : [])] : [];
 }
 
-function numberWords(value: number, format: Prop["format"]) {
-  return format === "percent" ? `${value}%` : format === "dollar" ? value.toLocaleString("en-US", { style: "currency", currency: "USD" }) : value.toLocaleString("en-US");
-}
 function dateWords(value: string) {
   const [day, clock] = value.split("T");
   if (!clock) return say.day(day);
@@ -80,7 +77,7 @@ function valueWords(prop: Prop, value: unknown, rowsOf: (db: string) => Row[]): 
   const names = (ids: unknown, from: { id: string; name?: string; title?: string }[]) => (Array.isArray(ids) ? ids : []).map((id) => from.find((item) => item.id === id)).map((item) => item?.name ?? item?.title ?? "").filter(Boolean).join(", ");
   switch (prop.type) {
     case "text": return cut(plainText(String(value)), 300);
-    case "number": return typeof value === "number" ? numberWords(value, prop.format) : "";
+    case "number": return typeof value === "number" ? numberText(value, prop.format, "en-US") : "";
     case "select": case "status": return names([value], prop.options ?? []);
     case "multi": return names(value, prop.options ?? []);
     case "date": return dateWords(String(value));

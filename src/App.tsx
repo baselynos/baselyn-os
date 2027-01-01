@@ -27,6 +27,7 @@ import { ErrorBoundary } from "./components/error-boundary";
 import { IconButton } from "./components/ui";
 import { SideFrame } from "./components/SideSection";
 import { LOOK } from "./lib/layout";
+import { useFocusViews } from "./lib/focus-views";
 import { HelpHost } from "./components/Help";
 import { AddonProviders } from "./lib/addon-hooks";
 
@@ -42,23 +43,7 @@ function Shell() {
   const { s, d } = useStore();
   const tab = s.tabs.find((t) => t.id === s.active) ?? s.tabs[0];
   const label = allViews().find((v) => v.id === s.view)?.label ?? "";
-  // Home and the one-site directory start focused; secondary tools remain available
-  // through the existing Details toggle. Restore the prior panel choice on work views.
-  const priorView = useRef<string | null>(null);
-  const priorPanel = useRef(s.sideOpen);
-  useEffect(() => {
-    if (!LOOK.focusViews.length) return; // the standard layout: the side panel stays where it was left
-    const focused = LOOK.focusViews.includes(s.view);
-    const wasFocused = priorView.current !== null && LOOK.focusViews.includes(priorView.current);
-    if (priorView.current !== s.view) {
-      if (focused) {
-        if (!wasFocused) priorPanel.current = s.sideOpen;
-        d({ type: "side", open: false });
-      } else if (wasFocused) d({ type: "side", open: priorPanel.current && !isPhone() });
-      priorView.current = s.view;
-    }
-  }, [s.view, d]);
-
+  useFocusViews(s.view, s.sideOpen, (open) => d({ type: "side", open }));
 
   // Screens ahead of time (screens.tsx): the one a pointer, a finger or the focus is on at once; then, once the first
   // screen is up, the areas on the bar and the rest, one at a time.

@@ -5,7 +5,7 @@
 #
 # Your config (~/.config/<name>/), your skin and your data are outside the repo, so nothing here can conflict with
 # them. A clone on the core's branch (main) only ever fast-forwards. A clone on a branch of its own (Robin's OS is on
-# "atlas-main", where his agent builds) gets the core's main merged into it, so the core's updates still reach it and its
+# "my-main", where his agent builds) gets the core's main merged into it, so the core's updates still reach it and its
 # own work stays. Changes not committed stop it with nothing touched (the next update tries again). The exact commit
 # fetched is the one merged (never the branch name, which can move meanwhile); a merge is worked out first without
 # touching anything, and one that collides, or that git can't work out, stops the update before anything changes. A

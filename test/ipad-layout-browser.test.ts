@@ -919,6 +919,9 @@ const PAGES: View[] = [
   { name: "Crew → Updates", view: "agents", demo: true, patch: { crewMode: "updates" }, ready: `document.querySelectorAll(".up-title").length >= 3`, ipad: [], desktop: [] },
   { name: "Crew → Schedules", view: "agents", demo: true, patch: { crewMode: "schedules" }, ready: `document.querySelectorAll(".sc-day-row").length >= 3`, ipad: [], desktop: [] },
   { name: "Family → Month", view: "family", demo: true, ready: `document.querySelectorAll(".fam-month .fam-ev").length >= 5`,
+    // (a day with something short on it is the one picked: its name is a button, 18px tall until 2026-12-31, and it was
+    // only ever measured when the machine's day and the made-up family's weren't the same)
+    act: `[...document.querySelectorAll(".fam-month .fam-cell")].find((c) => c.textContent.includes("Swim lesson")).click()`, acted: `!!document.querySelector(".fam-panel .fam-open")`,
     // (80: an event in a ~60px day was "4 PM S…"; too narrow for words, a day shows coloured bars and the day's list says what)
     ipad: [{ kind: "wideOrBar", sel: ".fam-month .fam-ev", min: 80, what: "an event in the month" }, { kind: "onScreen", sel: ".fam-panel", what: "the picked day's list" }],
     desktop: [{ kind: "wideOrBar", sel: ".fam-month .fam-ev", min: 80, needText: true, what: "an event in the month" }] },

@@ -7,8 +7,8 @@
 // bar to skip through it, so a flagged song can be heard and decided without leaving the list.
 // "Add a folder" brings in a folder of MP3s she already has (from Files, e.g. her own MP3 Files): its songs as a list,
 // their tags read, nothing downloaded; play, the check, Fix and tag edits then work on them where they are.
-// Trim intro (a download list's saved songs, once each): hear where the song really starts and cut the MP3 there; the
-// untrimmed one is kept in Trim originals (server/music.ts trimIntro).
+// Trim (a saved song's ⋯): listen for where the song really starts or ends and cut the rest off. The whole song is kept, and
+// Restore puts it back (server/music.ts, the last part).
 // The owner's agent can do all of that too (bwos music …), except take anything off or add a folder. Off unless `music` is on.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, Check, Disc3, ExternalLink, FolderOpen, FolderPlus, Hash, Link2, Loader2, Music as MusicIcon, Pause, Pencil, Play, Plus, RefreshCw, Scissors, Search, ShieldCheck, Square, ThumbsUp, Upload, Wrench, X } from "lucide-react";
@@ -43,7 +43,12 @@ type Checks = { verified: number; look: number; unknown: number; moved: number; 
 type Source = { ws: number | string; path: string; name: string };
 type ListSummary = { id: string; name: string; folder: string; source?: Source | null; running: boolean; checking?: boolean; detailing?: boolean; applying?: boolean; by: string; total: number; counts: Record<State, number>; checks?: Checks };
 type List = { id: string; name: string; folder: string; source?: Source | null; running: boolean; checking?: boolean; detailing?: boolean; applying?: boolean; by: string; tracks: Track[] };
-type Status = { ytdlp: boolean; ffmpeg: boolean; saveTo: string; bitrate: number; maxMinutes: number; gapSeconds: number; spotify?: boolean; trimFolder?: string; shazam?: { ready: boolean; error: string | null; replacedFolder: string; gapSeconds?: number; pausedUntil: string | null }; albums?: { waiting: { until: string; why: string } | null } };
+type Status = {
+  ytdlp: boolean; ffmpeg: boolean; spotify?: boolean;
+  saveTo: string; trimFolder?: string; bitrate: number; maxMinutes: number; gapSeconds: number;
+  shazam?: { ready: boolean; error: string | null; replacedFolder: string; gapSeconds?: number; pausedUntil: string | null };
+  albums?: { waiting: { until: string; why: string } | null };
+};
 /** How long n songs take at Shazam's pace (about three a minute from one address), in words. */
 /** Why the Shazam check can't be used, as a sentence (the server says it in plain words, lower case). */
 const notReady = (why?: string | null) => { const t = why ?? "the Shazam check isn't set up on this machine"; return t[0].toUpperCase() + t.slice(1); };
@@ -678,13 +683,14 @@ function ListView({ id, status, onImport }: { id: string; status: Status; onImpo
   );
 }
 
-const clockMs = (s: number) => {
-  const n = Math.round(s * 1000);
-  return `${Math.floor(n / 60000)}:${((n % 60000) / 1000).toFixed(3).padStart(6, "0").replace(/\.?0+$/, "").padStart(2, "0")}`;
+/** Where a cut is, to the thousandth when it needs it: 75.25 is 1:15.25, 75 is 1:15. */
+const cutAt = (seconds: number) => {
+  const whole = Math.floor(seconds), part = Math.round((seconds - whole) * 1000);
+  return part === 1000 ? fmtTime(whole + 1) : fmtTime(whole) + (part ? `.${String(part).padStart(3, "0")}`.replace(/0+$/, "") : "");
 };
 const trimmedWords = (x: NonNullable<Track["trim"]>) => (x.end != null
-  ? `Trimmed to ${fmtTime(x.length)} (${clockMs(x.start)}–${clockMs(x.end)} of ${fmtTime(x.before)})`
-  : `Trimmed to ${fmtTime(x.length)} (starts at ${clockMs(x.start)})`);
+  ? `Trimmed to ${fmtTime(x.length)} (${cutAt(x.start)}–${cutAt(x.end)} of ${fmtTime(x.before)})`
+  : `Trimmed to ${fmtTime(x.length)} (starts at ${cutAt(x.start)})`);
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** What a song's row says about itself: the one word at its right (nothing when it's saved and right), and the line that

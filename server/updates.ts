@@ -58,12 +58,20 @@ export type UpdateLastResult = {
 /** An add-on installed from the catalog, kept across updates (problem: what's wrong with its files, plain words). */
 export type KeptAddon = { name: string; problem: string | null };
 
+/** Where one release track stands: the day its newest version was made, and how many of its updates this OS doesn't
+ *  have yet. Read from what the last check downloaded; never a commit name. */
+export type TrackPlace = { id: UpdateTrack; date: string | null; waiting: number };
+
 export type UpdateStatus = {
   mode: UpdateMode;
   state: UpdateState;
   product: string;
   track: UpdateTrack;
   availableTracks: UpdateTrack[];
+  /** both tracks' places, for the map in Settings → Updates; empty when the source doesn't publish both */
+  tracks: TrackPlace[];
+  /** how many updates Nightly has that Stable doesn't have yet */
+  nightlyAhead: number;
   currentDate: string | null;
   currentSummary: string | null;
   customBranch: boolean;
@@ -685,6 +693,26 @@ async function resolveTrack(c: ReturnType<typeof cfg>): Promise<{ branch: string
   return { branch: c.configuredBranch, availableTracks };
 }
 
+/** Both tracks beside this install: their newest versions' days, what this OS doesn't have of each, and how far Nightly
+ *  is ahead of Stable. Choosing a track doesn't change the version that's running, so the owner sees both facts. */
+async function trackPlaces(c: ReturnType<typeof cfg>, availableTracks: UpdateTrack[]): Promise<{ tracks: TrackPlace[]; nightlyAhead: number }> {
+  if (!availableTracks.includes("stable") || !availableTracks.includes("nightly")) return { tracks: [], nightlyAhead: 0 };
+  const count = async (range: string): Promise<number | null> => {
+    const r = await gitRead(c.dir, ["rev-list", "--count", range]);
+    const n = r.ok ? Number.parseInt(r.stdout.trim(), 10) : Number.NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+  const place = async (id: UpdateTrack) => {
+    const ref = `${c.remote}/${id}`;
+    const [day, waiting] = await Promise.all([gitRead(c.dir, ["show", "-s", "--format=%cI", ref]), count(`HEAD..${ref}`)]);
+    return { id, date: (day.ok && day.stdout.trim()) || null, waiting };
+  };
+  const [stable, nightly, ahead] = await Promise.all([place("stable"), place("nightly"), count(`${c.remote}/stable..${c.remote}/nightly`)]);
+  // one unread number would put the pin in the wrong place: no map then
+  if (stable.waiting === null || nightly.waiting === null || ahead === null) return { tracks: [], nightlyAhead: 0 };
+  return { tracks: [{ ...stable, waiting: stable.waiting }, { ...nightly, waiting: nightly.waiting }], nightlyAhead: ahead };
+}
+
 async function isUpdaterRunning(unit: string, kv: Record<string, string> | null): Promise<boolean> {
   if (activeChildRunning && Date.now() - activeStartedAt < 15 * 60_000) return true;
   if (kv?.state === "running" && kv.at) {
@@ -723,6 +751,8 @@ async function look(fresh: boolean, auto: boolean): Promise<{ status: UpdateStat
       product: PRODUCT,
       track: c.track,
       availableTracks: [c.track],
+      tracks: [],
+      nightlyAhead: 0,
       currentDate: lastResult?.at ?? null,
       currentSummary: null,
       customBranch: false,
@@ -766,10 +796,11 @@ async function look(fresh: boolean, auto: boolean): Promise<{ status: UpdateStat
   const resolved = await resolveTrack(c);
   const targetBranch = resolved.branch;
 
-  const [headInfo, branchInfo, dirtyInfo] = await Promise.all([
+  const [headInfo, branchInfo, dirtyInfo, places] = await Promise.all([
     gitRead(c.dir, ["show", "-s", "--format=%cI%n%s", "HEAD"]),
     gitRead(c.dir, ["branch", "--show-current"]),
     gitRead(c.dir, ["status", "--porcelain", "--untracked-files=no"]),
+    trackPlaces(c, resolved.availableTracks),
   ]);
 
   const [currentDateRaw = "", currentSummaryRaw = ""] = headInfo.ok ? headInfo.stdout.trim().split("\n") : [];
@@ -850,6 +881,8 @@ async function look(fresh: boolean, auto: boolean): Promise<{ status: UpdateStat
     product: PRODUCT,
     track: c.track,
     availableTracks: resolved.availableTracks,
+    tracks: places.tracks,
+    nightlyAhead: places.nightlyAhead,
     currentDate,
     currentSummary,
     customBranch,

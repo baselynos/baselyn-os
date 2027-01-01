@@ -35,10 +35,16 @@ export type Network = {
   /** This OS can block someone by itself, with no mailbox (a person who joined with an invite). */
   blocks?: 1;
   safety?: 1; coverOffensive?: boolean; deletePending?: boolean; abuseContact?: string;
+  /** This owner can let people on the line (makes join codes). */
+  lineHost?: true;
+  /** The line is invite only, and the last save had no code that works: ask for one. */
+  needsCode?: true;
   editable?: boolean; displayName?: string; offlineSearch?: boolean; hidePending?: boolean;
   photos?: boolean; photo?: string;
   handle: string; mode: "local" | "private" | "public"; presence: boolean; lastSeen: boolean; connected: boolean;
 };
+/** A join code for the line, as its host sees it after it was made (the code itself is shown once). */
+export type JoinCode = { ref: string; who: string; made: number; used: number | null; expires: number };
 export type Choice = { projectId?: string; kind: "project" | "song" | "skin" | "addon" | "plugin"; id: string; title: string; detail: string };
 export type MessageShare = {
   kind: Choice["kind"] | "file"; title: string; detail: string; note?: string;

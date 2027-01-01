@@ -25,7 +25,7 @@ const who = (v: VoiceRow) => (v.accent === "Character" ? "character" : [v.accent
 
 export function VoiceModeRows({ p, set }: { p: Prefs; set: (prefs: Partial<Prefs>) => void }) {
   const { d, s } = useStore();
-  const device = !s.demo && p.deviceVoice ? voiceFor(INSTANCE.agentId, p.deviceVoice) : undefined;
+  const device = !s.demo && p.deviceVoice ? voiceFor(p.deviceVoice) : undefined;
   const [st, setSt] = useState<SpeechStatus | null>(null);
   const [stats, setStats] = useState<string | null>(null); // the voice whose numbers are open
   const speaking = useSpeaking();

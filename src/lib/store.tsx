@@ -3,9 +3,8 @@ import type { ForwardSource } from "./outside-material.ts";
 import { createContext, useCallback, useContext, useEffect, useReducer, type ReactNode } from "react";
 import { isDemoMessage } from "./demo-mode";
 import { has, INSTANCE, ME, SKIN, subscribeFeatures, VIEW_ONLY } from "./instance";
-import { calendarNav } from "./calendar";
 import { LOOK } from "./layout";
-import { homeFirstAlphabeticalNav, workspaceNav } from "./navigation";
+import { homeFirstAlphabeticalNav, seedAfter } from "./navigation";
 import { inSpace } from "./answers";
 import type { FeatureKey } from "./instance-defs";
 import { homeOf, isSpace, spaceForView, tabForSpace, viewInSpace, type SpaceId } from "./spaces";
@@ -88,7 +87,7 @@ const TOP: { id: ViewId; label: string; key: string }[] = [
 // an add-on's views go after the core view each names (no ⌘ number)
 const addonPlaced = (place: "top" | "bottom") => ADDON_VIEWS.filter((v) => v.place === place).map((v) => ({ id: v.id as ViewId, label: v.label, key: "", after: v.after }));
 placeInto(TOP, addonPlaced("top"), (v) => v.id);
-// a layout template can name Command its own way (the Atlas one: "Home"); the literal above stays "Command", which Help's tests read
+// a layout template can name Command its own way ("Home", say); the literal above stays "Command", which Help's tests read
 TOP.find((v) => v.id === "command")!.label = LOOK.homeLabel;
 // shown in the bottom group of the activity bar (no ⌘ number)
 // "browser" is the Web view: the self-hosted sites directory + the streamed Chrome (was Browser + Services)
@@ -144,11 +143,10 @@ export function navGroups(p: Prefs, space?: SpaceId | null) {
   const known = new Set<ViewId>(allViews().map((v) => v.id));
   const seen = new Set<ViewId>();
   const clean = (ids: ViewId[]) => ids.filter((id) => known.has(id) && !seen.has(id) && (seen.add(id), true));
-  const migrated = viewOn("calendar") ? calendarNav(p.navTop, p.navBottom, "calendar", "command", "agents") : {top:p.navTop,bottom:p.navBottom};
-  // the Atlas layout seeds Finance, Resources and Flip after Files when they're missing; the standard layout seeds nothing
-  const requested = (LOOK.navAfterFiles as ViewId[]).filter(viewOn);
-  const ordered = workspaceNav(migrated.top, migrated.bottom, p.navHidden, requested);
-  const top = clean(ordered.top), bottom = clean(ordered.bottom);
+  // Calendar goes under Command; what the layout adds (none on the standard one) goes under Files, unless it was hidden
+  const withCalendar = seedAfter({ top: p.navTop, bottom: p.navBottom }, viewOn("calendar") ? ["calendar"] : [], "command");
+  const bar = seedAfter(withCalendar, (LOOK.navAfterFiles as ViewId[]).filter((id) => viewOn(id) && !p.navHidden.includes(id)), "files");
+  const top = clean(bar.top), bottom = clean(bar.bottom);
   for (const v of views()) if (!seen.has(v.id)) { top.push(v.id); seen.add(v.id); }
   for (const v of bottomViews()) if (!seen.has(v.id)) { bottom.push(v.id); seen.add(v.id); }
   const hidden = new Set<ViewId>(p.navHidden.filter((id) => id !== "settings"));

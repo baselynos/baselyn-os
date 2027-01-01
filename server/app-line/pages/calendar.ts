@@ -22,13 +22,14 @@ function ofFamily(event: CalEvent): Entry {
   return { key: "f:" + event.id, title: event.title, allDay: event.allDay, start, end: event.allDay ? start : Date.parse(event.end), days: daysOf(event, say.tz),
     where: event.location ?? "", from: event.cal === "work" ? "Work calendar" : "", notes: event.notes ?? "", link: event.link, due: false };
 }
-// the Calendar view's sources: only what is settled. What still needs the owner's review, and reference dates, stay on the OS.
+// the Calendar view's sources: only what is settled. (What comes back every week has one id: the start says which one.)
+// What still needs the owner's review, and reference dates, stay on the OS.
 function ofView(event: CalendarEvent): Entry | null {
   if (event.category === "needs-review" || event.category === "reference") return null;
   const start = event.allDay ? Date.parse(event.start + "T12:00:00Z") : Date.parse(event.start);
   const end = event.end ? (event.allDay ? Date.parse(event.end + "T12:00:00Z") : Date.parse(event.end)) : start;
   const days = event.allDay ? daysOf({ start: event.start, end: event.end ?? addDays(event.start, 1), allDay: true }, say.tz) : [dayOf(start, say.tz)];
-  return { key: "v:" + event.id, title: event.title, allDay: event.allDay, start, end, days, where: "", from: event.sourceLabel, notes: event.description ?? "",
+  return { key: `v:${event.id}@${event.start}`, title: event.title, allDay: event.allDay, start, end, days, where: "", from: event.sourceLabel, notes: event.description ?? "",
     link: event.sourceUrl ?? null, due: event.category === "deadline" };
 }
 
@@ -39,7 +40,8 @@ async function feed(signal: AbortSignal): Promise<Feed> {
   const from = say.today(), until = addDays(from, DAYS_AHEAD + 1), shown = (entry: Entry) => entry.days.some((day) => day >= from && day < until);
   const entries: Entry[] = [];
   let partial = false;
-  const withFamily = familyOn(), withView = viewOn();
+  const withFamily = familyOn(), withView = viewOn(), fromView = withView ? viewEvents(signal) : null; // (both at once: a phone waits for the two together)
+  fromView?.catch(() => {}); // (said below)
   if (withFamily) {
     try {
       const { month } = await familyMonth(signal);
@@ -47,9 +49,9 @@ async function feed(signal: AbortSignal): Promise<Feed> {
       entries.push(...month.events.map(ofFamily).filter(shown));
     } catch { signal.throwIfAborted(); partial = true; }
   }
-  if (withView) {
+  if (fromView) {
     try {
-      const view = await viewEvents(signal);
+      const view = await fromView;
       partial ||= view.partial;
       entries.push(...view.events.flatMap((event) => ofView(event) ?? []).filter(shown));
     } catch { signal.throwIfAborted(); partial = true; }

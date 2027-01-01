@@ -21,7 +21,7 @@ const ROUTE: Partial<Record<FeatureKey, string>> = {
   content: "/os/api/content", youtube: "/os/api/youtube/jobs", studio: "/os/api/studio", imageTools: "/os/api/studio/tools/status", motion: "/os/api/studio/motion",
   voice: "/os/api/tts", files: "/os/api/files/workspaces", web: "/os/api/services", vault: "/os/api/vault/nobody", terminal: "/os/api/pty", spotify: "/os/api/spotify",
   notifications: "/os/api/notify", school: "/os/api/school", signups: "/os/api/signups", family: "/os/api/family/month?from=2026-10-01&to=2026-11-01", kitchen: "/os/api/family/kitchen", gov: "/os/api/gov", leads: "/os/api/leads",
-  knowledge: "/os/api/knowledge/search?q=", phone: "/os/api/leads/phone", calendar: "/os/api/atlas/calendar",
+  knowledge: "/os/api/knowledge/search?q=", phone: "/os/api/leads/phone", calendar: "/os/api/calendar",
   messages: "/os/api/messages",
 };
 // the background loops each area owns in this sandbox (a child area's loops stop with its parent's switch too)
@@ -123,7 +123,7 @@ test("everything on by default: GET /os/api/features gives the registry, the set
   assert.equal(r.status, 200);
   assert.deepEqual(r.data.registry.map((f: any) => f.id), FEATURE_KEYS);
   assert.deepEqual(r.data.features, ON_HERE);
-  assert.deepEqual(r.data.settings, DEFAULTS, "the switches are at their defaults; the Atlas layout's are absent here");
+  assert.deepEqual(r.data.settings, DEFAULTS, "the switches are at their defaults; a layout's own are absent here");
   assert.deepEqual(r.data.absent, ABSENT_HERE);
   assert.deepEqual(r.data.locked, ["desktopLine"]);
   assert.deepEqual(await loops(), ALL_LOOPS);

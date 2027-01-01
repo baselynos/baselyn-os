@@ -232,7 +232,7 @@ test("the steps a phone reads: Tap for Click, the bar at the bottom, More for wh
 });
 
 // ── per person ──────────────────────────────────────────
-// What each install has (Mira read the live configs, 2026-10-19): Kira's OS (Alix), Robin's own OS (Atlas), and a team
+// What each install has (Mira read the live configs, 2026-10-19): Kira's OS (Alix), Robin's own OS (Juno), and a team
 // space where Robin signs in as a viewer or a caller.
 const KIRA = present(resolveFeatures({ projects: false, jot: false, office: false, pages: false, school: false, studio: false, finance: false, missions: false, schedules: false, music: true }), ["leads", "gov", "spaces", "family", "approvals", "rooms", "missions", "signups", "intake", "googleImages", "video", "songs"]);
 const ROBIN = present(resolveFeatures({ finance: false, pages: true, school: true, spotify: false, music: false }), ["leads", "gov", "spaces", "family", "approvals", "rooms", "missions", "signups", "intake", "googleImages", "video", "songs"]);

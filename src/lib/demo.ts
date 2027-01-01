@@ -256,7 +256,7 @@ export function demoApprovals(): ApprovalsData {
 }
 
 // Asks in demo mode: a made-up go on a made-up service and a made-up question; answers stay on screen. On anyone else's
-// OS every ask comes from its own agent (Alix, Atlas…), never the owner's crew.
+// OS every ask comes from its own agent (Alix…), never the owner's crew.
 export function demoAsks(): AsksData {
   const t = Date.now();
   const ago = (m: number) => new Date(t - m * 60_000).toISOString();

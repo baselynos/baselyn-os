@@ -27,6 +27,8 @@
 .fam-panel > .sec { margin: 0; }
 .fam-when { flex: none; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .fam-open { min-width: 0; padding: 0; background: none; border: 0; text-align: left; font: 600 14px/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
+/* (one line of words: for a finger it keeps its look, and its hit area is a finger's, as .link-btn's is in styles.css) */
+@media (pointer: coarse) { .fam-open { position: relative; } .fam-open::before { content: ""; position: absolute; inset-inline: 0; top: 50%; height: max(100%, var(--ctl-touch-tablet)); transform: translateY(-50%); } }
 .fam-words { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .fam-small { font-size: 13px; line-height: 1.4; }
 .fam-err { color: var(--alert-text); font-size: 13px; }

@@ -3,6 +3,7 @@
 // optional profile pictures, activity and envelope timing/size. Read receipts are inside the envelopes.
 import { createServer, type ServerResponse } from "node:http";
 import { moderation, expireSafety, validIdentity } from "./message-moderation.ts";
+import { cancelCode, codes, isHost, makeCode, takeCode } from "./message-joining.ts";
 import { offensive, contactAddress } from "./message-words.ts";
 import { isIP } from "node:net";
 import { DatabaseSync } from "node:sqlite";
@@ -40,9 +41,8 @@ const GLOBAL_WAITS = 150_000;
 const CLIENT_ADDRESS = "x-messages-client-ip";
 const loopback = (ip: string) => ip === "::1" || /^(?:::ffff:)?127\./.test(ip);
 
-export function createRelay(file: string, clock = Date.now, { trustClientAddress = false, abuseContact = "" } = {}) {
+export function createRelay(file: string, clock = Date.now, { trustClientAddress = false, abuseContact = "", inviteOnly = false } = {}) {
   const contact = contactAddress(abuseContact);
-  const capabilities = { safety: 1, ...(contact && { abuseContact: contact }) };
   const db = new DatabaseSync(file);
   db.function("fold_name", { deterministic: true }, s => String(s).normalize("NFKC").toLowerCase());
   db.exec(`PRAGMA journal_mode=WAL;
@@ -70,6 +70,8 @@ export function createRelay(file: string, clock = Date.now, { trustClientAddress
     CREATE TABLE IF NOT EXISTS used(sign TEXT, nonce TEXT, expires INTEGER, PRIMARY KEY(sign,nonce));
     CREATE INDEX IF NOT EXISTS cleanup ON used(expires);`);
   const safety = moderation(db, file);
+  const lets = (sign: string) => inviteOnly && isHost(db, sign); // (a line that's open to anyone has no codes to give)
+  const capabilities = (sign: string) => ({ safety: 1, ...(contact && { abuseContact: contact }), ...(lets(sign) && { host: 1 }) });
   const suspended = (sign: string) => db.prepare("SELECT 1 FROM suspended WHERE sign=?").get(sign);
   const member = (key: string) => db.prepare("SELECT * FROM members WHERE sign=?").get(key) as Member | undefined;
   const waiters = new Map<string, (wake: boolean) => void>();
@@ -121,6 +123,9 @@ export function createRelay(file: string, clock = Date.now, { trustClientAddress
     }
     if (suspended(sign)) refuse(403);
     if (op === "profile") {
+      // First, so a stranger learns nothing here, not even which usernames are taken. (A refusal further down rolls the
+      // code back too.)
+      if (!me && inviteOnly && !takeCode(db, p.join, clock())) refuse(p.join ? 410 : 428);
       const { handle, mode, presence, lastSeen } = p;
       const photo = mc.profilePhoto(p.photo);
       if (p.photo != null && !photo) refuse();
@@ -163,9 +168,15 @@ export function createRelay(file: string, clock = Date.now, { trustClientAddress
       if (mode === "local" || p.photo === null) db.prepare("DELETE FROM photos WHERE sign=?").run(sign);
       else if (photo) db.prepare("INSERT OR REPLACE INTO photos VALUES(?,?,?)").run(sign, mc.newId(), photo);
       if (mode !== "public") db.prepare("UPDATE pairs SET state='closed' WHERE recipient=? AND state='waiting'").run(sign);
-      return { handle, photos: true, editable: true, ...capabilities };
+      return { handle, photos: true, editable: true, ...capabilities(sign) };
     }
     if (!me) refuse(403);
+    if (op === "codes") {
+      if (!lets(sign)) refuse(403);
+      if (p.cancel !== undefined && !cancelCode(db, p.cancel)) refuse(404);
+      const made = p.make === undefined ? undefined : typeof p.make === "string" ? makeCode(db, p.make, now) ?? refuse(429) : refuse();
+      return { codes: codes(db, now), ...(made && { code: made.code, ref: made.ref }) };
+    }
     if (op === "block" || op === "report") {
       if (!validIdentity(p.identity) || p.identity === sign) refuse();
       if (op === "block") {
@@ -316,7 +327,7 @@ export function createRelay(file: string, clock = Date.now, { trustClientAddress
       mail.push({ seq: row.seq, env: JSON.parse(String(row.body)) });
     }
     const endedIds = db.prepare("SELECT id FROM ended WHERE peer=? AND expires>?").all(sign, now);
-    return { links, sent, mail, ...capabilities,
+    return { links, sent, mail, ...capabilities(sign),
       closed: [...pairs.filter((pair) => pair.state === "closed").map((pair) => pair.id), ...endedIds.map(row => row.id)],
       ...(p.wake === true && { wake: true }) };
   }
@@ -330,7 +341,7 @@ export function createRelay(file: string, clock = Date.now, { trustClientAddress
         return;
       }
       const path = req.url ?? "",
-        op = /^\/v1\/(profile|search|connect|sync|wait|block|report|erase)$/.exec(path)?.[1];
+        op = /^\/v1\/(profile|search|connect|sync|wait|block|report|erase|codes)$/.exec(path)?.[1];
       if (!op || req.method !== "POST") refuse(404);
       const now = clock();
       if (now - clean > 60000) {

@@ -53,7 +53,7 @@ before(async () => {
 });
 after(async () => { h?.close(); await os?.stop(); });
 // (each test starts with nothing going: a reply one of them left open would be the next one's)
-beforeEach(async () => { h.answers.length = 0; h.refuse.with = null; h.refuse.before = null; for (const stream of h.streams) stream.destroy(); await until(needs, (all) => !all.length); });
+beforeEach(async () => { h.answers.length = 0; h.refuse.with = null; h.refuse.before = null; Object.assign(h.run1, { generation: 3, asks: true, raced: false }); for (const stream of h.streams) stream.destroy(); await until(needs, (all) => !all.length); });
 
 test("asked in a chat on the computer: the phone has it in plain words with the whole step, and its yes goes to that question", async () => {
   const told = os.event((ev) => ev.e === "today.changed" && ev.p.needs === 1);
@@ -124,6 +124,46 @@ test("answered with the buttons in the chat itself: gone from every other screen
   await chat.end();
 });
 
+test("Hermes takes an answer only with the number its question came with: every way to answer sends it back", async () => {
+  // (2026-12-31: the OS left it out, so each press was turned away with a 400 and the owner was told to try again)
+  let go = 40;
+  const ways: [string, (chat: Awaited<ReturnType<typeof stopped>>, need: Ok) => Promise<boolean>][] = [
+    ["once", async (chat) => (await web.post("/os/api/comms/default/runs/run-1/approval", { choice: "once", request_id: chat.request })).status === 200],
+    ["session", async (chat) => (await web.post("/os/api/comms/default/runs/run-1/approval", { choice: "session", request_id: chat.request })).status === 200],
+    ["deny", async (chat) => (await web.post("/os/api/comms/default/runs/run-1/approval", { choice: "deny", request_id: chat.request })).status === 200],
+    ["once", async (_chat, need) => (await web.post(`/os/api/approvals/${need.id.slice(9)}/decide`, { choice: "once" })).status === 200],
+    ["deny", async (_chat, need) => (await os.call("needs.answer", { id: need.id, answer: "no" })).ok],
+  ];
+  for (const [choice, answer] of ways) {
+    h.answers.length = 0; h.run1.generation = ++go;
+    const chat = await stopped({ choices: ["once", "session", "deny"] });
+    const [need] = await until(needs, (all) => all.length === 1);
+    assert.ok(await answer(chat, need), `${choice} at ${go}`);
+    assert.deepEqual(h.answers, [{ run: "run-1", choice, request_id: chat.request }]);
+    await chat.end();
+    await until(needs, (all) => !all.length);
+  }
+});
+
+test("a Hermes from before that number gets the answer as it always did", async () => {
+  h.run1.asks = false;
+  const chat = await stopped();
+  const [need] = await until(needs, (all) => all.length === 1);
+  assert.ok((await os.call("needs.answer", { id: need.id, answer: "yes" })).ok);
+  assert.deepEqual(h.answers, [{ run: "run-1", choice: "once", request_id: chat.request }]);
+  await chat.end();
+});
+
+test("another answer landed first, which Hermes says with a 200: never written down as this one's yes", async () => {
+  const chat = await stopped();
+  const [need] = await until(needs, (all) => all.length === 1);
+  h.run1.raced = true;
+  const said = await web.post(`/os/api/approvals/${need.id.slice(9)}/decide`, { choice: "once" });
+  assert.deepEqual([said.status, said.data.error], [409, "The agent isn't waiting on this one any more."]);
+  assert.equal((await store()).history.find((item: any) => item.chat?.request === chat.request).outcome, "closed");
+  await chat.end();
+});
+
 test("a wider yes from the chat's own buttons is written down as what it was, never as a one-time yes", async () => {
   const chat = await stopped({ choices: ["once", "session", "always", "deny"] });
   await until(needs, (all) => all.length === 1);
@@ -162,6 +202,7 @@ test("the reply goes on before Hermes has said it took the answer: the answer is
 });
 
 test("a question from an older Hermes, with nothing to name it by: the owner is told and sent to that chat", async () => {
+  h.run1.asks = false;
   const chat = await stopped({ request_id: undefined });
   const [notice] = await until(() => notices(chat.sid), (all) => all.length === 1);
   assert.deepEqual([notice.title, notice.body], ["Juno wants your OK", "In your Crew chat. Open it to allow or deny."]);

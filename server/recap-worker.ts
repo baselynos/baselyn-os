@@ -19,7 +19,7 @@ export type Job = { counts: string; timezone: string; owner: string; agents: { i
 export type Said = { at: number; of: number } | { done: true; read: number; missed: string[] };
 
 const LOT = 400, WAIT_MS = 250, REST_MOST = 250, SILENCE_S = 15 * 60, WOKEN_S = 3 * 60, DAY_S = 86_400, PLACES = 4000, MARKS = 6;
-const LAYOUT = 3; // (another number: the file is made afresh, and everything is counted again)
+const LAYOUT = 4; // (another number: the file is made afresh, and everything is counted again)
 const rest = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Print = (...parts: (string | number)[]) => number;
@@ -74,7 +74,7 @@ export function clock(timezone: string) {
 const real = (t: unknown): t is number => typeof t === "number" && t > 978_307_200 && t < Date.now() / 1000 + 2 * DAY_S;
 
 type Row = { id: number; sid: string; role: string; t: number; tool: string | null; call: string | null; sent: string | null; hidden: number; woke: number; calls: number; content: unknown };
-type Session = { source: string; t: number; uid: string | null; type: string | null; chat: string | null; thread: string | null; parent: string | null; before: string | null };
+type Session = { source: string; t: number; uid: string | null; type: string | null; chat: string | null; thread: string | null; parent: string | null; key: string | null; before: string | null };
 /** Where a row was said. `from` is the source at the top: a helper's run belongs to the chat that asked for it. */
 type Place = { source: string; from: string; root: string; chat: number; piece: number; /** the one account in it, or whoever opened it */ who: string; app: string; uid: string; shared: boolean; private: boolean; start: number; again: boolean };
 /** What an agent is on in one chat: whose it is, since when, the last thing done for it, and its steps. */
@@ -134,13 +134,15 @@ export async function count(job: Job, say: (s: Said) => void = () => {}) {
       const hidden = [m.has("display_kind") ? "coalesce(display_kind, '') in ('hidden', 'internal_notification', 'model_switch')" : "0",
         m.has("_compressed_summary") ? "coalesce(_compressed_summary, 0) <> 0" : "0"].join(" or ");
       const woke = m.has("display_kind") ? "coalesce(display_kind, '') = 'internal_notification'" : "0";
-      const sessionOf = db.prepare(`select s.source, s.started_at as t, ${["user_id as uid", "chat_type as type", "chat_id as chat", "thread_id as thread", "parent_session_id as parent"].map((c) => { const [name, as] = c.split(" as "); return `${s.has(name) ? `s.${name}` : "null"} as ${as}`; }).join(", ")},
+      const sessionOf = db.prepare(`select s.source, s.started_at as t, ${["user_id as uid", "chat_type as type", "chat_id as chat", "thread_id as thread", "parent_session_id as parent", "session_key as key"].map((c) => { const [name, as] = c.split(" as "); return `${s.has(name) ? `s.${name}` : "null"} as ${as}`; }).join(", ")},
         ${s.has("parent_session_id") && s.has("end_reason") ? "(select p.end_reason from sessions p where p.id = s.parent_session_id)" : "null"} as before from sessions s where s.id = ?`);
       const rows = db.prepare(`select id, session_id as sid, role, timestamp as t, tool_name as tool, tool_call_id as call, ${has(m, "platform_message_id")} as sent, (${hidden}) as hidden, (${woke}) as woke,
         case when role = 'assistant' and coalesce(tool_calls, '') not in ('', '[]', 'null') then 1 else 0 end as calls,
         case when role in ('user', 'assistant') then ${STORED_CONTENT_SQL.replace(/ as content$/, "")} end as content
         from messages where id > ? and id <= ? order by id limit ${LOT}`);
       const next = db.prepare("select session_id as sid, role, timestamp as t from messages where id > ? and id <= ? order by id limit 40"), rowNow = rowIn(db);
+
+      const asksIn = db.prepare("select count(*) as n from (select 1 from messages where session_id = ? and role = 'user' limit 2)");
 
       // a session is looked up when a row of it turns up, never the whole table
       const places = new Map<string, Place>();
@@ -156,8 +158,13 @@ export async function count(job: Job, say: (s: Said) => void = () => {}) {
         }
         const source = it?.source ?? "", app = APPLESS.has(source) ? "" : source, uid = it?.uid ? tag("u", app, it.uid) : "";
         const mine = app === "" && (source !== "bwapp" || !it?.uid || it.uid === "bwapp-owner");
+        // (a group can give everybody a chat of their own with the agent: its key ends with whose it is, and Hermes puts no
+        // name on anything in it, so a bracket there is their own)
+        const shared = app !== "" && it?.type !== "dm" && !(it?.uid && it.key?.endsWith(`:${it.uid}`));
+        // one question in a terminal and nothing after it is a script's, or another agent's: nobody sat there
+        const script = source === "cli" && !it?.parent && (asksIn.get(sid) as { n: number }).n < 2;
         const p: Place = { source, from: top?.source ?? "", root, app, uid, chat: it?.chat ? print("chat", source, it.chat, it.thread ?? "") : print("root", root), piece: print("root", root),
-          who: mine ? "" : uid || `${app !== "" && it?.type !== "dm" ? "*" : "?"}${app}`, shared: app !== "" && it?.type !== "dm", private: it?.type === "dm", start: real(it?.t) ? it.t : 0, again: it?.before === "compression" };
+          who: script ? "*cli" : mine ? "" : uid || `${app !== "" && it?.type !== "dm" ? "*" : "?"}${app}`, shared, private: it?.type === "dm", start: real(it?.t) ? it.t : 0, again: it?.before === "compression" };
         if (places.size >= PLACES) places.clear();
         places.set(sid, p);
         return p;

@@ -16,7 +16,7 @@ export const DEMO_PROJECTS: BwProject[] = [
   demo("pocket", "Pocket Class", "mine", "#c97fb0", "paused", [23, 4, 6, 1], 9),
   demo("northwind", "Northwind Coffee", "client", "#5b7bd6", "active", [42, 7, 9, 2], 0.4),
   demo("harbor", "Harbor Dental", "client", "#3fa37a", "active", [18, 3, 5, 1], 2),
-  demo(STOCK ? "atlas" : "summit", STOCK ? "Atlas Roofing" : "Summit Roofing", "client", "#d9734a", "done", [31, 5, 12, 4], 40),
+  demo(STOCK ? "ridgeline" : "summit", STOCK ? "Ridgeline Roofing" : "Summit Roofing", "client", "#d9734a", "done", [31, 5, 12, 4], 40),
   demo("netcert", "Network Cert Prep", "mine", "#8a7fd6", "active", [6, 2, 9, 0], 1, "school"),
   demo("writing", "Writing 101", "mine", "#46a6b8", "active", [2, 1, 4, 0], 3, "school"),
   demo("garden", "Backyard Garden", "mine", "#3fa37a", "active", [12, 1, 2, 0], 5, "family"),

@@ -56,14 +56,14 @@ Older apps still work. An updated phone shows photo controls only on an OS adver
 Run `node scripts/messages-service.ts` under a dedicated service account with a private writable directory.
 Set `MESSAGES_DB` to an absolute SQLite path there. The service uses Node's built-in SQLite and binds
 only to 127.0.0.1 on `MESSAGES_PORT` (4194 by default). Its only source dependencies are
-`server/message-relay.ts`, `server/message-moderation.ts`, `server/message-words.ts`,
+`server/message-relay.ts`, `server/message-moderation.ts`, `server/message-joining.ts`, `server/message-words.ts`,
 `server/messages-crypto.ts` and `src/lib/check-words.ts`. Set `MESSAGES_ABUSE_CONTACT` on this service to
 publish one plain email address in Message Privacy: who answers for this mailbox. Nothing is shown without it.
 Use a private tunnel to loopback or a TLS reverse proxy on a domain you control. Keep the OS itself private.
 Set `BWOS_MESSAGES_RELAY` in the OS service environment to that exact HTTPS origin, or to the
 tunnel's loopback origin. Leave it unset to disable online enrollment. Never reuse a relay address
 with another directory. GET /health returns a minimal status. The signed POST endpoints are /v1/profile,
-/v1/search, /v1/connect, /v1/sync, /v1/wait, /v1/block, /v1/report and /v1/erase. Each request is signed with the owner OS's existing identity.
+/v1/search, /v1/connect, /v1/sync, /v1/wait, /v1/block, /v1/report, /v1/erase and /v1/codes. Each request is signed with the owner OS's existing identity.
 Each signing identity owns its current and former handles. A rename includes the previous handle
 to catch stale edits. Only profiles explicitly opting into offline search stay listed while offline.
 Behind a loopback TLS proxy, the relay defaults to counting all proxied requests against the same
@@ -91,6 +91,30 @@ An older relay or older recipient uses the existing poll, which also covers drop
 The relay holds one wait per member with an active pair, up to 1,024 at once, for at most 25 seconds. It limits wait requests separately
 from normal sync. An OS whose wait is refused or interrupted backs off while its normal poll continues.
 
+
+### Invite only
+
+A mailbox started with `scripts/messages-service.ts` is **invite only**: a new identity needs a join code to register.
+Knowing the address isn't enough. Set `MESSAGES_OPEN_TO_ANYONE=1` to let anyone in who has it. Everyone already
+registered stays registered when an open mailbox becomes invite only, and nobody who's in is ever asked for a code again.
+
+- **A code** is 16 letters in fours. It lets in one person, once, within 14 days. The mailbox keeps a digest of it with
+  the name it was made for, when it was made and when it was used, until it runs out. It never notes which account used
+  it. A registration refused for another reason (a username that's taken) leaves the code good.
+- **The host** makes codes in Message Privacy → **Join Codes**. The operator names the host once the host has a username:
+  `node scripts/messages-moderation.ts host <username>`. Being host is about joining only: no reports, no accounts.
+- **The first code** on a new mailbox comes from the operator: `make-code "me"`.
+- **On the OS,** a save that needs a code answers 409 with `joinCode: true` and the screen asks for it, in Message Privacy
+  and in first setup. `network.needsCode` in the overview stays on until a save works, so every screen knows to ask (a
+  phone gets only the words of a refusal). Nothing is switched on until it's right. The code isn't kept. An OS from before join codes says the
+  relay can't be reached: update it first. A phone app from before them has no box for the code: update the app, or type
+  the code on the OS. Someone who's already in needs neither.
+- Deleting the account gives the place up. Coming back takes a new code.
+
+| Signed call | Body | Answer |
+|---|---|---|
+| `/v1/profile` | `join`: the code, with a first registration | 428 when one is needed, 410 when it's wrong, used, cancelled or too old |
+| `/v1/codes` (host only, 403 for others) | `{}`, `{ make: "who it's for" }` or `{ cancel: ref }` | `{ codes: [{ ref, who, made, used, expires }] }`, and `code` with its `ref` right after it was made. Up to 50 open at once. 403 for everyone on a line that's open to anyone. |
 
 ### Blocking, reports and deletion
 
@@ -155,6 +179,9 @@ absolute `MESSAGES_DB`. Add one command from this table. Keep report words out o
 | `suspend <identity>` | Hide the public signing identity, stop its connections and clear queued mail. The signer may still erase the account. |
 | `restore <identity>` | Lift the suspension. Old conversations stay closed. |
 | `close <ref>` | Close the report and shorten its retention. |
+| `make-code "<who>"` | A join code for one person. It's shown this once: don't log it. |
+| `codes` / `cancel-code <ref>` | The codes that haven't run out (without the codes themselves) / take one back. |
+| `host <username>` / `unhost <username>` / `hosts` | Who may make join codes on their own OS. |
 
 ### Updating and going back
 
@@ -162,7 +189,8 @@ absolute `MESSAGES_DB`. Add one command from this table. Keep report words out o
    wait for exit. Save the old source, environment settings and a consistent, access-restricted SQLite
    backup with any outstanding WAL, plus the separate hold key if present. Use the same account,
    private directory, database path, port and trusted proxy settings.
-2. Install both scripts and the five source dependencies listed above. Start the service with
+2. Install both scripts and the six source dependencies listed above. To keep an open mailbox open, set
+   `MESSAGES_OPEN_TO_ANYONE=1`. Start the service with
    `node scripts/messages-service.ts` on a TypeScript-capable Node (22.18+ or newer supported major).
    Startup creates the tables, indexes and private key automatically. No profile reset is needed.
    Check loopback `GET /health` on the configured port for `{"ok":true}` and run the local `count` command.

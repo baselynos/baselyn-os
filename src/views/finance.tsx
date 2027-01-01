@@ -75,12 +75,15 @@ function dueDay(d: string | null | undefined) {
 }
 const clock = (iso: string) => { const x = new Date(iso); return Number.isNaN(+x) ? iso : `${shortDay(x.toLocaleDateString("en-CA"))}, ${x.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
 
-function useFin<T>(path: string, rev = 0, enabled = true) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { if (!enabled) { setData(null); setError(null); return Promise.resolve(); } return api<T>(path).then((d) => { setData(d); setError(null); }).catch((e) => setError(e.message)); }, [path, enabled]);
-  useEffect(() => { load(); }, [load, rev]);
-  return { data, error, reload: load };
+/** One of Finance's answers, asked again when `rev` moves. `on` false: nothing is asked, and nothing is shown. */
+function useFin<T>(path: string, rev = 0, on = true) {
+  const [got, setGot] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
+  const load = useCallback(async () => {
+    if (!on) return setGot({ data: null, error: null });
+    try { const data = await api<T>(path); setGot({ data, error: null }); } catch (e) { setGot((was) => ({ ...was, error: (e as Error).message })); }
+  }, [path, on]);
+  useEffect(() => { void load(); }, [load, rev]);
+  return { ...got, reload: load };
 }
 
 const openInvoice = (d: any, inv: { id: string; invoice_number: string | null; client_name: string }) =>

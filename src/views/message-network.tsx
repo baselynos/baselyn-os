@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, Shield } from "lucide-react";
-import { post, put } from "../lib/api";
+import { ApiError, post, put } from "../lib/api";
 import type { Network, Overview, PersonView } from "../lib/messages";
 import { messagesOff, reloadMessages, said, savedPrivacy, useMessages } from "../lib/messages-data";
 import { toast, useStore } from "../lib/store";
 
 import { MessageAudience } from "./message-audience";
+import { JoinCodes } from "./message-join-codes";
 import { BlockedPeople, DeleteAccount, SafetyDialog } from "./message-safety";
 import { Button, Field, Loading, Menu, Sec, Switch } from "../components/ui";
 import { Dialog } from "../components/Dialog";
@@ -79,7 +80,7 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
       setError("Choose a JPEG, PNG, WebP or AVIF photo up to 24 MB.");
     } finally { setBusy(false); }
   };
-  const [panel, setPanel] = useState<"blocked" | "delete">();
+  const [panel, setPanel] = useState<"blocked" | "delete" | "codes">();
   const [cover, setCover] = useState(!!network.coverOffensive);
   useEffect(() => setCover(!!network.coverOffensive), [network.coverOffensive]);
   const [receipts, setReceipts] = useState(!!data?.settings.receipts);
@@ -94,11 +95,14 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
   useEffect(() => { if (settling && settling !== messages) setSettling(undefined); }, [messages, settling]);
   const locked = busy || !!settling;
   const [error, setError] = useState("");
+  // a line that's invite only: its code is asked for once the line says so, and what it says stands at the box
+  const [joinCode, setJoinCode] = useState(network.needsCode ? "" : undefined);
+  const [codeError, setCodeError] = useState("");
   const local = form.mode === "local";
   const { handle, mode, presence, lastSeen } = form;
   const changed = form.displayName !== name || form.offlineSearch !== network.offlineSearch || picture !== undefined || mode !== network.mode || handle !== network.handle || presence !== network.presence || lastSeen !== network.lastSeen;
   const save = async () => {
-    setBusy(true); setError(""); setSaved(false);
+    setBusy(true); setError(""); setCodeError(""); setSaved(false);
     try {
       const changedCover = network.safety && cover !== !!network.coverOffensive;
       if (receipts !== data?.settings.receipts || changedCover) {
@@ -107,8 +111,9 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
       }
       if (network.hidePending || changed) {
         const kept = await put<Network>("/os/api/messages/network", { handle: local ? network.handle : handle, previousHandle: network.handle, displayName: form.displayName, offlineSearch: form.offlineSearch, mode, presence: !local && presence, lastSeen: !local && lastSeen,
-          ...(picture !== undefined && { photo: picture }) });
+          ...(picture !== undefined && { photo: picture }), ...(joinCode?.trim() && { joinCode }) });
         savedPrivacy({ network: kept });
+        setJoinCode(undefined);
         if (kept.hidePending) return; // (what's still to do is said in the form, from this answer)
         if (picture !== undefined) {
           set(old => ({ ...old, photo: kept.photo }));
@@ -116,7 +121,10 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
         }
       }
       setSaved(true);
-    } catch (e) { setError(said(e, "Couldn't save your privacy settings.")); }
+    } catch (e) {
+      if (e instanceof ApiError && e.data?.joinCode) { setJoinCode((typed) => typed ?? ""); setCodeError(e.message); }
+      else setError(said(e, "Couldn't save your privacy settings."));
+    }
     finally { setSettling(latest.current); reloadMessages(0); setBusy(false); }
   };
   const fits = /^[a-z][a-z0-9_]{2,23}$/.test(form.handle);
@@ -151,6 +159,10 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
           <input className="input" autoCapitalize="none" spellCheck={false} autoComplete="off" disabled={locked} value={form.handle} maxLength={24}
             onChange={e => set({ ...form, handle: e.target.value.trim().toLowerCase().replace(/^@/, "") })} />
         </Field>}
+        {!local && joinCode !== undefined && <Field label="Join code" hint="The person who runs this line gives you one. It works once." error={codeError}>
+          <input className="input" autoCapitalize="characters" spellCheck={false} autoComplete="off" autoFocus disabled={locked} value={joinCode} maxLength={60} placeholder="XXXX-XXXX-XXXX-XXXX"
+            onChange={e => setJoinCode(e.target.value)} />
+        </Field>}
       </MessageAudience>
       <div className="msg-prefs">
         {!local && <>
@@ -161,10 +173,12 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
         {network.safety && <label className="msg-preference">Cover Offensive Messages <Switch label="Cover Offensive Messages" disabled={locked} checked={cover} onChange={setCover} /></label>}
       </div>
       <div className="msg-safety-links">
+        {network.lineHost && !local && <Button kind="ghost" size="lg" disabled={locked} onClick={() => setPanel("codes")}>Join Codes</Button>}
         <Button kind="ghost" size="lg" disabled={locked} onClick={() => setPanel("blocked")}>Blocked People</Button>
         {network.safety && network.handle && <Button kind="ghost" size="lg" disabled={locked} onClick={() => setPanel("delete")}>Delete My Messages Account</Button>}
       </div>
       {network.abuseContact && <p className="msg-p">For help with abuse, write to <a href={"mailto:" + network.abuseContact}>{network.abuseContact}</a>.</p>}
+      {panel === "codes" && <JoinCodes onClose={() => setPanel(undefined)} />}
       {panel === "blocked" && <BlockedPeople onClose={() => setPanel(undefined)} />}
       {panel === "delete" && <DeleteAccount handle={network.handle} onClose={() => setPanel(undefined)} after={onClose} />}
       {network.hidePending && <span className="msg-field-bad" role="alert">Your profile may still be visible. Save again when connected to hide it.</span>}

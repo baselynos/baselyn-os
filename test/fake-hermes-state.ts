@@ -37,6 +37,10 @@ export function fakeHermes(dir: string) {
   const streams = new Set<ServerResponse>();
   /** The answers given to a run's questions, in order; each question takes one (Hermes answers 409 to the next), unless `refuse` is set (its own status, e.g. it's restarting). */
   const answers: { run: string; choice: string; request_id?: string }[] = [], refuse: { with: number | null; /** runs once an answer is taken and before Hermes says so */ before?: (() => Promise<void>) | null } = { with: null };
+  /** Which go of the run is on: Hermes says it on each question (`execution_generation`) and takes an answer only with that
+   *  same number, the question's id and the choice, no more and no less (its api_server_authority_runs.py respond_run).
+   *  `asks: false` = a Hermes from before that. `raced`: another answer landed first, which it says with a 200. */
+  const run1 = { generation: 3, asks: true, raced: false };
   /** Answers one request (`url` without any /p/<profile> prefix), so a test can put two profiles behind one address. */
   const handle = (req: IncomingMessage, res: ServerResponse, url = req.url ?? "") => {
     if (req.method === "POST" && /\/chat\/stream$/.test(url)) {
@@ -52,12 +56,14 @@ export function fakeHermes(dir: string) {
       let raw = "";
       req.on("data", (c) => (raw += c));
       req.on("end", async () => {
-        const answer = { run: decodeURIComponent(run[1]), ...JSON.parse(raw || "{}") };
-        const code = refuse.with ?? (answers.some((a) => a.run === answer.run && a.request_id === answer.request_id) ? 409 : 200);
-        if (code === 200) answers.push(answer);
+        const body = JSON.parse(raw || "{}"), { execution_generation: go, ...said } = body, answer = { run: decodeURIComponent(run[1]), ...said };
+        const wrong = !run1.asks ? null : Object.keys(body).sort().join() !== "choice,execution_generation,request_id" ? "invalid_params" : go !== run1.generation ? "stale_generation" : null;
+        const code = refuse.with ?? (wrong === "invalid_params" ? 400 : wrong || answers.some((a) => a.run === answer.run && a.request_id === answer.request_id) ? 409 : 200);
+        if (code === 200 && !run1.raced) answers.push(answer);
         await refuse.before?.();
         res.writeHead(code, { "content-type": "application/json" });
-        res.end(JSON.stringify(code === 200 ? { status: "ok" } : { error: { message: "approval_not_pending", code: "approval_not_pending" } }));
+        const why = wrong ?? "approval_not_pending";
+        res.end(JSON.stringify(code === 200 ? { run_id: answer.run, status: run1.raced ? "already_resolved" : "resolved", prompt_id: answer.request_id } : { error: { message: why, code: why } }));
       });
       return;
     }
@@ -84,9 +90,12 @@ export function fakeHermes(dir: string) {
   };
   const server: Server = createServer((req, res) => handle(req, res));
   /** Hermes sends this event on every open reply stream (and `end` closes them). */
-  const send = (event: string, data: object = {}, end = false) => { for (const s of streams) { s.write(`event: ${event}\ndata: ${JSON.stringify({ run_id: "run-1", ...data })}\n\n`); if (end) s.end(); } };
+  const send = (event: string, data: object = {}, end = false) => {
+    const go = event === "approval.request" && run1.asks ? { execution_generation: run1.generation } : {};
+    for (const s of streams) { s.write(`event: ${event}\ndata: ${JSON.stringify({ run_id: "run-1", ...go, ...data })}\n\n`); if (end) s.end(); }
+  };
   const listen = () => new Promise<string>((r) => server.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(server.address() as any).port}`)));
   const close = () => { for (const s of streams) s.destroy(); server.closeAllConnections?.(); server.close(); db.close(); };
-  return { db, session, say, continued, top, send, streams, answers, refuse, handle, listen, close };
+  return { db, session, say, continued, top, send, streams, answers, refuse, run1, handle, listen, close };
 }
 

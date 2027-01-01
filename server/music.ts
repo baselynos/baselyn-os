@@ -1,6 +1,7 @@
 // Music: songs from YouTube as tagged MP3s for a music player (an iPod Classic syncs them as they are). The owner (or her
-// agent) imports a list — a CSV of links and/or song names — and presses Download all; one track at a time, with a short
-// pause between them, each becomes "<folder>/<Artist>/<Album>/03. Title.mp3" (plus the album's cover.jpg, for Jellyfin): 256 kbps MP3, 44.1 kHz, ID3v2.3 tags
+// agent) imports a list — a CSV of links and/or song names — and presses Download all. Songs download one at a time, with a
+// short rest in between, and are filed by artist and album with the track number in front: "<folder>/<Artist>/<Album>/03.
+// Title.mp3", with a cover.jpg beside them for Jellyfin. They're 256 kbps, 44.1 kHz MP3s with ID3v2.3 tags
 // (title, artist, album, album artist, track, disc, year, genre) and the cover embedded as a small baseline JPEG, which is
 // what older iPods read. Tags can be changed after: the MP3 is retagged and moved to match. Off unless the `music`
 // feature is on (it lives inside YouTube downloads).
@@ -18,10 +19,10 @@
 // check, Fix and tag edits work on them in place. A list's `file`s are Library paths, or paths inside its folder.
 // For songs the owner has the right to keep (her own, free or Creative Commons music, or where that's allowed), on her
 // own player. Nothing is ever deleted: removing a track or a list leaves its MP3 where it is.
-import { closeSync, constants as fsConst, copyFileSync, existsSync, fchmodSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants as fsConst, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { lstat as lstatAsync, open as openFile, readdir, realpath as realpathAsync, stat as statAsync } from "./share-fs.ts";
-import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { config, DATA } from "./config.ts";
 import * as library from "./library.ts";
@@ -34,6 +35,7 @@ import { linkOf, looseKey, rowsFromCsv, splitTitle, spotifyIdOf } from "./music-
 import { parseSearch, rankCandidates, scoreCandidates, type Heard, type Verdict } from "./music-match.ts";
 import { Busy, checkSound, GAP_MS as SHAZAM_GAP_MS, realLength, shazamStatus } from "./music-check.ts";
 import { addCover, fieldsOf, hasPicture, Id3Error, pictureOf, readTag, setText, sniffImage, type TextFields } from "./id3.ts";
+import { cutMp3, hasMp3Sound, msFrom, openMp3, SHORTEST, soundOf, writeNew, type Mp3 } from "./mp3-cut.ts";
 import { lookupOne, SlowDown, spotifyReady, type Details } from "./music-albums.ts";
 import { SpotifyError } from "./spotify.ts";
 
@@ -41,7 +43,7 @@ type Rec = Record<string, any>;
 const M: Rec = (config as Rec).music ?? {};
 const SAVE_TO = String(M.saveTo ?? "Music").replace(/^\/+|\/+$/g, "") || "Music";
 const REPLACED = String(M.replacedFolder ?? "Replaced songs").replace(/^\/+|\/+$/g, "") || "Replaced songs";
-const TRIM_ORIGINALS = `${REPLACED}/Trim originals`; // a trimmed song's untrimmed MP3, byte for byte
+const TRIM_ORIGINALS = `${REPLACED}/Trim originals`; // where a song stays whole when it's trimmed
 const MAX_SECONDS = Math.round((M.maxMinutes ?? 20) * 60);
 const GAP_MS = Math.max(0, Number(M.gapSeconds ?? 8)) * 1000;
 const BITRATE = [128, 160, 192, 256, 320].includes(Number(M.bitrate)) ? Number(M.bitrate) : 256;
@@ -532,10 +534,8 @@ export async function trackInfo(listId: string, trackId: string) {
     sourceName: l.source ? l.source.name : null,
   };
 }
-/** Where a saved song's MP3 really is (links followed), or null: two songs on two lists can be one file (server/pages-music.ts). */
-export function realFileOf(listId: string, trackId: string) {
-  try { const abs = fileFor(listId, trackId); return realpathSync(abs); } catch { return null; }
-}
+/** The file on the disk behind a song, whatever links lead to it: the same for two songs that are one MP3. Null when it isn't there. */
+export const realFileOf = (listId: string, trackId: string): string | null => { try { return realpathSync(fileFor(listId, trackId)); } catch { return null; } };
 /** "Look for new songs": a folder list takes in MP3s added to its folder since (tags read, nothing downloaded or
  *  changed), and a song whose MP3 has gone is marked Moved. */
 const scanning = new Set<string>(); // folder lists being looked through right now
@@ -673,8 +673,7 @@ export async function updateTrack(listId: string, trackId: string, input: Rec, o
   if ("isrc" in (input ?? {}) || "spotifyId" in (input ?? {})) Object.assign(t, codesFrom({ isrc: input.isrc ?? t.isrc, spotifyId: input.spotifyId ?? t.spotifyId }));
   const was = Object.fromEntries(Object.keys(tags).map((k) => [k, (t as Rec)[k]])), wasQuery = t.query;
   if (t.state === "done" && t.file && Object.keys(tags).length) {
-    settleTrim(l, t); settleRestore(l, t);
-    if (t.trimming || t.restoring) throw fail(409, "a trim or restore of this song hasn't settled yet (is the NAS mounted?); try again in a moment");
+    if (midSwap(l, t)) throw fail(409, NOT_SETTLED);
     if (retagging.has(t.id)) throw fail(409, "its tags are being written; try again in a moment");
   }
   Object.assign(t, tags, { updatedAt: now() });
@@ -722,7 +721,8 @@ export function stop(id: string) {
 export async function status() {
   const s = await shazamStatus();
   return {
-    ytdlp: await T.installed(), ffmpeg: T.ffmpegOk(), saveTo: SAVE_TO, bitrate: BITRATE, maxMinutes: MAX_SECONDS / 60, gapSeconds: GAP_MS / 1000, busy: !!busy, spotify: spotifyReady(), trimFolder: TRIM_ORIGINALS,
+    ytdlp: await T.installed(), ffmpeg: T.ffmpegOk(), spotify: spotifyReady(), busy: !!busy,
+    saveTo: SAVE_TO, trimFolder: TRIM_ORIGINALS, bitrate: BITRATE, maxMinutes: MAX_SECONDS / 60, gapSeconds: GAP_MS / 1000,
     shazam: { ready: s.ready, error: s.error, replacedFolder: REPLACED, gapSeconds: SHAZAM_GAP_MS / 1000, pausedUntil: checkPausedUntil > Date.now() ? new Date(checkPausedUntil).toISOString() : null },
     albums: { waiting: detailsPause() },
   };
@@ -755,8 +755,7 @@ export const flagged = (t: Track) => t.state === "done" && !!t.file && t.check?.
 const retagging = new Set<string>(); // songs whose MP3 is being retagged and moved right now
 function queueFix(l: MusicList, t: Track, link?: { url: string; id: string } | null, opts: { rush?: boolean } = {}) {
   if (t.state !== "done" || !t.file) throw fail(409, "only a saved song can be fixed");
-  settleTrim(l, t); settleRestore(l, t);
-  if (t.trimming || t.restoring) throw fail(409, "a trim or restore of this song hasn't settled yet (is the NAS mounted?); try again in a moment");
+  if (midSwap(l, t)) throw fail(409, NOT_SETTLED);
   if (retagging.has(t.id)) throw fail(409, "its tags are being written; try again in a moment");
   if (checkingNow?.track === t.id) throw fail(409, "it's being checked right now; try again in a moment");
   t.replacing = { file: t.file, url: t.url, videoId: t.videoId, found: t.found, videoTitle: t.videoTitle, channel: t.channel ?? null, duration: t.duration, check: t.check };
@@ -882,7 +881,8 @@ function placeFor(t: Track) {
   const artist = safe(t.albumArtist || t.artist), album = safe(t.album);
   const dir = [artist || (album ? "Unknown Artist" : ""), album].filter(Boolean).join("/");
   const name = safe(t.title || t.videoTitle || "Untitled", 100) || "Untitled";
-  return { dir, file: `${t.track ? `${String(t.track).padStart(2, "0")}. ` : ""}${name}.mp3` };
+  const number = t.track ? [String(t.track).padStart(2, "0")] : [];
+  return { dir, file: `${[...number, name].join(". ")}.mp3` };
 }
 const libPath = (abs: string) => relative(config.library.root, abs).split(sep).join("/");
 
@@ -936,14 +936,11 @@ async function moveFile(from: string, to: string) {
 }
 /** Is the list's storage there (the NAS mounted)? */
 const online = (l: MusicList) => { try { return l.source ? !!rootOf(l) : existsSync(config.library.root); } catch { return false; } };
-/** Where a song goes in its list: Kira's own layout, a folder list and the Library alike ("03. Title.mp3"; the
- *  Library's was "03 Title.mp3" until 2026-11-24, and a song already saved that way keeps its name until Music next
- *  moves it); a second disc's songs come after the first's ("2-01. Title.mp3"). */
-const placeIn = (_l: MusicList, t: Track) => {
-  const p = placeFor(t);
-  let file = p.file;
-  if (t.track && t.disc && t.disc > 1) file = `${t.disc}-${file}`;
-  return { ...p, file };
+/** Where a saved song goes: "03. Title.mp3", with a later disc's songs after the first's ("2-01. Title.mp3"). Songs saved
+ *  before 2026-11-24 have no dot after the number, and keep that name until something else moves them. */
+const placeIn = (t: Track) => {
+  const { dir, file } = placeFor(t);
+  return { dir, file: t.track && (t.disc ?? 1) > 1 ? `${t.disc}-${file}` : file };
 };
 function freeName(dir: string, file: string) {
   const stem = file.replace(/\.mp3$/, "");
@@ -963,6 +960,25 @@ function holdName(dir: string, file: string) {
 }
 /** Our placeholder, if the move into it didn't happen (it's still empty): taken away. */
 const dropHold = (to: string) => { try { if (statSync(to).size === 0) unlinkSync(to); } catch {} };
+/** Put a song's MP3 where its tags say, under the name held for it. Where it's going is saved first, so a restart
+ *  mid-move finds it either way (moveFrom: where it was; settleMoves). */
+async function fileSong(l: MusicList, t: Track, abs: string, to: string) {
+  const was = t.file!;
+  t.moveFrom = was; t.file = fileOf(l, to); save();
+  try { await T.settleRename(abs, to); }
+  catch (e) { dropHold(to); t.file = was; t.moveFrom = null; save(); throw e; }
+  t.moveFrom = null;
+}
+const fileMark = (abs: string) => { const s = statSync(abs); return [s.dev, s.ino, s.size, s.mtimeMs].join(":"); };
+/** An MP3 with its new tags in place of the one they were made from: whole on the disk first, then one move, and only
+ *  while that one is still as it was read (`mark`), however long the NAS keeps it waiting. Changed meanwhile, by
+ *  anything, and it's left alone. */
+async function putTagged(abs: string, mark: string, out: Buffer) {
+  const tmp = abs.replace(/\.mp3$/i, `.retag-${newId()}.mp3`);
+  writeNew(tmp, out, statSync(abs).mode & 0o777);
+  const still = () => { if (fileMark(abs) !== mark) throw fail(409, "the MP3 changed while its tags were being written, so it was left as it is; try again in a moment"); };
+  try { await T.settleRename(tmp, abs, still); } catch (e) { rmSync(tmp, { force: true }); throw e; }
+}
 /** A move to an album folder that a restart cut off: the row points at wherever the MP3 is. Left for later while the
  *  list's folder isn't there (the NAS away), so it isn't lost. */
 function settleMoves(l: MusicList, gone = false) {
@@ -989,7 +1005,7 @@ const TAG_KEY: Record<string, string> = { title: "title", artist: "artist", albu
 async function retag(l: MusicList, t: Track, changed: string[]) {
   const abs = absOf(l, t.file!);
   if (!existsSync(abs)) throw fail(404, `the MP3 isn't at ${t.file} any more (moved by hand?), so its tags weren't changed`);
-  const tmp = abs.replace(/\.mp3$/i, `.retag-${newId()}.mp3`);
+  const mark = fileMark(abs);
   // only the tags she changed are written, by server/id3.ts: every other frame (her comments, ratings and play counts,
   // pictures, "1/11", a full date, the ISRC) is kept byte for byte; a tag it won't edit is refused, the MP3 untouched
   const fields: TextFields = {};
@@ -1006,19 +1022,15 @@ async function retag(l: MusicList, t: Track, changed: string[]) {
     if (!got) throw fail(409, "couldn't read the full MP3 to update its tags");
     rawBytes = got;
   } finally { if (fh) try { await fh.close(); } catch {} }
+  if (!hasMp3Sound(rawBytes)) throw fail(409, "that file is named .mp3 but it's another kind of sound, so its tags weren't changed");
   let out: Buffer;
   try { out = setText(rawBytes, fields); }
   catch (e) { if (e instanceof Id3Error) throw fail(409, `its tags weren't changed: ${e.message}`); throw e; }
-  writeFileSync(tmp, out);
-  try { await T.settleRename(tmp, abs); } catch (e) { rmSync(tmp, { force: true }); throw e; }
+  await putTagged(abs, mark, out);
   // it moves only when a tag that decides where it goes changed (a genre or a year leaves it where it is)
   if (!changed.some((k) => ["title", "artist", "albumArtist", "album", "track"].includes(k))) return;
-  const p = placeIn(l, t), want = dirIn(l, p.dir);
-  if (join(want, p.file) !== abs) {
-    const to = holdName(want, p.file);
-    try { await T.settleRename(abs, to); } catch (e) { dropHold(to); throw e; }
-    t.file = fileOf(l, to);
-  }
+  const p = placeIn(t), want = dirIn(l, p.dir);
+  if (join(want, p.file) !== abs) await fileSong(l, t, abs, holdName(want, p.file));
 }
 
 // ── downloading, one track at a time ─────────────────────
@@ -1173,7 +1185,7 @@ async function fetchTrack(l: MusicList, t: Track) {
     set(t, { stage: "Saving" });
     // a Fix: the MP3 it replaces goes to Replaced songs first (never deleted), so the new one takes its name
     if (fixing) await putAside(l, t, fixing);
-    const p = placeIn(l, t), dir = dirIn(l, p.dir);
+    const p = placeIn(t), dir = dirIn(l, p.dir);
     const final = freeName(dir, p.file);
     await T.settleRename(mp3, final);
     // the album's picture next to its songs as cover.jpg (Jellyfin and most players look for it); never over one that's there
@@ -1183,7 +1195,8 @@ async function fetchTrack(l: MusicList, t: Track) {
     // renamed (or given a code) while Shazam was listening: the verdict was about another song, so it's checked again later
     const check = chosen.verdict && chosen.asked === askedOf(songFor(t, chosen.info)) ? asCheck(chosen.verdict) : null;
     if (check && check.state !== "verified" && got.length > 1) check.reason = `Tried ${got.length}; none was clearly the song. This one: ${check.reason}`;
-    set(t, { state: "done", stage: null, progress: 1, file: path, doneAt: now(), check, replacing: null, trim: null }); // a new MP3: not trimmed
+    // (a new MP3, so a trim of the one before it is over)
+    set(t, { state: "done", file: path, doneAt: now(), check, stage: null, progress: 1, replacing: null, trim: null });
   } catch (e: any) {
     if (fixing) await keepOld(l, t, fixing, `Couldn't fix it: ${String(e?.message ?? e).slice(0, 200)}`).catch((x) => set(t, { state: "failed", stage: null, progress: null,
       error: `The old MP3 is in ${fixing.aside ?? REPLACED} and couldn't be put back (${String(x?.message ?? x).slice(0, 160)}); Retry failed tries the fix again` }));
@@ -1480,7 +1493,8 @@ async function applyOne(l: MusicList, t: Track): Promise<boolean> {
   if (!existsSync(abs)) throw new Error("the MP3 isn't where it was (moved by hand?)");
   const next: Partial<Track> = { title: d.title || t.title, artist: d.artist || t.artist, album: d.album || t.album, albumArtist: d.albumArtist || t.albumArtist,
     track: d.track ?? t.track, disc: d.disc ?? t.disc, year: d.year || t.year, genre: d.genre || t.genre };
-  const buf = readFileSync(abs);
+  const mark = fileMark(abs), buf = readFileSync(abs);
+  if (!hasMp3Sound(buf)) throw new Error("it's named .mp3 but it's another kind of sound, so it was left as it is");
   let has: ReturnType<typeof fieldsOf>;
   try { has = fieldsOf(buf); } catch (e) { if (e instanceof Id3Error) throw new Error(`its tags weren't changed: ${e.message}`); throw e; }
   const fields: TextFields = {};
@@ -1494,25 +1508,17 @@ async function applyOne(l: MusicList, t: Track): Promise<boolean> {
   try { out = Object.keys(fields).length ? setText(buf, fields) : buf; }
   catch (e) { if (e instanceof Id3Error) throw new Error(`its tags weren't changed: ${e.message}`); throw e; }
   if (art && !hasPicture(out)) out = addCover(out, art);
-  if (out !== buf) {
-    const tmp = abs.replace(/\.mp3$/i, `.retag-${newId()}.mp3`);
-    writeFileSync(tmp, out);
-    try { await T.settleRename(tmp, abs); } catch (e) { rmSync(tmp, { force: true }); throw e; }
-  }
+  if (out !== buf) await putTagged(abs, mark, out);
   // the row says what the MP3 now says
   Object.assign(t, next, { updatedAt: now() });
   save();
   // its place: Album Artist/Album/03. Title.mp3 (a second disc "2-01. Title.mp3"); the folder it leaves goes if it's empty
-  const p = placeIn(l, t);
+  const p = placeIn(t);
   let dir: string;
   try { dir = dirIn(l, p.dir); } catch (e: any) { throw new Error(`its tags are written, but it wasn't filed: ${e?.message ?? e}`); }
   if (join(dir, p.file) !== abs) {
-    const to = holdName(dir, p.file);
-    // where it's going is saved first, so a restart mid-move finds it either way (moveFrom: where it was)
-    t.moveFrom = file; t.file = fileOf(l, to); save();
-    try { await T.settleRename(abs, to); }
-    catch (e: any) { dropHold(to); t.file = file; t.moveFrom = null; save(); throw new Error(`its tags are written, but it wasn't filed: ${e?.message ?? e}`); }
-    t.moveFrom = null;
+    try { await fileSong(l, t, abs, holdName(dir, p.file)); }
+    catch (e: any) { throw new Error(`its tags are written, but it wasn't filed: ${e?.message ?? e}`); }
     pruneEmpty(l, abs.slice(0, abs.lastIndexOf(sep)));
   }
   const folderArt = art ? coverInto(dir, art) : "";
@@ -1532,111 +1538,53 @@ function pruneEmpty(l: MusicList, dir: string) {
   }
 }
 
-// ── Trim intro: the song starts later, cut from its own MP3 (Kira, 2026-11-24: a Cánticos video's intro) ──
-// The owner hears where the song starts and saves that point; the MP3 is cut there with one 320 kbps encode and keeps its
-// name, tags and cover: its ID3v2 tag (and an ID3v1 at the end) goes in front of the new audio byte for byte, and the new
-// audio opens with LAME's own header frame (encoder delay and padding), so players start on the cut. The untrimmed MP3 is
-// kept byte for byte in Trim originals before anything is replaced, and stays there whatever happens after. Once per song:
-// a trimmed song is refused, so a second cut can't eat into the song. Only a Music download list's songs (v1): a folder
-// she added may be reached through another workspace as well, and that can't be told safely.
-const MIN_LEFT = 5; // seconds a trimmed song keeps at least
-let introBusy = false; // one encoder and its in-memory MP3 buffers at a time
-// ID3v2 frames that point at times or bytes in the audio, which a cut makes wrong: a song with one isn't trimmed
-const TIMED = new Set(["CHAP", "CTOC", "ASPI", "SEEK", "SYLT", "ETCO", "MLLT", "SYTC", "POSS", "TLEN"]);
-const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-const ms = (s: number) => Math.round(s * 1000) / 1000;
-const clockOf = (s: number) => { const d = Math.round(s * 10); return `${Math.floor(d / 600)}:${((d % 600) / 10).toFixed(1).padStart(4, "0")}`; };
-/** "16.5", "0:16.5", "1:02:03" or a number, as seconds; null when it's none of those. */
-function secondsOf(v: unknown): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  const s = String(v ?? "").trim();
-  if (!/^\d{1,5}(\.\d{1,3})?$|^\d{1,3}(:[0-5]?\d){1,2}(\.\d{1,3})?$/.test(s)) return null;
-  return s.split(":").reduce((a, p) => a * 60 + Number(p), 0);
+// ── Trim: keep the part of a saved song that's the song ──
+// The owner picks where it starts and where it ends, and the MP3 is cut there (server/mp3-cut.ts). The whole song goes to
+// Trim originals first and stays there whatever happens after, so Restore can put it back. A song is trimmed once: to cut
+// it again it's restored first, so a cut is never made from a cut. Trim and Restore are the same step, `swapMp3`: another
+// MP3 is made beside the song, looked at, written down on the row, and put in the song's place in one move.
+let cutting = false; // one at a time: a whole song is held in memory, and the encoder runs
+type Swap = {
+  key: "trimming" | "restoring"; job: string; staging: string; stagingDev?: number; stagingIno?: number;
+  from: string; to: string; // the sums of the MP3 before and after
+  took: () => void; // what the row says once the new one is in
+};
+/** What Shazam heard was the MP3 that's gone, so the song is unchecked again; the owner's own word stays. */
+const forgetCheck = (t: Track) => { const was = t.check; if (!was || was.by === "owner") return null; t.check = null; return was.state; };
+function swapOf(t: Track): Swap | null {
+  const cut = t.trimming, back = t.restoring;
+  if (cut) return { ...cut, key: "trimming", from: cut.sha, to: cut.made, took() {
+    const { start, end, original, before, length, sha, made } = cut;
+    Object.assign(t, { duration: Math.round(length), trim: { start, ...(end != null && { end }), at: now(), original, before, length, sha, made, check: forgetCheck(t) } });
+  } };
+  if (back) return { ...back, key: "restoring", from: back.fromSha, to: back.sha, took() { forgetCheck(t); Object.assign(t, { duration: Math.round(back.before), trim: null }); } };
+  return null;
 }
-type Ident = { dev: number; ino: number; size: number; mtimeMs: number; sha: string };
-const sameIdent = (a: Ident, b: Ident) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.sha === b.sha;
-/** The MP3's bytes and who it is on disk: a plain file with one name (never a link), unchanged while it was read. */
-function readPlain(abs: string) {
-  const a = lstatSync(abs);
-  if (a.isSymbolicLink() || !a.isFile()) throw fail(409, "its MP3 is a link or not a plain file, so it isn't trimmed");
-  if (a.nlink > 1) throw fail(409, "its MP3 has another name on disk too (a hard link), so it isn't trimmed");
-  if (a.size > 200 * 1024 ** 2) throw fail(409, "that MP3 is too big to trim here");
-  const buf = readFileSync(abs), b = lstatSync(abs);
-  if (b.dev !== a.dev || b.ino !== a.ino || b.size !== buf.length || b.mtimeMs !== a.mtimeMs) throw fail(409, "its MP3 changed while it was read; try again in a moment");
-  return { buf, id: { dev: a.dev, ino: a.ino, size: a.size, mtimeMs: a.mtimeMs, sha: sha(buf) } as Ident, mode: a.mode & 0o777 };
+const workFolder = (home: string, t: Track, key: Swap["key"], job: string) => join(home, `.music-${key === "trimming" ? "trim" : "restore"}-${t.id}-${job}`);
+/** A swap the OS was stopped in the middle of, settled from the MP3 that's there: it's the one before or the one after,
+ *  and the row follows it. The song itself is never written. While it can't be read (the NAS is away) it waits. */
+function settleSwap(l: MusicList, t: Track) {
+  const swap = swapOf(t);
+  if (!swap) return;
+  let abs: string, sum: string;
+  try { abs = absOf(l, t.file!); ({ sum } = openMp3(abs)); } catch { return; }
+  if (sum === swap.to) swap.took(); else if (sum !== swap.from) return;
+  t[swap.key] = null; t.updatedAt = now(); save();
+  const home = realpathSync(dirname(abs));
+  if (swap.staging === workFolder(home, t, swap.key, swap.job)) cleanStaging(swap.staging, home, { dev: swap.stagingDev, ino: swap.stagingIno });
 }
-/** The ID3v2 tag in front, as it is, to go in front of the cut audio. Refused: a tag Music doesn't read, a second tag, a frame with times in it. */
-function headOf(buf: Buffer): Buffer {
-  let tag: ReturnType<typeof readTag>;
-  try { tag = readTag(buf); } catch (e) { if (e instanceof Id3Error) throw fail(409, `its tags couldn't be carried over (${e.message}); the MP3 is left as it was`); throw e; }
-  if (!tag) return Buffer.alloc(0);
-  if (buf.toString("latin1", tag.end, tag.end + 3) === "ID3") throw fail(409, "it has two ID3 tags, which a trim couldn't both carry over; the MP3 is left as it was");
-  const timed = tag.frames.find((f) => TIMED.has(f.id));
-  if (timed) throw fail(409, `its tags have a ${timed.id} frame that points at times in the audio, which a cut would make wrong; the MP3 is left as it was`);
-  return buf.subarray(0, tag.end);
-}
-/** What comes after the audio: an ID3v1 tag (carried over as it is) or nothing. Any other tag there is refused. */
-function tailOf(buf: Buffer): Buffer {
-  const n = buf.length, at = (o: number, s: string) => o >= 0 && buf.toString("latin1", o, o + s.length) === s;
-  const v1 = n >= 128 && at(n - 128, "TAG"), end = v1 ? n - 128 : n;
-  if (at(end - 32, "APETAGEX") || at(end - 9, "LYRICS200") || at(end - 9, "LYRICSEND") || at(end - 10, "3DI") || (v1 && at(end - 227, "TAG+")))
-    throw fail(409, "it has a tag at the end (APE, Lyrics3 or an ID3v2 footer) that a trim couldn't carry over; the MP3 is left as it was");
-  return v1 ? buf.subarray(n - 128) : Buffer.alloc(0);
-}
-async function probeMp3(abs: string) {
-  const r = await T.ffprobe(["-show_entries", "format=format_name,duration:stream=codec_type,codec_name,sample_rate,channels:stream_disposition=attached_pic", "-of", "json", abs]);
-  let j: Rec | null = null;
-  try { j = r.code === 0 ? JSON.parse(r.out) : null; } catch {}
-  const streams: Rec[] = Array.isArray(j?.streams) ? j!.streams : [];
-  const audio = streams.filter((s) => s.codec_type === "audio"), duration = Number(j?.format?.duration);
-  return { mp3: String(j?.format?.format_name ?? "") === "mp3" && audio.length === 1 && audio[0].codec_name === "mp3", rate: Number(audio[0]?.sample_rate), channels: Number(audio[0]?.channels),
-    pictures: streams.filter((s) => s.codec_type === "video" && s.disposition?.attached_pic === 1).length, duration: Number.isFinite(duration) ? duration : NaN };
-}
-/** A new file of ours ("wx": never one that's there), on disk before it's used. */
-function writeDurable(path: string, buf: Buffer, mode = 0o644) {
-  const fd = openSync(path, "wx", mode);
-  try { try { fchmodSync(fd, mode); } catch {} writeFileSync(fd, buf); fsyncSync(fd); }
-  catch (e) { try { unlinkSync(path); } catch {} throw e; }
-  finally { closeSync(fd); }
-}
-/** Another song whose MP3 is this same file, or another folder list whose folder holds it, in words; "" when there's none. */
-function sharedWith(l: MusicList, t: Track, real: string): string {
-  for (const x of lists) {
-    if (x !== l && x.source && x.source.real && (real === x.source.real || real.startsWith(x.source.real + sep))) return `in "${x.source.name}" (a folder you added)`;
-    for (const y of x.tracks) if (y !== t && y.state === "done" && y.file && realFileOf(x.id, y.id) === real) return `"${y.title || y.file}" on ${x.name}`;
+const midSwap = (l: MusicList, t: Track) => { settleSwap(l, t); return !!(t.trimming || t.restoring); };
+const NOT_SETTLED = "an earlier trim of this song was cut short, and its MP3 can't be read right now (is the NAS mounted?); try again in a moment";
+
+/** Who else has this very MP3, in words, or null: a folder the owner added that holds it, or another song on any list. */
+function alsoIn(l: MusicList, t: Track, real: string): string | null {
+  for (const other of lists) {
+    const home = other === l ? null : other.source?.real;
+    if (home && (real === home || real.startsWith(home + sep))) return `in "${other.source!.name}", a folder you added`;
+    const twin = other.tracks.find((x) => x !== t && x.state === "done" && x.file && realFileOf(other.id, x.id) === real);
+    if (twin) return `"${twin.title || twin.file}" on ${other.name}`;
   }
-  return "";
-}
-/** The untrimmed MP3 into Trim originals/<its Artist/Album folders>, under a name of its own, read back the same. */
-function keepOriginal(l: MusicList, file: string, buf: Buffer, job: string, mode: number): string {
-  const parts = file.split("/"), name = parts.pop()!;
-  const rawInList = l.source
-    ? [safe(l.source.name, 60) || "Folder", ...parts]
-    : (file.startsWith(`${l.folder}/`) ? parts.slice(l.folder.split("/").length) : parts.slice(-2));
-  const inList = rawInList.map((p) => safe(p, 80).replace(/^[.@]+/, "")).filter((p) => p && p !== "." && p !== "..");
-  const dir = library.writableFolder([TRIM_ORIGINALS, ...inList].join("/")).abs;
-  // outside the list's folder, so a player never picks it up as a second copy of the song
-  const root = realpathSync(rootOf(l)), real = realpathSync(dir);
-  if (real === root || real.startsWith(root + sep)) throw fail(409, `"${TRIM_ORIGINALS}" is inside this list's folder, so the original couldn't be kept apart; nothing was changed`);
-  const base = safe(name.replace(/\.mp3$/i, ""), 100) || "track";
-  const to = join(dir, `${base} (untrimmed ${job}).mp3`);
-  writeDurable(to, buf, mode);
-  if (sha(readFileSync(to)) !== sha(buf)) throw new Error("the copy of the original didn't read back the same; nothing was changed");
-  return to;
-}
-/** The trim is in: recorded on the row. Shazam's verdict was on the untrimmed MP3 (its length most of all), so the song
- *  is unchecked again and Check with Shazam hears the trimmed one (nothing is downloaded); the owner's own word stays. */
-function applyTrim(t: Track, j: NonNullable<Track["trimming"]>) {
-  const old = t.check, auto = !!old && old.by !== "owner";
-  t.trim = { start: j.start, ...(j.end != null ? { end: j.end } : {}), at: now(), original: j.original, before: j.before, length: j.length, sha: j.sha, made: j.made, check: auto ? old!.state : null };
-  t.duration = Math.round(j.length);
-  if (auto) t.check = null;
-}
-function applyRestore(t: Track, before: number) {
-  const old = t.check;
-  if (old && old.by !== "owner") t.check = null;
-  t.trim = null;
-  t.duration = Math.round(before);
+  return null;
 }
 /** Verify a staging folder is still the exact directory we created (by dev/ino when known) inside the validated parent. */
 function checkStaging(staging: string, expectedParentReal: string, id?: { dev?: number; ino?: number }) {
@@ -1657,230 +1605,131 @@ function cleanStaging(staging: string, expectedParentReal: string, id?: { dev?: 
     rmdirSync(staging);
   } catch {}
 }
-/** The swap is atomic: on restart the active file is either the old one or the trimmed one. Record the latter only
- *  when it has the expected checksum; never write to the active path during recovery. */
-function settleTrim(l: MusicList, t: Track) {
-  const j = t.trimming;
-  if (!j) return;
+/** The song's MP3, once nothing else is at work on it and it's the song as the owner opened it (`file`, and `version`: the row's updatedAt). */
+function readyToSwap(l: MusicList, t: Track, input: Rec, done: "trimmed" | "restored"): string {
+  if (midSwap(l, t)) throw fail(409, NOT_SETTLED);
+  if (t.state !== "done" || !t.file || t.replacing) throw fail(409, `only a saved song can be ${done}`);
+  if (t.moveFrom || t.check?.state === "moved") throw fail(409, `its MP3 isn't where this list saved it, so it isn't ${done}`);
+  if (t.applyDetails || retagging.has(t.id)) throw fail(409, "its tags are being written; try again in a moment");
+  if (checkingNow?.track === t.id) throw fail(409, "Shazam is listening to it right now; try again in a moment");
+  if (cutting) throw fail(409, "another song is being trimmed; try again in a moment");
+  if (input.file !== t.file || input.version !== t.updatedAt) throw fail(409, "the song changed since you opened this; open it again");
+  if (!l.source && /^[@~]/.test(t.file)) throw fail(409, `only MP3s in the Music Library can be ${done} here`);
   let abs: string;
-  let current: string;
-  try { abs = absOf(l, t.file!); current = readPlain(abs).id.sha; } catch { return; }
-  if (current !== j.made && current !== j.sha) return;
-  if (current === j.made) applyTrim(t, j);
-  t.trimming = null; t.updatedAt = now(); save();
-  if (j.staging === join(dirname(abs), `.music-trim-${t.id}-${j.job}`)) {
-    try { cleanStaging(j.staging, realpathSync(dirname(abs)), { dev: j.stagingDev, ino: j.stagingIno }); } catch {}
+  try { abs = absOf(l, t.file); } catch (e: any) { throw fail(409, e?.message ?? "that MP3 isn't in the list's folder"); }
+  if (!existsSync(abs)) throw fail(404, "its MP3 is gone from where this list saved it");
+  const other = alsoIn(l, t, realpathSync(abs));
+  if (other) throw fail(409, `this MP3 is also ${other}, so it isn't ${done}`);
+  return abs;
+}
+/** The one step both take. `make` builds the new MP3 in a folder beside the song (the same drive, so putting it in is one
+ *  rename); `note` is what the row keeps of it, asked for only once everything is still as it was. */
+async function swapMp3(l: MusicList, t: Track, abs: string, key: Swap["key"], make: (dir: string, song: Mp3) => Promise<{ path: string; sum: string; note: () => Rec }>): Promise<Track> {
+  const row = t as Rec, { file, updatedAt: version } = t, trimmed = !!t.trim, home = realpathSync(dirname(abs)), job = newId(), staging = workFolder(home, t, key, job);
+  let ours: { dev: number; ino: number } | null = null;
+  cutting = true;
+  retagging.add(t.id); // a tag edit, a Fix, the Shazam check and taking it off the list all wait
+  try {
+    mkdirSync(staging, { mode: 0o700 });
+    const { dev, ino } = lstatSync(staging);
+    ours = { dev, ino };
+    const song = openMp3(abs), made = await make(staging, song);
+    const asItWas = (journal: Rec | null) => {
+      const same = lists.includes(l) && l.tracks.includes(t) && t.file === file && t.updatedAt === version && t.state === "done" && !t.replacing && !!t.trim === trimmed
+        && (row[key] ?? null) === journal && absOf(l, file!) === abs && realpathSync(dirname(abs)) === home;
+      if (!same) throw fail(409, "the song changed meanwhile, so it was left as it is");
+      const other = alsoIn(l, t, realpathSync(abs));
+      if (other) throw fail(409, `this MP3 is now also ${other}, so it was left as it is`);
+      checkStaging(staging, home, ours!);
+      if (openMp3(abs).mark !== song.mark || openMp3(made.path).sum !== made.sum) throw fail(409, "its MP3 changed meanwhile, so it was left as it is");
+    };
+    asItWas(null);
+    const journal = { job, staging, stagingDev: dev, stagingIno: ino, ...made.note() };
+    row[key] = journal; save(); // from here on a stop is settled on the next start
+    try { asItWas(journal); } catch (e) { row[key] = null; save(); throw e; }
+    // (nothing waits between that look and the rename, so nothing can slip in)
+    try { renameSync(made.path, abs); }
+    catch (e: any) {
+      settleSwap(l, t);
+      if (!!t.trim !== trimmed) return t; // it went in after all
+      throw fail(500, `the song couldn't be replaced (${String(e?.message ?? e).slice(0, 200)}); it's as it was`);
+    }
+    swapOf(t)!.took();
+    row[key] = null; t.updatedAt = now(); save();
+    return t;
+  } finally {
+    cutting = false;
+    retagging.delete(t.id);
+    if (ours && !row[key]) cleanStaging(staging, home, ours);
   }
 }
-/** Settle an interrupted restore on restart: if the active MP3 matches the restored checksum, clear trim; else keep it. */
-function settleRestore(l: MusicList, t: Track) {
-  const j = t.restoring;
-  if (!j) return;
-  let abs: string;
-  let current: string;
-  try { abs = absOf(l, t.file!); current = readPlain(abs).id.sha; } catch { return; }
-  if (current !== j.sha && current !== j.fromSha) return;
-  if (current === j.sha) applyRestore(t, j.before);
-  t.restoring = null; t.updatedAt = now(); save();
-  if (j.staging === join(dirname(abs), `.music-restore-${t.id}-${j.job}`)) {
-    try { cleanStaging(j.staging, realpathSync(dirname(abs)), { dev: j.stagingDev, ino: j.stagingIno }); } catch {}
-  }
+/** The whole song, byte for byte, into Trim originals under its own Artist/Album folders, before anything is cut. */
+function keepWhole(l: MusicList, t: Track, song: Mp3, job: string): string {
+  const path = t.file!.split("/"), name = safe(path.pop()!.replace(/\.mp3$/i, "")) || "Song";
+  const below = l.source ? [l.source.name, ...path] : t.file!.startsWith(`${l.folder}/`) ? path.slice(l.folder.split("/").length) : path.slice(-2);
+  const dir = library.writableFolder([TRIM_ORIGINALS, ...below.map((p) => safe(p).replace(/^[.@]+/, "")).filter(Boolean)].join("/")).abs;
+  // (in the list's own folder a player would find the song twice)
+  if (inside(rootOf(l), dir)) throw fail(409, `"${TRIM_ORIGINALS}" is inside this list's folder, so the whole song can't be kept apart from it; nothing was changed`);
+  const to = join(dir, `${name} (untrimmed ${job}).mp3`);
+  writeNew(to, song.bytes, song.mode);
+  if (openMp3(to).sum !== song.sum) throw new Error("the copy of the whole song didn't read back the same; nothing was changed");
+  const kept = libPath(to);
+  try { library.setMeta(kept, { source: t.url ?? undefined, note: `The whole song, before it was trimmed: ${l.source ? `${l.source.name}/` : ""}${t.file}`, createdAt: now() }); } catch { /* only its note in the Library */ }
+  return kept;
 }
-const toMs = (s: number) => Math.round(s * 1000);
-/** Trim (owner only): cuts a saved song to [start, end] seconds (both download lists and added folder lists). `file` and
- *  `version` (the row's updatedAt) are the song as opened; anything changed since is refused, as is a song trimmed
- *  already (restore its original first to re-trim). */
+/** Trim, the owner only: keep the song from `start` to `end` (seconds, or 1:15.5), one of them or both. */
 export async function trimIntro(listId: string, trackId: string, input: Rec) {
   const l = listOf(listId), t = trackOf(l, trackId);
-  settleTrim(l, t);
-  settleRestore(l, t);
-  if (t.trimming || t.restoring) throw fail(409, "a trim or restore of this song was cut off and can't be settled yet (is the NAS mounted?); try again in a moment");
-  if (t.trim) throw fail(409, `it's trimmed already (kept in ${t.trim.original}); restore the original first if you want to trim it again`);
-  if (t.state !== "done" || !t.file || t.replacing) throw fail(409, "only a saved song can be trimmed");
-  if (t.moveFrom || t.check?.state === "moved") throw fail(409, "its MP3 isn't where this list saved it, so it isn't trimmed");
-  if (retagging.has(t.id) || t.applyDetails) throw fail(409, "its tags are being written; try again in a moment");
-  if (introBusy) throw fail(409, "another song is being trimmed; try again in a moment");
-  if (checkingNow?.track === t.id) throw fail(409, "it's being checked with Shazam right now; try again in a moment");
-  if (String(input?.file ?? "") !== t.file || String(input?.version ?? "") !== t.updatedAt) throw fail(409, "the song changed since you opened Trim; open it again");
-  const hasStart = input?.start !== undefined && input?.start !== null && String(input.start).trim() !== "";
-  const hasEnd = input?.end !== undefined && input?.end !== null && String(input.end).trim() !== "";
-  const start = hasStart ? secondsOf(input?.start) : 0;
-  if (start === null || start < 0 || start > MAX_SECONDS) throw fail(400, "say where the song starts, in seconds or as m:ss");
-  const end = hasEnd ? secondsOf(input?.end) : null;
-  if (hasEnd && (end === null || !(ms(end) > 0) || end > MAX_SECONDS)) throw fail(400, "say where the song ends, in seconds or as m:ss");
-  if (!hasEnd && !(ms(start) > 0)) throw fail(400, "say where the song starts, in seconds or as m:ss (more than 0)");
-  if (end !== null && toMs(end) - toMs(start) < MIN_LEFT * 1000) throw fail(400, `keep at least ${MIN_LEFT} seconds between start and end`);
-  if (!T.ffmpegOk()) throw fail(409, "ffmpeg isn't installed on this machine, so nothing can be trimmed");
-  const file = t.file;
-  if (!l.source && (file.startsWith("@") || file.startsWith("~"))) throw fail(409, "only MP3s saved in the Music Library can be trimmed here");
-  let abs: string;
-  try { abs = absOf(l, file); } catch (e: any) { throw fail(409, e?.message ?? "that MP3 isn't in the list's folder"); }
-  if (!existsSync(abs)) throw fail(404, "the MP3 isn't there any more (moved by hand?)");
-  const shared = sharedWith(l, t, realpathSync(abs));
-  if (shared) throw fail(409, `this MP3 is also ${shared}; a shared MP3 isn't trimmed`);
-  introBusy = true;
-  retagging.add(t.id); // a tag edit, a Fix, the Shazam check, Apply album details or taking it off waits or is refused meanwhile
-  const version = t.updatedAt, job = newId(), parentReal = realpathSync(dirname(abs)), staging = join(parentReal, `.music-trim-${t.id}-${job}`); // beside it: the same drive
-  let ownStaging = false;
-  let stagingId: { dev: number; ino: number } | undefined;
-  try {
-    mkdirSync(staging, { mode: 0o700 });
-    ownStaging = true;
-    const stStat = lstatSync(staging);
-    stagingId = { dev: stStat.dev, ino: stStat.ino };
-    const { buf, id, mode } = readPlain(abs);
-    const head = headOf(buf), tail = tailOf(buf);
-    const src = join(staging, "source.mp3");
-    writeDurable(src, buf); // what's cut is exactly what's kept
-    const was = await probeMp3(src);
-    if (!was.mp3 || !(was.duration > 0)) throw fail(409, "ffprobe doesn't read it as a plain MP3, so it isn't trimmed");
-    if (was.duration > MAX_SECONDS + 1) throw fail(409, "that MP3 is longer than the Music download limit, so it isn't trimmed here");
-    const at = ms(start);
-    if (end !== null && toMs(end) > toMs(was.duration) + 250) throw fail(400, `the song is ${clockOf(was.duration)} long: pick an end before that`);
-    const clampedEnd = end !== null ? Math.min(ms(end), ms(was.duration)) : null;
-    const stopAt = clampedEnd !== null && toMs(clampedEnd) < toMs(was.duration) - 50 ? clampedEnd : null;
-    if (!(at > 0) && stopAt === null) throw fail(400, "move the start or end handle so part of the song is trimmed");
-    const targetEnd = stopAt ?? was.duration;
-    const wantMs = toMs(targetEnd) - toMs(at);
-    const want = wantMs / 1000;
-    if (wantMs < MIN_LEFT * 1000) throw fail(400, `the song is ${clockOf(was.duration)} long: keep at least ${MIN_LEFT} s between start and end`);
-    const rate = [32000, 44100, 48000].includes(was.rate) ? was.rate : 44100;
-    const cut = join(staging, "cut.mp3");
-    const atrim = stopAt !== null ? `atrim=start=${at.toFixed(3)}:end=${stopAt.toFixed(3)}` : `atrim=start=${at.toFixed(3)}`;
-    // the first sample decoded is 0 (as players count it), cut there to the sample; no tags or cover: the original's go on
-    const enc = await T.ffmpeg(["-i", src, "-map", "0:a:0", "-af", `asetpts=PTS-STARTPTS,${atrim},asetpts=PTS-STARTPTS`,
-      "-c:a", "libmp3lame", "-b:a", "320k", "-ar", String(rate), "-ac", String(was.channels === 1 ? 1 : 2),
-      "-map_metadata", "-1", "-map_chapters", "-1", "-id3v2_version", "0", "-write_id3v1", "0", "-write_xing", "1", "-f", "mp3", cut], 5 * 60_000);
-    if (enc.code !== 0 || !existsSync(cut)) { console.error(`bwos: music: the trimmed MP3 couldn't be made (${enc.err.trim().split("\n").pop()?.slice(0, 300) || `exit ${enc.code}`})`); throw new Error("the trimmed MP3 couldn't be made; nothing was changed"); }
-    checkStaging(staging, parentReal, stagingId);
-    let audio: Buffer | null = null;
-    let cutFh: import("node:fs/promises").FileHandle | null = null;
-    try {
-      cutFh = await openFile(cut, SAFE_OPEN_FLAGS);
-      const cutSt = await cutFh.stat();
-      if (!cutSt.isFile() || cutSt.nlink !== 1 || cutSt.size < 1000 || cutSt.size > 200 * 1024 ** 2) {
-        throw new Error("the trimmed MP3 came out unreadable or too large; nothing was changed");
-      }
-      audio = await readExact(cutFh, cutSt.size, 0);
-    } finally { if (cutFh) try { await cutFh.close(); } catch {} }
-    if (!audio || audio.length < 1000 || audio[0] !== 0xff || (audio[1] & 0xe0) !== 0xe0 || !/Xing|Info/.test(audio.toString("latin1", 0, 200)))
-      throw new Error("the trimmed MP3 came out without its header frame (the encoder delay), so it wasn't used; nothing was changed");
-    const out = Buffer.concat([head, audio, tail]), made = join(staging, "new.mp3");
-    writeDurable(made, out, mode);
-    const got = await probeMp3(made);
-    if (!got.mp3 || got.rate !== rate || got.pictures !== was.pictures || !(Math.abs(got.duration - want) <= 0.15))
-      throw new Error(`the trimmed MP3 didn't come out right (${got.mp3 ? `${clockOf(got.duration)} long, not ${clockOf(want)}` : "not readable as an MP3"}); nothing was changed`);
-    const madeSha = sha(out);
-    // nothing changed meanwhile: the row, its sharing state, the staging dir, and the MP3 on disk
-    const still = (journal?: NonNullable<Track["trimming"]>) => {
-      if (!lists.includes(l) || !l.tracks.includes(t) || t.updatedAt !== version || t.file !== file || t.state !== "done" || t.replacing || t.trim || (t.trimming ?? undefined) !== journal || t.restoring) throw fail(409, "the song changed while it was being trimmed; nothing was changed");
-      if (absOf(l, file) !== abs || realpathSync(dirname(abs)) !== parentReal) throw fail(409, "the MP3 path changed while it was being trimmed");
-      const nowShared = sharedWith(l, t, realpathSync(abs));
-      if (nowShared) throw fail(409, `this MP3 is now also ${nowShared}; nothing was changed`);
-      checkStaging(staging, parentReal, stagingId);
-      if (!sameIdent(readPlain(abs).id, id)) throw fail(409, "its MP3 changed while it was being trimmed; nothing was changed");
-      if (readPlain(made).id.sha !== madeSha) throw fail(409, "the staged trimmed MP3 changed; nothing was changed");
-    };
-    still();
-    const original = libPath(keepOriginal(l, file, buf, job, mode));
-    try { library.setMeta(original, { source: t.url ?? undefined, note: `The untrimmed MP3 of ${l.source ? `${l.source.name}/${file}` : file}`, createdAt: now() }); } catch {}
-    // written down before the swap: a restart from here on finds it and finishes it, or puts the original back
-    const j: NonNullable<Track["trimming"]> = { job, start: at, ...(stopAt !== null ? { end: stopAt } : {}), staging, stagingDev: stagingId.dev, stagingIno: stagingId.ino, original, sha: id.sha, made: madeSha, before: ms(was.duration), length: ms(got.duration) };
-    t.trimming = j; save();
-    try { still(j); } catch (e) { t.trimming = null; save(); throw e; }
-    // No await between checking identity and replacing only that path. The byte-identical original is safely elsewhere.
-    try { renameSync(made, abs); }
-    catch (e: any) {
-      settleTrim(l, t);
-      if (t.trim) return t; // it went in after all
-      throw fail(Number.isInteger(e?.code) ? e.code : 500, `${String(e?.message ?? e).slice(0, 200)} (the untrimmed copy stays in ${original})`);
-    }
-    applyTrim(t, j);
-    t.trimming = null; t.updatedAt = now(); save();
-    return t;
-  } finally {
-    introBusy = false;
-    retagging.delete(t.id);
-    if (ownStaging && !t.trimming) cleanStaging(staging, parentReal, stagingId);
-  }
+  settleSwap(l, t);
+  if (t.trim) throw fail(409, `it's trimmed already (the whole song is in ${t.trim.original}); restore that first to trim it again`);
+  const abs = readyToSwap(l, t, input, "trimmed");
+  const said = (v: unknown, which: string): number | null => {
+    if (v === undefined || v === null || String(v).trim() === "") return null;
+    const at = msFrom(v);
+    if (at === null || at < 0 || at > MAX_SECONDS * 1000) throw fail(400, `say where the song ${which}, in seconds or as m:ss`);
+    return at;
+  };
+  const from = said(input.start, "starts") ?? 0, to = said(input.end, "ends");
+  if (!from && to === null) throw fail(400, "say where the song starts or ends, in seconds or as m:ss");
+  if (to !== null && to - from < SHORTEST) throw fail(400, `keep at least ${SHORTEST / 1000} seconds between the start and the end`);
+  if (!T.ffmpegOk()) throw fail(409, "ffmpeg isn't on this machine, so nothing can be trimmed");
+  return swapMp3(l, t, abs, "trimming", async (dir, song) => {
+    const cut = await cutMp3(T, dir, song, { from, to }, MAX_SECONDS * 1000);
+    return { path: cut.path, sum: cut.sum, note: () => ({
+      start: cut.from / 1000, ...(cut.to !== null && { end: cut.to / 1000 }), before: cut.before / 1000, length: cut.length / 1000,
+      original: keepWhole(l, t, song, newId()), sha: song.sum, made: cut.sum,
+    }) };
+  });
 }
-/** Restore a trimmed song from its untouched backup in Trim originals (owner only). Verifies both the backup checksum
- *  and the active file's trimmed checksum so newer tag edits or replacements are never silently overwritten.
- *  Journaled before rename and reconciled on startup; the backup stays in Trim originals. */
+/** Restore, the owner only: the whole song back from Trim originals, where its copy stays. Only over the very MP3 the trim
+ *  made: one retagged or replaced since isn't written over. */
 export async function restoreTrim(listId: string, trackId: string, input: Rec) {
   const l = listOf(listId), t = trackOf(l, trackId);
-  settleTrim(l, t);
-  settleRestore(l, t);
-  if (t.trimming || t.restoring) throw fail(409, "a trim or restore of this song was cut off and can't be settled yet; try again in a moment");
-  if (!t.trim) throw fail(409, "this song hasn't been trimmed");
-  if (!t.trim.sha || !t.trim.made) throw fail(409, `this trim was made before restore checks were added; find the untrimmed copy in ${t.trim.original} if you want it back`);
-  if (t.state !== "done" || !t.file || t.replacing) throw fail(409, "only a saved song can be restored");
-  if (t.moveFrom || t.check?.state === "moved") throw fail(409, "its MP3 isn't where this list saved it, so it isn't restored");
-  if (retagging.has(t.id) || t.applyDetails) throw fail(409, "its tags are being written; try again in a moment");
-  if (introBusy) throw fail(409, "another song is being trimmed; try again in a moment");
-  if (checkingNow?.track === t.id) throw fail(409, "it's being checked with Shazam right now; try again in a moment");
-  if (String(input?.file ?? "") !== t.file || String(input?.version ?? "") !== t.updatedAt) throw fail(409, "the song changed since you opened it; try again");
-  const file = t.file, origRel = t.trim.original, wantOrigSha = t.trim.sha, wantCurSha = t.trim.made;
-  let abs: string, origAbs: string, origRoot: string;
-  try { abs = absOf(l, file); } catch (e: any) { throw fail(409, e?.message ?? "that MP3 isn't in the list's folder"); }
-  if (!existsSync(abs)) throw fail(404, "the MP3 isn't there any more (moved by hand?)");
-  try { origRoot = library.resolveAsset(TRIM_ORIGINALS).abs; origAbs = library.resolveAsset(origRel).abs; } catch (e: any) { throw fail(409, e?.message ?? "the untrimmed original isn't in the Library"); }
-  if (!existsSync(origRoot) || !existsSync(origAbs) || !inside(origRoot, origAbs)) throw fail(404, `the untrimmed original isn't in ${TRIM_ORIGINALS} any more`);
-  const shared = sharedWith(l, t, realpathSync(abs));
-  if (shared) throw fail(409, `this MP3 is also ${shared}; a shared MP3 isn't changed`);
-  introBusy = true;
-  retagging.add(t.id);
-  const version = t.updatedAt, job = newId(), parentReal = realpathSync(dirname(abs)), staging = join(parentReal, `.music-restore-${t.id}-${job}`);
-  let ownStaging = false;
-  let stagingId: { dev: number; ino: number } | undefined;
+  settleSwap(l, t);
+  const trim = t.trim;
+  if (!trim) throw fail(409, "this song hasn't been trimmed");
+  if (!trim.sha || !trim.made) throw fail(409, `this trim is from before Restore was here; the whole song is in ${trim.original}`);
+  const abs = readyToSwap(l, t, input, "restored");
+  let kept: string;
   try {
-    mkdirSync(staging, { mode: 0o700 });
-    ownStaging = true;
-    const stStat = lstatSync(staging);
-    stagingId = { dev: stStat.dev, ino: stStat.ino };
-    const cur = readPlain(abs);
-    if (cur.id.sha !== wantCurSha) throw fail(409, `this song was changed (retagged or replaced) after it was trimmed, so restoring wouldn't be safe; the untrimmed copy is still in ${origRel}`);
-    const orig = readPlain(origAbs);
-    if (orig.id.sha !== wantOrigSha) throw fail(409, `the backup in ${origRel} doesn't match the original recording, so nothing was changed`);
-    const staged = join(staging, "original.mp3");
-    writeDurable(staged, orig.buf, cur.mode);
-    const got = await probeMp3(staged);
-    if (!got.mp3 || !(got.duration > 0)) throw fail(409, "the saved backup doesn't read as a plain MP3, so nothing was changed");
-    const still = (journal?: NonNullable<Track["restoring"]>) => {
-      if (!lists.includes(l) || !l.tracks.includes(t) || t.updatedAt !== version || t.file !== file || t.state !== "done" || t.replacing || !t.trim || t.trim.original !== origRel || t.trimming || (t.restoring ?? undefined) !== journal) {
-        throw fail(409, "the song changed while restoring; nothing was changed");
-      }
-      if (absOf(l, file) !== abs || realpathSync(dirname(abs)) !== parentReal) throw fail(409, "the MP3 path changed while restoring");
-      const nowShared = sharedWith(l, t, realpathSync(abs));
-      if (nowShared) throw fail(409, `this MP3 is now also ${nowShared}; nothing was changed`);
-      checkStaging(staging, parentReal, stagingId);
-      if (!sameIdent(readPlain(abs).id, cur.id)) throw fail(409, "its MP3 changed while restoring; nothing was changed");
-      if (readPlain(staged).id.sha !== wantOrigSha) throw fail(409, "the staged original changed; nothing was changed");
-    };
-    still();
-    const j: NonNullable<Track["restoring"]> = { job, staging, stagingDev: stagingId.dev, stagingIno: stagingId.ino, sha: wantOrigSha, fromSha: wantCurSha, before: ms(got.duration) };
-    t.restoring = j; save();
-    try { still(j); } catch (e) { t.restoring = null; save(); throw e; }
-    try { renameSync(staged, abs); }
-    catch (e: any) {
-      settleRestore(l, t);
-      if (!t.trim) return t;
-      throw fail(Number.isInteger(e?.code) ? e.code : 500, String(e?.message ?? e).slice(0, 200));
-    }
-    applyRestore(t, j.before);
-    t.restoring = null; t.updatedAt = now(); save();
-    return t;
-  } finally {
-    introBusy = false;
-    retagging.delete(t.id);
-    if (ownStaging && !t.restoring) cleanStaging(staging, parentReal, stagingId);
-  }
+    kept = library.resolveAsset(trim.original).abs;
+    if (!existsSync(kept) || !inside(library.resolveAsset(TRIM_ORIGINALS).abs, kept)) throw new Error();
+  } catch { throw fail(404, `the whole song isn't in ${TRIM_ORIGINALS} any more`); }
+  return swapMp3(l, t, abs, "restoring", async (dir, song) => {
+    if (song.sum !== trim.made) throw fail(409, `this song was changed after it was trimmed (new tags, or another MP3), so it isn't written over; the whole song is in ${trim.original}`);
+    const whole = openMp3(kept), path = join(dir, "original.mp3");
+    if (whole.sum !== trim.sha) throw fail(409, `the copy in ${trim.original} isn't the song that was trimmed, so nothing was changed`);
+    writeNew(path, whole.bytes, song.mode);
+    const sound = await soundOf(T, path);
+    if (!sound) throw fail(409, `the copy in ${trim.original} doesn't read as an MP3, so nothing was changed`);
+    return { path, sum: whole.sum, note: () => ({ sha: whole.sum, fromSha: song.sum, before: sound.length / 1000 }) };
+  });
 }
 
 // After a restart: a track cut off mid-download waits again (its scratch folder goes), a move to its album folder cut
 // off points at wherever the MP3 is, completed trims/restores are reconciled, and running lists carry on
 for (const l of lists) settleMoves(l);
-for (const l of lists) for (const t of l.tracks) { if (t.trimming) settleTrim(l, t); if (t.restoring) settleRestore(l, t); }
+for (const l of lists) for (const t of l.tracks) settleSwap(l, t);
 for (const l of lists) for (const t of l.tracks) if (t.state === "downloading") {
   Object.assign(t, { state: "waiting", stage: null, progress: null });
   try { rmSync(join(rootOf(l), `.music-${t.id}`), { recursive: true, force: true }); } catch {}

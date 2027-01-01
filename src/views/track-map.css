@@ -1,0 +1,27 @@
+/* The Stable and Nightly map (views/track-map.tsx). Nightly's words sit over its line and Stable's under, so the two
+   lines run close together with the step between them; only the line you're on makes room for the pin's words.
+   --at is how far along the line a stop sits, --y how far down its lane the line runs. */
+.set-row:has(+ .trk-row) { border-bottom: 0; }
+.trk-row { padding: 0 0 16px; }
+.trk-map { width: 100%; display: grid; user-select: none; }
+.trk-lane { --trk: var(--text-4); display: grid; grid-template-columns: 104px minmax(0, 1fr); color: var(--text-3); }
+.trk-lane.mine { --trk: var(--signal); }
+.trk-lane.nightly { --y: 36px; height: 60px; }
+.trk-lane.nightly.here { --y: 60px; height: 84px; }
+.trk-lane.stable { --y: 24px; height: 60px; }
+.trk-lane.stable.here { height: 84px; }
+.trk-name { position: relative; top: calc(var(--y) - 10px); height: 36px; font-size: 14px; line-height: 20px; }
+.trk-name span { display: block; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-3); }
+.trk-lane.mine .trk-name { color: var(--text); font-weight: 600; }
+.trk-rail { position: relative; }
+.trk-rail > * { position: absolute; left: var(--at); }
+.trk-rail > .trk-line { left: 0; width: var(--at); top: calc(var(--y) - 1.5px); height: 3px; border-radius: var(--radius-pill); background: var(--trk); }
+.trk-stop { width: 12px; height: 12px; margin-left: -6px; top: calc(var(--y) - 6px); border-radius: var(--radius-pill); background: var(--trk); }
+.trk-stop.you { width: 20px; height: 20px; margin-left: -10px; top: calc(var(--y) - 10px); background: var(--signal); border: 5px solid var(--bg-2); box-shadow: 0 0 0 2px var(--signal); }
+.trk-day, .trk-you { transform: translateX(-50%); white-space: nowrap; font-size: 12px; line-height: 16px; }
+.trk-lane.nightly .trk-day { top: calc(var(--y) - 32px); }
+.trk-lane.nightly .trk-you { top: calc(var(--y) - 58px); }
+.trk-lane.stable .trk-day { top: calc(var(--y) + 16px); }
+.trk-lane.stable .trk-you { top: calc(var(--y) + 36px); }
+.trk-you { padding: 3px 8px; border-radius: var(--radius-pill); background: var(--signal-soft); color: var(--signal-text); font-weight: 600; }
+.trk-link { width: 3px; margin-left: -1.5px; top: var(--y); height: 48px; background: var(--text-4); }

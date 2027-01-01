@@ -11,7 +11,7 @@
 // app's own sign-in poll can't raise them first). Reminders (a stand-in `hermes send`, as in the Jot tests) are the
 // third notice where a case needs one.
 // BWOS_REQUIRE_CHROME=1 makes a missing Chrome a failure; BWOS_SHOTS=<folder> saves the pictures.
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,18 +41,22 @@ before(async () => {
 });
 // every step runs, whatever failed before it: an OS whose start failed still has its stand-in Hermes listening, and a
 // listener left open keeps the test process alive until the deploy gate's watchdog
-after(async () => {
+const tidy = async (last: boolean) => {
   const failed: unknown[] = [];
   const step = async (f: () => unknown) => { try { await f(); } catch (e) { failed.push(e); } };
-  for (const page of pages) await step(() => page.close());
-  await step(() => chrome?.close());
-  for (const os of oses) {
+  for (const page of pages.splice(0)) await step(() => page.close());
+  if (last) await step(() => chrome?.close());
+  const done = oses.splice(0);
+  for (const os of done) {
     await step(async () => { if (os.srv) await stop(os.srv); });
     await step(() => os.hermes?.close());
   }
-  for (const dir of [dist, ...oses.map((o) => o.box.dir)]) if (dir) await step(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  for (const dir of [last && dist, ...done.map((o) => o.box.dir)]) if (dir) await step(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   if (failed.length) throw new AggregateError(failed, `Cleanup ran every step, and these failed: ${failed.map((e) => (e as Error)?.message ?? String(e)).join("; ")}`);
-});
+};
+// each test closes what it opened: twenty tabs and their OSes left open took over 6 GB (2027-01-01)
+afterEach(() => tidy(false));
+after(() => tidy(true));
 
 /** A throwaway OS, both sign-ins in (test/fixtures/fake-signin-cli.mjs), reminders going to the stand-in Discord, and a
  *  stand-in Hermes for Crew's chat (test/fake-hermes-state.ts). */

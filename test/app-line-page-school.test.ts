@@ -37,7 +37,7 @@ test("what is due: late first, then today, this week and later, in parts, with a
   assert.ok(sections.every((block) => ["Late", "Due today", "This week", "Later"].includes(block.label)));
   const rows = blocksOf(page, "row"), late = rows[0], lab = rows.find((row) => row.title === "Lab report: yeast and sugar")!;
   assert.deepEqual({ ...late, sub: "", open: undefined }, { kind: "row", title: "Chapter 4 quiz", sub: "", lead: { dot: "alert" }, tone: "alert", open: undefined });
-  assert.match(late.sub!, /^BIO 110 · was due [A-Z][a-z]{2} [A-Z][a-z]{2} \d+ \d+:\d\d [AP]M · 10 points$/);
+  assert.match(late.sub!, /^BIO 110 · was due [A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})? \d+:\d\d [AP]M · 10 points$/);
   assert.match(lab.sub!, /^BIO 110 · (Today|Tomorrow|[A-Z][a-z]{2}) \d+:\d\d [AP]M · 50 points$/);
   assert.equal(lab.value, "Started", "there is work in its folder");
   assert.equal(rows.length, 60);

@@ -1,7 +1,7 @@
 {
   "name": "bruce-works-os",
   "private": true,
-  "license": "FSL-1.1-ALv2",
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "description": "Baselyn OS — private command center. VS Code-style shell for agents, missions, content, and studio.",

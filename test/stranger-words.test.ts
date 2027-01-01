@@ -57,15 +57,6 @@ const AST_ALLOWED: readonly AllowEntry[] = [
   { file: "src/lib/office.ts", match: "Bruce Works OS", reason: "legacy OS author name so older Office files still count as ours" },
   { file: "server/chat-blocks.ts", match: /Bruce Works phone app/, reason: "historical chat-note v2 wording kept only so older chats still strip it" },
 
-  // Existing HTTP API routes and CSS class names (never rename)
-  { file: "server/atlas-calendar.ts", match: "/os/api/atlas/calendar", reason: "existing calendar API route path" },
-  { file: "server/calendar-checkoffs.ts", match: "/os/api/atlas/calendar/checkoffs", reason: "existing calendar checkoffs API route path" },
-  { file: "server/index.ts", match: "/os/api/atlas/calendar", reason: "existing calendar API route path" },
-  { file: "src/views/calendar.tsx", match: /^\/os\/api\/atlas\/calendar/, reason: "existing calendar API route path" },
-  { file: "src/shell/CalendarNavIcon.tsx", match: "atlas-calendar-glyph", reason: "existing CSS class name" },
-  { file: "src/shell/Chrome.tsx", match: /^.*atlas-(theme-toggle|build-mark)$/, reason: "existing CSS class name" },
-  { file: "src/views/comms.tsx", match: "atlas-composer-modes", reason: "existing CSS class name" },
-
   // Existing on-disk config paths, systemd units, keychain/LaunchAgent IDs, MCP serverInfo, audit/provenance IDs
   { file: "server/config.ts", match: "bruce-works-os", reason: "default systemd unit name" },
   { file: "server/files.ts", match: "bruce-works-os", reason: "protected config folder and systemd unit name" },
@@ -78,6 +69,7 @@ const AST_ALLOWED: readonly AllowEntry[] = [
   { file: "scripts/bwos-mcp.mjs", match: "bruce-works-os", reason: "MCP serverInfo identifier" },
   { file: "scripts/bwos-usage.mjs", match: "com.bruceworks.bwos-usage", reason: "existing macOS LaunchAgent label" },
   { file: "scripts/bwos-worker.mjs", match: /^(bruce-works-os-agent|com\.bruceworks\.bwos-worker)$/, reason: "existing keychain service and macOS LaunchAgent label" },
+  { file: "scripts/check-suite-boat.mjs", match: "bruce-works-os", reason: "existing config folder on disk" },
 
   // Internal brand/asset/tag/voice keys and stock-only brand helpers
   { file: "server/project-share.ts", match: "bruce-works", reason: "internal logo union discriminant" },
@@ -87,7 +79,6 @@ const AST_ALLOWED: readonly AllowEntry[] = [
   { file: "server/slide-import.ts", match: /^\/brand\/bruce-(full|poses)\.jpg$/, reason: "legacy slide-import asset path map" },
   { file: "src/lib/slides.ts", match: /^(bruce(|-explain|-think|-point)|Bruce — (standing|explaining|thinking|pointing)|\/brand\/bruce-(full|poses)\.jpg|mira|Mira|\/bots\/mira\.png|apollo|Apollo|\/bots\/apollo\.png|jade|Jade|\/bots\/jade\.png|otto|Otto|\/bots\/otto\.png)$/, reason: "stock-only BRAND_ART catalog (rendered only when STOCK is true)" },
   { file: "src/lib/ideas.ts", match: "jade-digest", reason: "existing digest tag ID stored in SQLite" },
-  { file: "src/lib/device/pack.ts", match: /^(atlas|mira)$/, reason: "internal voice preset default mapping by agent ID" },
   { file: "src/lib/check-words.ts", match: /\bjade\b/, reason: "common English word (gemstone) in verification wordlist" },
 
   // Internal SQL/JSON owner actor ID "bruce" (stored on disk; UI shows "You" or OWNER)

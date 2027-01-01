@@ -1,119 +1,91 @@
-// Shared civil-date and wire contract. Date-only values are never parsed in the host timezone.
-export const CALENDAR_TZ = "America/Los_Angeles";
-export type CalendarEvent = {
-  id: string;
-  title: string;
-  start: string;
-  end?: string;
-  allDay: boolean;
-  completionKey?: string;
-  priority?: "high" | "required";
-  milestone?: "birthday";
-  sourceId: string;
-  sourceLabel: string;
-  kind: "google-calendar" | "email" | "task" | "school-upload" | "os";
-  category: "confirmed" | "deadline" | "optional" | "needs-review" | "reference";
-  busy: boolean;
-  description?: string;
-  sourceUrl?: string;
-};
-export type CalendarSource = {
-  id: string;
-  label: string;
-  kind: string;
-  status: "connected" | "pending" | "error" | "uploaded" | "awaiting-upload";
-  lastSyncAt?: string;
-  detail?: string;
-  itemCount?: number;
-};
-export type CalendarFeed = {
-  generatedAt: string;
-  timeZone: string;
-  range: { from: string; to: string };
-  events: CalendarEvent[];
-  sources: CalendarSource[];
-  errors: { sourceId: string; code: string; message: string }[];
-  capabilities: { readOnly: true; googleWrites: false; mailScanned: false; emailMode: string };
-};
+// The Calendar's rules, for the server and the page: which days a dated thing is on, what goes first, and how a month is
+// laid out. A day is YYYY-MM-DD on the owner's clock (lib/when.ts); a time is an ISO instant that carries its zone.
+import { dayKey, shiftDay, weekday } from "./when.ts";
 
-export function civil(v: unknown): v is string {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= "1900-01-01" && v <= "2200-12-31" && Number.isFinite(Date.parse(v + "T12:00:00Z")) && new Date(v + "T12:00:00Z").toISOString().slice(0, 10) === v;
+/** What a date asks of the owner, and how the page says it. */
+export const CATEGORY = { confirmed: "Confirmed", deadline: "Due", optional: "Optional", "needs-review": "Needs your review", reference: "For reference" } as const;
+export type Category = keyof typeof CATEGORY;
+
+export type CalendarEvent = {
+  id: string; sourceId: string; sourceLabel: string;
+  title: string; description?: string; sourceUrl?: string;
+  /** All day: a day, and `end` is the day after its last. Otherwise an instant. */
+  start: string; end?: string; allDay: boolean;
+  category: Category; busy: boolean;
+  priority?: "high" | "required"; milestone?: "birthday";
+  /** What a tick is kept under (server/calendar-checkoffs.ts); without one it can't be ticked. */
+  completionKey?: string;
+};
+/** One calendar this is made of. An add-on's feed can have states of its own: anything but these two is fine to show. */
+export type CalendarSource = { id: string; label: string; status: "connected" | "off" | "error" | (string & {}); detail?: string; lastSyncAt?: string; itemCount?: number };
+export type CalendarRange = { from: string; to: string }; // `to` is the day after the last
+export type CalendarPart = { sources: CalendarSource[]; events: CalendarEvent[]; errors: { sourceId: string; message: string }[] };
+export type CalendarFeed = CalendarPart & { generatedAt: string; timeZone: string; range: CalendarRange };
+
+// ── days ──
+export const FIRST_DAY = "2000-01-01", LAST_DAY = "2100-12-31", MOST_DAYS = 93;
+/** A day there is: 2026-02-30 isn't one. */
+export const isDay = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(+t) && t.toISOString().startsWith(v);
+};
+export const inYears = (day: string) => day >= FIRST_DAY && day <= LAST_DAY;
+/** The first of the month `n` months from this day's. */
+export const monthStart = (day: string, n = 0) => { const [y, m] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10); };
+
+/** The range someone asked for, or null when it isn't one this answers: two real days, in order, three months at most. */
+export function asRange(from: unknown, to: unknown): CalendarRange | null {
+  if (!isDay(from) || !isDay(to) || from >= to) return null;
+  return inYears(from) && inYears(shiftDay(to, -1)) && to <= shiftDay(from, MOST_DAYS) ? { from, to } : null;
 }
-export function pacificDay(at: Date = new Date()): string {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: CALENDAR_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
-  return ["year", "month", "day"].map((k) => p.find((x) => x.type === k)!.value).join("-");
+
+/** Which one it is, on a page: something that comes back every week has one id, and a start for each time. */
+export const whichOne = (e: CalendarEvent) => e.completionKey ?? [e.sourceId, e.id, e.start].join("/");
+
+// ── which days it's on ──
+export type Days = { first: string; last: string };
+const known = new WeakMap<object, Days>(); // (a month asks each date about 42 days)
+/** The first and last day something is on. What ends at midnight isn't on the day that starts then. */
+export function daysOf(e: Pick<CalendarEvent, "start" | "end" | "allDay">): Days {
+  const had = known.get(e);
+  if (had) return had;
+  const began = Date.parse(e.start), days = e.allDay
+    ? { first: e.start, last: e.end ? shiftDay(e.end, -1) : e.start }
+    : { first: dayKey(began), last: dayKey(Math.max(began, (e.end ? Date.parse(e.end) : began) - 1)) };
+  known.set(e, days);
+  return days;
 }
-export const addDays = (v: string, n: number) => new Date(Date.parse(v + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
-export function rangeOf(from: unknown, to: unknown) {
-  if (!civil(from) || !civil(to) || from < "2000-01-01" || to > "2101-01-01") throw Error("Use valid civil dates (YYYY-MM-DD), years 2000–2100.");
-  const days = (Date.parse(to) - Date.parse(from)) / 86400000;
-  if (days < 1 || days > 93) throw Error("Use a forward range of 1–93 days (end exclusive).");
-  return { from, to };
+export const isOn = (e: CalendarEvent, day: string) => { const { first, last } = daysOf(e); return first <= day && day <= last; };
+export const inRange = (e: CalendarEvent, r: CalendarRange) => { const { first, last } = daysOf(e); return first < r.to && last >= r.from; };
+
+// ── what goes first ──
+export const isImportant = (e: CalendarEvent) => !!e.priority;
+export const isBirthday = (e: CalendarEvent) => e.milestone === "birthday";
+/** Due, past its time and not ticked. An appointment that's over isn't late. */
+export const isLate = (e: CalendarEvent, done: boolean, today: string, now: number) =>
+  e.category === "deadline" && !done && (e.allDay ? daysOf(e).last < today : Date.parse(e.end ?? e.start) < now);
+
+const LONG = 4; // days: a break or a term, on every day of the month, so a day's own things go above it
+const place = (e: CalendarEvent) => {
+  const { first, last } = daysOf(e);
+  return [isImportant(e) ? 0 : isBirthday(e) ? 1 : 2, e.allDay && last >= shiftDay(first, LONG - 1) ? 1 : 0, e.allDay ? 0 : 1, e.allDay ? 0 : Date.parse(e.start)];
+};
+/** A day's things in the order they're read: what matters, all day, by the clock, and a break or a term last. */
+export function inDayOrder(events: readonly CalendarEvent[]): CalendarEvent[] {
+  return events.map((e) => ({ e, at: place(e) })).sort((a, b) => a.at.reduce((d, n, i) => d || n - b.at[i], 0)).map((x) => x.e);
 }
-export function pacificMidnight(day: string): string {
-  if (!civil(day)) throw Error("Invalid date");
-  let t = Date.parse(day + "T00:00:00Z");
-  for (let i = 0; i < 3; i++) {
-    const p = new Intl.DateTimeFormat("en-US", { timeZone: CALENDAR_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
-    const g = (k: string) => p.find((x) => x.type === k)!.value;
-    const local = Date.parse(`${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}:${g("second")}Z`);
-    t += Date.parse(day + "T00:00:00Z") - local;
-  }
-  return new Date(t).toISOString();
+
+// ── the month ──
+/** Whole weeks, Sunday first, with every day of this day's month in them. */
+export function monthGrid(day: string): string[] {
+  const first = monthStart(day), next = monthStart(day, 1), days: string[] = [];
+  for (let at = shiftDay(first, -weekday(first)); at < next || weekday(at) !== 0; at = shiftDay(at, 1)) days.push(at);
+  return days;
 }
-export function eventOn(e: CalendarEvent, day: string) {
-  if (e.allDay) return e.start <= day && (e.end ? e.end > day : e.start === day);
-  const lo = Date.parse(pacificMidnight(day)), hi = Date.parse(pacificMidnight(addDays(day, 1)));
-  const start = Date.parse(e.start), end = e.end ? Date.parse(e.end) : start;
-  return start < hi && (end > lo || start >= lo);
-}
-/** The last day it's on, by eventOn's rule: what ends at midnight isn't on the day that starts then. */
-export function lastDayOf(e: CalendarEvent) {
-  if (e.allDay) return e.end ? addDays(e.end, -1) : e.start;
-  const start = Date.parse(e.start), end = e.end ? Date.parse(e.end) : start;
-  return pacificDay(new Date(Math.max(start, end - 1)));
-}
-export const isCalendarPriority = (e: CalendarEvent) => e.priority === "required" || e.priority === "high";
-export const isCalendarRequired = (e: CalendarEvent) => e.priority === "required";
-export const isCalendarBirthday = (e: CalendarEvent) => e.milestone === "birthday";
-/** Something due whose time has passed and that isn't ticked off (an appointment that's over isn't late). */
-export function isCalendarLate(e: CalendarEvent, done: boolean, today: string, now: number) {
-  if (done || e.category !== "deadline") return false;
-  return e.allDay ? (e.end ? e.end <= today : e.start < today) : Date.parse(e.end ?? e.start) < now;
-}
-/** On every day of a break or a term: a day's own things go before it. */
-const isCalendarLong = (e: CalendarEvent) => e.allDay && !!e.end && e.end > addDays(e.start, 3);
-/** A day's things in the order they're read: what matters most, all day, then by the clock (a break or a term last). */
-export function dayOrder(events: CalendarEvent[]) {
-  const at = (e: CalendarEvent) => (e.allDay ? 0 : Date.parse(e.start)); // (never as text: one calendar writes its times in UTC, another with an offset)
-  return calendarPriority([...events].sort((a, b) => Number(isCalendarLong(a)) - Number(isCalendarLong(b)) || Number(b.allDay) - Number(a.allDay) || at(a) - at(b)));
-}
-/** How many of a day's things its cell names when it has `room` lines, at most three: the "+2" for the rest takes a line too. */
-export function namedInCell(count: number, room: number) {
-  const most = Math.max(0, Math.min(3, room));
-  return count <= most ? count : Math.min(3, Math.max(0, room - 1));
-}
-export function calendarPriority(events: CalendarEvent[]) {
-  return [...events].sort((a, b) => Number(isCalendarPriority(b)) - Number(isCalendarPriority(a)) || Number(isCalendarBirthday(b)) - Number(isCalendarBirthday(a)));
-}
-export function inWindow(e: CalendarEvent, r: { from: string; to: string }) {
-  if (e.allDay) return e.start < r.to && (e.end ? e.end > r.from : e.start >= r.from);
-  const start = Date.parse(e.start), end = e.end ? Date.parse(e.end) : start;
-  return start < Date.parse(pacificMidnight(r.to)) && (end > Date.parse(pacificMidnight(r.from)) || start >= Date.parse(pacificMidnight(r.from)));
-}
-export function monthCells(day: string) {
-  const first = day.slice(0, 7) + "-01";
-  const date = new Date(first + "T12:00:00Z");
-  const week = date.getUTCDay();
-  date.setUTCMonth(date.getUTCMonth() + 1);
-  const days = (date.getTime() - Date.parse(first + "T12:00:00Z")) / 86400000;
-  const start = addDays(first, -week);
-  return Array.from({ length: Math.ceil((week + days) / 7) * 7 }, (_, i) => addDays(start, i));
-}
-export function calendarNav<T extends string>(top: T[], bottom: T[], calendar: T, home: T, crew: T) {
-  if (top.includes(calendar) || bottom.includes(calendar)) return { top, bottom };
-  const next = [...top];
-  const h = next.indexOf(home), c = next.indexOf(crew);
-  next.splice(h >= 0 ? h + 1 : c >= 0 ? c : 0, 0, calendar);
-  return { top: next, bottom };
+/** How many of a day's `count` things its cell names in `room` lines: three at most, and "+2" for the rest needs a line. */
+export function namesThatFit(count: number, room: number) {
+  const lines = Math.min(3, Math.max(0, room));
+  if (count <= lines) return count;
+  return room > 3 ? 3 : Math.max(0, lines - 1);
 }

@@ -83,13 +83,21 @@ export async function launch(bin: string, args: string[] = []) {
     ws.once("open", () => { ws.off("error", failed); res(); });
   });
   let seq = 0;
-  const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; method: string }>();
+  const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; method: string; sessionId?: string }>();
   // Chrome gone: nothing still waiting on it waits forever
   ws.on("close", () => { for (const w of waiting.values()) w.reject(new Error(`${w.method}: Chrome closed`)); waiting.clear(); });
   ws.on("error", () => {});
   const listeners = new Set<(m: any) => void>();
+  // A page whose program was stopped (by Linux, when the machine or its container is out of memory) answers nothing ever
+  // again: each test on it sat until its own limit, 90 s, and said only that (a 6 GB machine, 2027-01-01). Say it at once.
+  const crashed = new Set<string>();
+  const gone = (method: string) => new Error(`${method}: the page crashed. Is this machine out of memory?`);
   ws.on("message", (raw) => {
     const m = JSON.parse(String(raw));
+    if (m.method === "Inspector.targetCrashed" && m.sessionId) {
+      crashed.add(m.sessionId);
+      for (const [id, w] of waiting) if (w.sessionId === m.sessionId) { waiting.delete(id); w.reject(gone(w.method)); }
+    }
     if (m.id && waiting.has(m.id)) {
       const w = waiting.get(m.id)!;
       waiting.delete(m.id);
@@ -98,8 +106,9 @@ export async function launch(bin: string, args: string[] = []) {
   });
   const send = (method: string, params: object = {}, sessionId?: string): Promise<any> => new Promise((resolve, reject) => {
     if (ws.readyState !== WebSocket.OPEN) return reject(new Error(`${method}: Chrome isn't running`));
+    if (sessionId && crashed.has(sessionId)) return reject(gone(method));
     const id = ++seq;
-    waiting.set(id, { resolve, reject, method });
+    waiting.set(id, { resolve, reject, method, sessionId });
     ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
   });
 
@@ -113,8 +122,12 @@ export async function launch(bin: string, args: string[] = []) {
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const on = (method: string, params: object = {}) => send(method, params, sessionId);
-    const next = (event: string) => new Promise<any>((res) => {
-      const l = (m: any) => { if (m.sessionId === sessionId && m.method === event) { listeners.delete(l); res(m.params); } };
+    const next = (event: string) => new Promise<any>((res, rej) => {
+      const l = (m: any) => {
+        if (m.sessionId !== sessionId || (m.method !== event && m.method !== "Inspector.targetCrashed")) return;
+        listeners.delete(l);
+        if (m.method === event) res(m.params); else rej(gone(event));
+      };
       listeners.add(l);
     });
     const dialogs: string[] = []; // a confirm() (before a void, before closing a written draft) is answered yes, and kept to check
@@ -172,6 +185,7 @@ export async function launch(bin: string, args: string[] = []) {
       async goto(to: string) {
         for (let left = 4; ; left--) {
           const loaded = next("Page.loadEventFired");
+          loaded.catch(() => {}); // (a page that crashes first is said by the navigate below, or by the wait for this)
           const r = await on("Page.navigate", { url: to });
           if (!r.errorText) { await loaded; return; }
           // Chrome drops what it's loading, from this machine too, when any network here comes or goes (a container starting

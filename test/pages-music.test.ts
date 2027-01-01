@@ -52,8 +52,8 @@ test("Bring Music into Pages: her Notion rows as the Songs database, in Song # o
   const { db, rows } = await songs();
   assert.equal(db.title, "Songs");
   assert.deepEqual(rows.map((x) => x.title), ["1", "2", "3", "M1", "M2"], "Music's own rows never take a number her Notion might use");
-  assert.deepEqual(db.schema.props.map((p: any) => p.name), ["Song #", "Song", "Artist", "Albums", "Track #", "Year", "Match Confidence", "Download Status", "Shazam", "YouTube video", "Downloaded",
-    "Duplicate", "Duplicate of Song #", "Genre", "Link to Spotify", "Link to YouTube", "Link to lyrics", "MP3", "ISRC", "Spotify ID"]);
+  const columns = "Song # | Song | Artist | Albums | Track # | Year | Match Confidence | Download Status | Shazam | YouTube video | Downloaded | Duplicate | Duplicate of Song # | Genre | Link to Spotify | Link to YouTube | Link to lyrics | MP3 | ISRC | Spotify ID";
+  assert.equal(db.schema.props.map((p: any) => p.name).join(" | "), columns);
   assert.deepEqual(prop(db, "Match Confidence").options.slice(0, 3).map((o: any) => [o.name, o.color]), [["Extreme", "pink"], ["Confirmed", "green"], ["Likely", "yellow"]]);
   // Hello: by its Spotify id
   const hello = row(rows, "1");

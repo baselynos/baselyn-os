@@ -2,6 +2,12 @@
 
 Plain-English notes for each OS Core update. Newest releases appear first.
 
+## 2026-12-31 — See if You're on Stable or Nightly
+- A small badge beside the OS's name says **Stable** or **Nightly**, all the time. Click it to open **Settings → Updates**.
+- **Updates** has a map of both now: the day of each one's newest version, how far apart they are, and a pin that says **You Are Here**.
+- Picking a track and being on it are two things. If you pick Nightly, the pin stays where it is until you click **Update now**. If you go back to Stable while yours is newer, it says so and nothing changes until Stable catches up.
+- An OS that's sent its updates by someone else has no track, so it shows neither.
+
 ## 2026-12-30 — Your Agent's "Allow Once?" Finds You
 - When an agent stops before a risky step to ask for your OK, the question is on your phone's **Today**, in **Approvals**, under **Needs You** in Crew and in the chat itself, wherever you started that chat. Before, it showed only in the chat it came from, and an agent you weren't watching was told no when its time ran out.
 - It says what the step does in plain words, with the whole step under it. **Allow once** lets that one step run one time, and nothing is remembered for the next. A step too long to show in full can only be told no.

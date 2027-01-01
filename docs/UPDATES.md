@@ -2,6 +2,8 @@
 
 On an installation that pulls its own updates, open **Settings → Updates** as the owner. Choose **Stable** for promoted releases or **Nightly** for more recent changes when both tracks are available. **Check for updates** fetches the latest list from the configured Git remote. Read the release notes, then choose **Update now**.
 
+The badge beside the OS's name says which track you follow (`src/shell/TrackBadge.tsx`), and the map under **Update track** shows where both tracks and this OS stand (`src/lib/track-map.ts` works it out, `src/views/track-map.tsx` draws it). The track you follow and the version you run are separate facts: choosing a track moves nothing until an update runs, and going back to Stable from a newer Nightly leaves the OS as it is until Stable catches up. The status carries `tracks` (each track's newest version's day, and how many of its updates this OS doesn't have) and `nightlyAhead`, both read from the last check with no download of their own. With one published track, or an OS that's sent its updates, there's no map; the badge shows on any OS that updates itself, on a computer.
+
 The updater runs as a separate user service so it can restart Baselyn. Save and commit local work first. It fast-forwards a checkout on the selected branch or merges changes into your own branch. A conflict stops the update. If a build or restart fails, it tries to restore the previous code, dependencies and UI and restart the service. Back up your settings and data separately.
 
 The status file is at `~/.cache/<name>-update.status`. The updater writes its log to `~/.cache/<name>-update.log`. If another machine manages your updates, ask its operator which track you follow.

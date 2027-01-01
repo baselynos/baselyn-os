@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Box } from "./helpers.ts";
+import type { ServerAddon } from "../server/addon-kit.ts";
+import { sandbox, useSandbox, type Box } from "./helpers.ts";
 import { addDays } from "../src/lib/family.ts";
 import { demo, today } from "./phone-pages/calendar.ts";
 import { blocksOf, phone, wordsOf, type Demo } from "./phone-pages/demo.ts";
@@ -134,7 +135,6 @@ test("a family copy: Today, Calendar and Family show the month on its own disk, 
       cfg.features.calendar = true;
       cfg.family = { replica: true };
       cfg.jot = { timezone: "America/Los_Angeles" };
-      cfg.calendar = { google: { personal: "owner@example.invalid" } };
     },
     seed(box) {
       mkdirSync(join(box.dir, "data"), { recursive: true });
@@ -144,20 +144,8 @@ test("a family copy: Today, Calendar and Family show the month on its own disk, 
     },
     // (a helper is there to be run, and counted: a copy must never reach for it)
     env(box) {
-      const credentials = join(box.dir, "home", ".hermes", "atlas_planner", "credentials", "google", "personal");
-      mkdirSync(credentials, { recursive: true, mode: 0o700 });
-      const scopes = ["gmail.readonly", "calendar.calendarlist.readonly", "calendar.events.readonly"].map((scope) => `https://www.googleapis.com/auth/${scope}`);
-      writeFileSync(join(credentials, "token.json"), JSON.stringify({ principal: "owner@example.invalid", writes_implemented: false, verified_scopes: scopes,
-        credentials: { scopes, token_uri: "https://oauth2.googleapis.com/token", client_id: "sample-client", client_secret: "sample-key", refresh_token: "sample-refresh" } }), { mode: 0o600 });
-      const preload = join(box.dir, "fake-calendar-fetch.cjs"), marker = join(box.dir, "provider-was-called");
-      writeFileSync(preload, `const fetchElsewhere = globalThis.fetch;
-globalThis.fetch = (url, options) => {
-  if (!String(url).startsWith("https://oauth2.googleapis.com/")) return fetchElsewhere(url, options);
-  require("node:fs").writeFileSync(${JSON.stringify(marker)}, "called");
-  return Promise.resolve(new Response("stand-in only", { status: 403 }));
-};`);
       return { BWOS_FAMILY_SYNC_KEY: "made-up-sync-key-0000000000000000", BWOS_FAMILY_PYTHON: counting(box), BWOS_FAMILY_HELPER: "test/fixtures/fake-gcal.py",
-        BWOS_FAMILY_TOKEN: join(box.dir, "sample-calendar.json"), TZ: "UTC", NODE_OPTIONS: `--require=${preload}` };
+        BWOS_FAMILY_TOKEN: join(box.dir, "sample-calendar.json"), TZ: "UTC" };
     },
   });
   try {
@@ -167,7 +155,62 @@ globalThis.fetch = (url, options) => {
     const calendar = (await os.areas()).find((area) => area.id === "calendar");
     assert.equal(calendar?.page, true);
     assert.ok(wordsOf(await os.page("calendar")).includes("Swim lesson"));
-    assert.equal(existsSync(join(os.box.dir, "provider-was-called")), false, "the Atlas provider was never called");
     assert.equal(runs(os.box), 0, "the helper was never run");
   } finally { await os.stop(); }
+});
+
+test("the Calendar area reads what an add-on brings, and a family copy never asks an add-on", async () => {
+  useSandbox(await sandbox());
+  const { config } = await import("../server/config.ts"), { SERVER_ADDONS } = await import("../addons/server.ts");
+  const day = today(), asked: { from: string; to: string }[] = [];
+  const sample: ServerAddon = { id: "sample", calendarFeed: () => [{ id: "sample", label: "Sample", read: async (range) => {
+    asked.push(range);
+    return { sources: [{ id: "sample", label: "Sample", status: "connected" }], errors: [], events: [{ id: "dentist", sourceId: "sample", sourceLabel: "Sample", title: "Dentist", start: day, allDay: true, category: "confirmed", busy: true }] };
+  } }] };
+  // (a fresh copy of the feed each time: it keeps what it read for a minute)
+  const view = async (fresh: string) => (await import(`../server/app-line/calendar-feed.ts?${fresh}`)).viewEvents();
+  const was = config.family.replica;
+  (SERVER_ADDONS as ServerAddon[]).push(sample);
+  try {
+    config.family.replica = true;
+    assert.deepEqual([(await view("copy")).events, asked], [[], []]);
+    config.family.replica = false;
+    assert.deepEqual((await view("own")).events.map((e: { title: string }) => e.title), ["Dentist"]);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0].from < day && asked[0].to > day);
+  } finally { config.family.replica = was; (SERVER_ADDONS as ServerAddon[]).pop(); }
+});
+
+test("an add-on that never answers doesn't keep a phone waiting, and the rest is there", async () => {
+  const { SERVER_ADDONS } = await import("../addons/server.ts"), fresh = (n: string) => import(`../server/app-line/calendar-feed.ts?${n}`);
+  let stuck = true, answer = () => {};
+  const day = today(), event = { id: "dentist", sourceId: "slow", sourceLabel: "Slow", title: "Dentist", start: day, allDay: true, category: "confirmed" as const, busy: true };
+  const slow: ServerAddon = { id: "slow", calendarFeed: () => [{ id: "slow", label: "Slow", read: async () => { if (stuck) await new Promise<void>((done) => { answer = done; }); return { sources: [], errors: [], events: [event] }; } }] };
+  (SERVER_ADDONS as ServerAddon[]).push(slow);
+  try {
+    const { viewEvents } = await fresh("slow"), { CALENDAR } = await import("../server/app-line/limits.ts");
+    assert.ok(CALENDAR.soonMs < 4500, "a phone gives up on a page after five seconds");
+    assert.deepEqual(await viewEvents(undefined, 50), { from: day, events: [], partial: true }, "it's told some are missing");
+    answer();
+    const now = await viewEvents();
+    assert.deepEqual([now.events.map((e: { title: string }) => e.title), now.partial], [["Dentist"], false], "and the read it didn't wait for went on");
+    stuck = false;
+    assert.equal((await (await fresh("quick")).viewEvents(undefined, 5000)).partial, false);
+  } finally { (SERVER_ADDONS as ServerAddon[]).pop(); }
+});
+
+test("something that comes back every week opens on the day it was pressed", async () => {
+  const { SERVER_ADDONS } = await import("../addons/server.ts"), features = await import("../server/features.ts"), { default: page } = await import("../server/app-line/pages/calendar.ts");
+  const weeks = [1, 8].map((n) => addDays(today(), n));
+  const weekly: ServerAddon = { id: "weekly", calendarFeed: () => [{ id: "weekly", label: "Weekly", read: async () => ({ sources: [], errors: [],
+    events: weeks.map((start) => ({ id: "practice", sourceId: "weekly", sourceLabel: "Weekly", title: "Practice", start, allDay: true, category: "confirmed" as const, busy: true })) }) }] };
+  const open = (path: string) => page.page({ parts: path.split("/").filter(Boolean).map(decodeURIComponent), signal: new AbortController().signal, requireOnPull() {} } as any) as Promise<any>;
+  features.set({ calendar: true });
+  (SERVER_ADDONS as ServerAddon[]).push(weekly);
+  try {
+    const rows = (await open("")).blocks.filter((b: any) => b.kind === "row" && b.title === "Practice");
+    assert.equal(rows.length, 2);
+    const days = await Promise.all(rows.map(async (r: any) => (await open(r.open.path)).sub));
+    assert.equal(new Set(days).size, 2, days.join(" and "));
+  } finally { features.set({ calendar: false }); (SERVER_ADDONS as ServerAddon[]).pop(); }
 });

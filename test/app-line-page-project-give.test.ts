@@ -126,11 +126,11 @@ test("a press on a task that has changed since is refused, and starts nothing", 
 test("a poke shows on the project and on its task until Got it", async () => {
   const made = await os.owner.post(API + "/bridge-keys", { label: "Robin", role: "collaborator" });
   const id = rowOf(await tasks(), "Check the counter sign").id;
-  const r = await fetch(`${os.box.base}/os/api/bridge/v1/tasks/${id}/poke`, { method: "POST", headers: { authorization: `Bearer ${made.data.key}`, "content-type": "application/json" }, body: JSON.stringify({ app: "Atlas", message: "Can do it today." }) });
+  const r = await fetch(`${os.box.base}/os/api/bridge/v1/tasks/${id}/poke`, { method: "POST", headers: { authorization: `Bearer ${made.data.key}`, "content-type": "application/json" }, body: JSON.stringify({ app: "Quill", message: "Can do it today." }) });
   assert.equal(r.status, 200);
-  assert.ok(blocksOf(await os.page("projects", { path: PATH }), "row").some((x) => x.title === "Check the counter sign" && JSON.stringify(x).includes("Atlas from Robin wants to do this")), "it's in Needs You");
+  assert.ok(blocksOf(await os.page("projects", { path: PATH }), "row").some((x) => x.title === "Check the counter sign" && JSON.stringify(x).includes("Quill from Robin wants to do this")), "it's in Needs You");
   let row = rowOf(await tasks(), "Check the counter sign");
-  assert.match(row.sub!, /Atlas from Robin wants to do this: Can do it today\./);
+  assert.match(row.sub!, /Quill from Robin wants to do this: Can do it today\./);
   await tasks({ id: act(row, "Got it").id, row: row.id });
   row = rowOf(await tasks(), "Check the counter sign");
   assert.doesNotMatch(row.sub ?? "", /wants to do this/);

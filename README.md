@@ -68,4 +68,6 @@ For a security problem, [report it privately](SECURITY.md). To propose a change,
 
 ## License
 
-[FSL-1.1-ALv2](LICENSE.md). You can run Baselyn OS for free, change it for yourself or your business, and hire anyone to set it up. You can't use this code to sell something that competes with it. Each version becomes Apache 2.0 two years after it comes out. The Baselyn name and logo aren't part of the license, and other people's parts keep [their own terms](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). Use Baselyn OS for free, change it, share it, sell what you make with it. Keep the license and its copyright line with your copies.
+
+The license covers the code. The Baselyn name and logo aren't part of it, so give your own version its own name. Other people's parts keep [their own terms](THIRD-PARTY-NOTICES.md). The code doesn't come with a place on anyone's Messages relay: each one is [invite only](docs/MESSAGES.md#invite-only) unless the person running it opens it.

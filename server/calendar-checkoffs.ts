@@ -3,11 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fsyncSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { civil, type CalendarEvent } from "../src/lib/calendar.ts";
+import { isDay, type CalendarEvent } from "../src/lib/calendar.ts";
 
-export const CHECKOFF_API = "/os/api/atlas/calendar/checkoffs";
+export const CHECKOFF_API = "/os/api/calendar/checkoffs";
 const MAX_MARKS = 10000, MAX_BYTES = 1_500_000;
-const valid = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}\/\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d))?$/.test(v) && civil(v.slice(65, 75)) && (v.length === 75 || Number.isFinite(Date.parse(v.slice(65))));
+const valid = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}\/\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d))?$/.test(v) && isDay(v.slice(65, 75)) && (v.length === 75 || Number.isFinite(Date.parse(v.slice(65))));
 
 export function calendarCheckoffKey(e: Pick<CalendarEvent, "id" | "sourceId" | "start" | "allDay">) {
   return createHash("sha256").update(JSON.stringify([e.sourceId, e.id])).digest("hex") + "/" + (e.allDay ? e.start : new Date(e.start).toISOString());

@@ -6,7 +6,7 @@ import { voiceFor } from "../lib/device/pack";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePhone } from "../lib/viewport";
 import "./comms.css";
-import { readComposerMode, canSubmitMode, COMPOSER_MODE_KEY, COMPOSER_MODES } from "../lib/composer-modes";
+import { canGoOut, keepSendMode, savedSendMode, SEND_MODES, type SendMode as Mode } from "../lib/send-mode";
 import { ArrowUp, ChevronRight, ChevronUp, Copy, CornerDownRight, FileArchive, FileText, KeyRound, Loader2, MoreHorizontal, Paperclip, Plus, ShieldAlert, Square, Volume2, X } from "lucide-react";
 import { askedOnCall } from "../lib/call-note";
 import { sourceLabel } from "../lib/chat-sources";
@@ -66,7 +66,7 @@ const rememberAttachments = (files: AttachmentDraft[]) => files.map(({ file, ...
 // Mira is "she" on the owner's OS; anyone else's agent is "they"
 const HER_DEFAULT = stock("her default", "their default");
 
-type Profile = { id: string; name: string; ok: boolean; error?: string; code?: string; checkedAt?: string; httpStatus?: number };
+type Profile = { id: string; name: string; ok: boolean; error?: string }; // (server/comms.ts profiles)
 type Sess = { id: string; title: string | null; source: string | null; lastActivity: number | string | null; messages: number | null };
 // `seconds`: how long it took, when known (the history's row times, or this page's clock); `at`: when this page saw it start (ms)
 // `id`: the call's own id, when the stream gives one (otherwise a finish goes to the oldest call of that name still
@@ -96,10 +96,10 @@ type Msg = {
 // sent draws its tiles before the history says so (the history's `files` say the same once it's read)
 const sentFiles = sentFilesBook();
 type ChatExport = { name: string; markdown: string; turns: number };
-type Mode = "steer" | "interrupt" | "queue";
 /** A send stopped because its words look like a key: whose, the key itself, and everything on screen that it was made of. */
 type KeyHeld = { what: string; value: string | null; forward?: boolean; key: string; input: string; files: AttachmentDraft[]; mode: Mode; forwarded: ForwardDraft | null;
   go: (now: { send: (raw?: string, force?: boolean, imgs?: string[], to?: undefined, choice?: undefined, composer?: boolean) => Promise<void>; dispatch: (how: Mode, raw: string) => Promise<unknown> }) => unknown };
+const CATCHING_UP = "This chat is still catching up, so your message is waiting here. Pick Queue to send it now, or try again in a moment.";
 const MODE_LABEL: Record<Mode, string> = { steer: "Steer", interrupt: "Interrupt & send", queue: "Queue" };
 const MODE_PICK: Record<Mode, string> = { steer: "Steer", interrupt: "Interrupt", queue: "Queue" }; // the names in the list
 const MODE_HINT: Record<Mode, string> = {
@@ -376,14 +376,12 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
   const moved = (k: string) => gens.current.set(k, genOf(k) + 1);
   const queueOf = (k: string) => queues.current.get(k) ?? [];
   const setQueue = (k: string, list: Queued[]) => { if (list.length) queues.current.set(k, list); else queues.current.delete(k); liveChanged(); };
+  // messages still held on this page are gone when it's closed or loaded again, so the browser asks first
   useEffect(() => {
     if (!sendModes) return;
-    const warnBeforeReload = (event: BeforeUnloadEvent) => {
-      if (![...queues.current.values()].some((q) => q.length)) return;
-      event.preventDefault(); event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeReload);
-    return () => window.removeEventListener("beforeunload", warnBeforeReload);
+    const held = (e: BeforeUnloadEvent) => { if ([...queues.current.values()].some((q) => q.length > 0)) { e.returnValue = ""; e.preventDefault(); } };
+    addEventListener("beforeunload", held);
+    return () => removeEventListener("beforeunload", held);
   }, [sendModes]);
   const [, setLiveRev] = useState(0);
   const liveChanged = () => setLiveRev((n) => n + 1);
@@ -415,14 +413,14 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
   const shown = useRef(true); // (still on this page: a box save that lands after the owner left says so in a pop-up, J5)
   useEffect(() => () => { shown.current = false; }, []);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [mode, setModeState] = useState<Mode>(() => { if (sendModes) return readComposerMode(); try { return (localStorage.getItem(COMPOSER_MODE_KEY) as Mode) || "steer"; } catch { return "steer"; } });
-  const setMode = (m: Mode) => { setModeState(m); try { localStorage.setItem(COMPOSER_MODE_KEY, m); } catch {} };
+  const [mode, pickMode] = useState<Mode>(() => savedSendMode(sendModes ? "queue" : "steer"));
+  const setMode = (m: Mode) => { pickMode(m); keepSendMode(m); };
   const sessionRef = useRef<string | null>(s.commsSession); // current chat even inside stale closures (queued sends, a stream)
   const profileRef = useRef(s.commsProfile);
   useEffect(() => { sessionRef.current = s.commsSession; profileRef.current = s.commsProfile; }, [s.commsSession, s.commsProfile]);
   // Voice mode (Settings → Crew and AI → Voice; lib/speech.ts): off, nothing here changes. On, each finished reply gets Read aloud and
   // the message box a mic; "auto" also reads a reply this page streamed into the chat on screen as soon as it's done.
-  const device = !s.demo && s.prefs.deviceVoice ? voiceFor(agentId(s.commsProfile), s.prefs.deviceVoice) : undefined;
+  const device = !s.demo && s.prefs.deviceVoice ? voiceFor(s.prefs.deviceVoice) : undefined;
   const voice = s.prefs.voiceMode === "off" || (!device && !config?.speech) ? null : { mode: s.prefs.voiceMode, amount: s.prefs.readAmount, device }; // (no service on this OS: none of it)
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
@@ -456,6 +454,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
   // the server marks a reply Hermes is still working on (its newest saved step is a tool call, not the answer)
   const lastPending = !here && transcript.length > 0 && transcript[transcript.length - 1].role === "assistant" && !!transcript[transcript.length - 1].pending;
   const behind = !!s.commsSession && !here && !s.demo && (since !== null || following || agent?.status === "working" || lastIsUser || lastPending);
+  const busy = !!here || (sendModes && behind); // a reply is going (one this page is still catching up with too): the button says which way a message goes
   // the "still working on this — following along" line. While it shows, a reply read from history that's still being
   // written doesn't draw a working line of its own: one line for the turn, never two
   const followLine = !here && !!s.commsSession && (since !== null || following || (agent?.status === "working" && lastIsUser));
@@ -568,7 +567,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
   const [chat, setChat] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   // What the box has to say beside Send, when there is something: still reading the chat, a reply this page isn't
-  // following yet (only Queue goes out then, canSubmitMode), and messages held on this page.
+  // following yet (only Queue goes out then, lib/send-mode.ts), and messages held on this page.
   const sendNote = !sendModes ? "" : loading ? "Reconnecting to this chat…" : [
     behind && !here && mode !== "queue" ? `Catching up with ${profile?.name ?? Agent}'s reply: only Queue sends until it's live.` : "",
     waiting.length ? `${waiting.length} queued on this page. Keep it open until sent.` : "",
@@ -911,9 +910,9 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
     ghost.drop(); // chat autocomplete: the box is being sent (Steer, Queue, Interrupt)
     if (attachmentsPending || historyError) return toast(d, historyError ? "Load this chat again (Try again) before sending." : "Wait for uploads, or retry/remove failed attachments before sending.", true);
     const me = liveOf(profileRef.current, sessionRef.current); // only this chat's own reply
-    if (sendModes && !canSubmitMode(how, !!me, behind, loading)) {
+    if (sendModes && !canGoOut(how, { here: !!me, elsewhere: behind, loading })) {
       if (raw) setInput(raw);
-      return toast(d, "This chat is reconnecting. Your message is kept; choose Queue or wait for the live controls.", true);
+      return toast(d, CATCHING_UP, true);
     }
     if (!me) return send(raw, true, [], undefined, undefined, true);
     const accept = (text: string, ready: AttachmentDraft[]) => {
@@ -1055,7 +1054,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
     if (!to && !choice && keyStop(text, (now) => now.send(raw, force, imgs, undefined, undefined, composer), sentForward?.text)) return; // (one from the queue was asked about when it was queued)
     if (!forwarded && !force && text.startsWith("/") && (COMMANDS.some((c) => c.cmd === text.split(/\s+/)[0].toLowerCase()) || text.split(/\s+/)[0].toLowerCase() === "/now")) return runCommand(text);
     if (s.demo) return toast(d, "Demo mode — messages aren't sent to the crew");
-    if (sendModes && !to && !force && !canSubmitMode(mode, !!liveOf(profileRef.current, sessionRef.current), behind, loading)) return toast(d, "This chat is reconnecting. Your message is kept; choose Queue or wait for the live controls.", true);
+    if (sendModes && !to && !force && !canGoOut(mode, { here: !!liveOf(profileRef.current, sessionRef.current), elsewhere: behind, loading })) return toast(d, CATCHING_UP, true);
     if (voiceRef.current?.mode === "auto") prime(); // still inside the tap: lets the reply be read aloud when it lands (iPhone)
     if (!to) float.toEnd(); // the reader's own message (a tapped choice too): to the end, to see it go
     const pf = to?.profile ?? profileRef.current;
@@ -1157,7 +1156,6 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
     // over (a compressing proxy did). Either way let go and follow along instead: the OS keeps reading to the end, so the
     // run isn't interrupted.
     let gotEnd = false, stalled = false, opened = false, gotByte = false, lastByte = Date.now();
-    let speechText = "", speechCompleted = false;
     let reply = "", runFailed = false; // the answer's words as they end up on screen (voice mode reads them aloud)
     let refused = "", busyChat = false; // a CHOICE: answer the server wouldn't send: why, in its words, and whether it was busy
     const dog = setInterval(() => { if (Date.now() - lastByte > (gotByte ? 45_000 : 12_000)) { stalled = true; ctrl.abort(); } }, 2000);
@@ -1202,7 +1200,6 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
           try { p = JSON.parse(line.slice(5)); } catch { continue; }
           const name = event || p.event || p.type || "";
           if (name === "run.completed" || name === "run.failed" || name === "run.cancelled") gotEnd = true;
-          if (name === "run.completed") speechCompleted = true;
           if (p.run_id && !me.id) { me.id = p.run_id; liveChanged(); }
           if (name === "assistant.delta") reply += p.delta ?? "";
           else if (name === "assistant.completed") reply = p.content || reply;
@@ -1211,7 +1208,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
             const said = String(p.text ?? "").trim();
             if (said && reply.trimEnd().endsWith(said)) reply = reply.trimEnd().slice(0, -said.length).trimEnd();
           }
-          if (name === "assistant.delta") { speechText += String(p.delta ?? ""); patchLive((m) => ({ ...m, thinking: false, content: m.content + (p.delta ?? "") })); }
+          if (name === "assistant.delta") patchLive((m) => ({ ...m, content: m.content + (p.delta ?? ""), thinking: false }));
           else if (name === "tool.progress") patchLive((m) => ({ ...m, thinking: true }));
           else if (name === "assistant.commentary") patchLive((m) => {
             // what she says on the way. If it was already streamed as text, it's the tail of the text so far: lift it out
@@ -1241,7 +1238,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
           else if (name === "approval.request") patchLive((m) => ({ ...m, approvals: [...(m.approvals ?? []), {
             runId: p.run_id ?? me.id, requestId: p.request_id, command: shownStep(p.command), description: p.description ?? p.reason ?? p.title, choices: p.choices ?? ["once", "deny"],
           }] }));
-          else if (name === "assistant.completed") { speechText = typeof p.content === "string" && p.content ? p.content : speechText; patchLive((m) => ({ ...m, content: p.content || m.content, model: p.runtime?.model || m.model })); }
+          else if (name === "assistant.completed") patchLive((m) => ({ ...m, model: p.runtime?.model || m.model, content: p.content || m.content }));
           else if (name === "run.failed" || name === "run.cancelled") patchLive((m) => ({ ...m, failed: true, content: m.content || (name === "run.cancelled" ? "Stopped." : p.error?.message ?? p.error ?? "Run failed.") }));
         }
       }
@@ -1377,7 +1374,7 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
     if (modesOpen) return closeMenu(); // the arrow shuts its own list
     const draft = input.trim(), run = here ?? null;
     modesFor.current = run;
-    const modes = sendModes ? COMPOSER_MODES : (["steer", "interrupt", "queue"] as Mode[]);
+    const modes: readonly Mode[] = sendModes ? SEND_MODES : ["steer", "interrupt", "queue"];
     const picks: MenuItem[] = modes.map((m) => ({ label: MODE_PICK[m], note: MODE_HINT[m][0].toUpperCase() + MODE_HINT[m].slice(1), on: mode === m, onClick: () => { setMode(m); toBox(); } }));
     const once: MenuItem[] = here && draft ? ["sep", ...modes.filter((m) => m !== mode).map((m) => ({ label: `Just this one: ${MODE_PICK[m]}`, onClick: () => {
       const now = nowRef.current, text = now.input.trim();
@@ -1730,12 +1727,11 @@ function CommsContent({ draft, onUseReply, isolatedWorkspace, desk, pick }: Comm
               <span className={sendNote ? "muted composer-status" : "grow"} role={sendModes ? "status" : undefined}>{sendNote}</span>
               <span className="composer-actions">{/* Stop and Send stay together at the right, on a phone's second row too */}
               {here && <Button onClick={() => stop(true)} title="Stop and drop queued messages" icon={<Square size={12} />}><span className="stop-word">Stop</span></Button>}
-              <span className={`send-split ${sendModes ? "atlas-composer-modes" : ""}`}>
-              {sendModes ? <button className="btn primary" disabled={missingForward || attachmentsPending || !!historyError || (!forwarded && !input.trim() && !files.some((f) => !f.uploading)) || !canSubmitMode(mode, !!here, behind, loading)} onClick={() => (here || behind ? dispatch(mode, input.trim()) : send())} title={here || behind ? MODE_HINT[mode] : undefined}>
-                <span className="send-word">{here || behind ? MODE_LABEL[mode] : "Send"}</span> <ArrowUp size={13} />
-              </button> : <button className="btn primary" disabled={missingForward || attachmentsPending || !!historyError || (!forwarded && !input.trim() && !files.some((f) => !f.uploading))} onClick={() => (here ? dispatch(mode, input.trim()) : send())} title={here ? MODE_HINT[mode] : undefined}>
-                <span className="send-word">{here ? MODE_LABEL[mode] : "Send"}</span> <ArrowUp size={13} />
-              </button>}
+              <span className={`send-split ${sendModes ? "send-modes" : ""}`}>
+              <button className="btn primary" title={busy ? MODE_HINT[mode] : undefined} onClick={() => (busy ? dispatch(mode, input.trim()) : send())}
+                disabled={missingForward || attachmentsPending || !!historyError || (sendModes && !canGoOut(mode, { here: !!here, elsewhere: behind, loading })) || (!forwarded && !input.trim() && !files.some((f) => !f.uploading))}>
+                <span className="send-word">{busy ? MODE_LABEL[mode] : "Send"}</span> <ArrowUp size={13} />
+              </button>
               {modesShown && <button type="button" className="btn" aria-haspopup="menu" aria-expanded={modesOpen} onClick={openModes}
                 aria-label={`How a message goes out while ${profile?.name ?? Agent} is working. Now: ${MODE_PICK[mode]}`}
                 title={`${MODE_PICK[mode]}: ${MODE_HINT[mode]}. Change how a message goes out while ${stock("she's", "they're")} working (remembered)`}><ChevronUp size={13} /></button>}

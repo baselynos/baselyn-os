@@ -137,7 +137,7 @@ test("idle: one Send with its arrow, no row under the box; the arrow's list has 
   assert.deepEqual(a.words, ["Send"], `the box's buttons with words: ${a.words.join(" | ")}`);
   assert.match(a.arrow ?? "", /while Mira is working\. Now: Queue$/);
   assert.equal(a.expanded, "false");
-  assert.equal(await page.eval(`!!document.querySelector(".atlas-composer-modes")`), true, "the hook the skins and Robin's checks use is still there");
+  assert.equal(await page.eval(`!!document.querySelector(".send-modes")`), true, "the hook a skin can use is there");
   await shot(page, "1-idle");
 
   await page.mouse(ARROW);
@@ -301,7 +301,7 @@ test("Send modes switched off: no arrow while idle; while she works the arrow is
   const a = await box(page);
   assert.deepEqual(a.words, ["Send"]);
   assert.equal(a.arrow, null, "no arrow while idle");
-  assert.equal(await page.eval(`!!document.querySelector(".atlas-composer-modes")`), false);
+  assert.equal(await page.eval(`!!document.querySelector(".send-modes")`), false);
   await page.fill(`document.querySelector(".composer textarea")`, "start a long job");
   await page.press("Enter");
   await page.waitFor(`[...document.querySelectorAll(".composer-bar button")].some((b) => b.textContent.trim() === "Stop")`, "she's working", 20_000);

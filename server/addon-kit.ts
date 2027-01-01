@@ -3,7 +3,7 @@
 // core area's: register(kit) adds its routes and starts its loops (timers.every with `on: () => features.on(<its key>)`).
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Action } from "./agent-routes.ts";
-import type { NativeCollector } from "./atlas-calendar.ts";
+import type { DateFeed, DateSource } from "./calendar.ts";
 import type { PageDef } from "./app-line/pages/kit.ts";
 
 export type Handler = (req: IncomingMessage, res: ServerResponse, url: URL, params: string[]) => unknown;
@@ -26,8 +26,10 @@ export type ServerAddon = {
   phoneNotes?: (query: string) => Promise<readonly { path: string; from: string; title: string; where: string; at: string; text: string }[]>;
   /** What its area offers agents (GET /os/api/agent/actions, the bwos CLI, the MCP tools): listed while its switch is on. */
   actions?: readonly Action[];
-  /** Dates it adds to the Calendar view's feed (the Atlas layout's calendar, server/atlas-calendar.ts), asked per request. */
-  calendar?: () => NativeCollector[];
+  /** Dated things it adds to the Calendar (server/calendar.ts), asked each time it's read: a list of them, … */
+  calendar?: () => DateSource[];
+  /** … or a calendar it reads for itself (another service's), with its own sources and its own word on what failed. */
+  calendarFeed?: () => DateFeed[];
   /** A source of files that open like a file linked in a chat (server/linked.ts): its name in a file's location
    *  (`c/<from>/…`, a word), whether a path is one of its files, and what Office and the preview say about one. */
   linked?: readonly LinkedSource[];

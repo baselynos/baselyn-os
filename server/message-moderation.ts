@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { newId, unb64u } from "./messages-crypto.ts";
 import { reasons } from "./message-words.ts";
+import { joinCommand, joinTables } from "./message-joining.ts";
 
 const DAY = 86400000;
 export function validIdentity(key: unknown): key is string {
@@ -27,6 +28,7 @@ export function moderation(db: DatabaseSync, file: string) {
     CREATE INDEX IF NOT EXISTS expire_reports ON reports(expires);
     CREATE INDEX IF NOT EXISTS daily_reports ON reports(reporter,at);
   `);
+  joinTables(db);
   const path = file + ".holds-key";
   if (file !== ":memory:" && !existsSync(path)) {
     if (db.prepare("SELECT 1 FROM holds UNION ALL SELECT 1 FROM blocked LIMIT 1").get()) throw new Error("Restore the mailbox username hold key.");
@@ -50,7 +52,7 @@ export function moderation(db: DatabaseSync, file: string) {
     db.prepare("DELETE FROM pairs WHERE sender=? OR recipient=?").run(sign, sign);
     db.prepare("DELETE FROM ended WHERE peer=?").run(sign);
     db.prepare("DELETE FROM blocked WHERE owner=?").run(sign);
-    for (const table of ["photos", "offline_listings", "reserved_handles", "members"])
+    for (const table of ["photos", "offline_listings", "reserved_handles", "line_hosts", "members"])
       db.prepare("DELETE FROM " + table + " WHERE sign=?").run(sign);
   }
   function block(sign: string, peer: string, on: boolean, now: number) {
@@ -85,13 +87,14 @@ export function moderation(db: DatabaseSync, file: string) {
 }
 
 export function expireSafety(db: DatabaseSync, now: number) {
-  for (const table of ["reports", "ended", "holds"]) db.prepare("DELETE FROM " + table + " WHERE expires<=?").run(now);
+  for (const table of ["reports", "ended", "holds", "join_codes"]) db.prepare("DELETE FROM " + table + " WHERE expires<=?").run(now);
 }
 
 // Local operator only. Never called from a web route. JSON escapes terminal controls in user input.
 export function moderate(db: DatabaseSync, action: string, id: string | undefined, now = Date.now()) {
   db.exec("PRAGMA busy_timeout=2500; PRAGMA secure_delete=ON; BEGIN IMMEDIATE");
   try {
+    joinTables(db);
     expireSafety(db, now);
     let value: unknown;
     if (action === "count" && !id) value = db.prepare("SELECT count(*) n FROM reports WHERE closed IS NULL").get()?.n;
@@ -110,7 +113,7 @@ export function moderate(db: DatabaseSync, action: string, id: string | undefine
     } else if (action === "restore" && validIdentity(id)) {
       db.prepare("DELETE FROM suspended WHERE sign=?").run(id);
       value = { ok: true };
-    }
+    } else value = joinCommand(db, action, id, now);
     if (value === undefined) throw new Error("Check the action, reference or identity.");
     db.exec("COMMIT");
     return value;

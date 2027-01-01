@@ -2,7 +2,7 @@
 // picker for options, dates and relations). Computed properties (Linked from, rollups, created, edited) only show.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
-import { cleanInline, COLORS, localDay, newId, plainText, type Color, type Computed, type Linked, type Option, type Prop, type Row, type Value } from "../../lib/pages-model";
+import { cleanInline, COLORS, localDay, newId, numberText, plainText, type Color, type Computed, type Linked, type Option, type Prop, type Row, type Value } from "../../lib/pages-model";
 import { anchorOf, ItemList, Popover, useListNav, type Anchor, type Item } from "./menus";
 
 export const PROP_ICON: Record<string, string> = {
@@ -32,7 +32,7 @@ export function CellView({ prop, value, computed, linked, onOpen, wrap = false, 
   if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return <span className="pg-empty">{prop.type === "checkbox" ? <span className="pg-cb" /> : ""}</span>;
   switch (prop.type) {
     case "text": return <span className={`pg-cell-text ${wrap ? "wrap" : ""}`} dangerouslySetInnerHTML={{ __html: cleanInline(String(v)) }} />;
-    case "number": return <span className="pg-num">{fmtNumber(Number(v), prop.format)}</span>;
+    case "number": return <span className="pg-num">{numberText(Number(v), prop.format)}</span>;
     case "select": case "status": { const o = prop.options?.find((x) => x.id === v); return o ? <Tag name={o.name} color={o.color} /> : <span className="pg-empty" />; }
     case "multi": return <span className="pg-tags">{(v as string[]).map((id) => { const o = prop.options?.find((x) => x.id === id); return o ? <Tag key={id} name={o.name} color={o.color} /> : null; })}</span>;
     case "date": { const h = finished ? { text: "", late: false } : dueHint(String(v)); return <span className="pg-date">{fmtDate(String(v))}{h.text && <small className={h.late ? "late" : ""}> · {h.text}</small>}</span>; }
@@ -46,12 +46,11 @@ export function CellView({ prop, value, computed, linked, onOpen, wrap = false, 
         // on a card (itself a button) a linked row is a plain chip: the card opens the row
         return onOpen ? <button key={id} type="button" className="pg-rel" onClick={(e) => { e.stopPropagation(); onOpen(id); }}><span className="pg-rel-t">{r.icon || "📄"} {r.title || "Untitled"}</span></button> : <span key={id} className="pg-rel">{r.icon || "📄"} {r.title || "Untitled"}</span>; })}</span>;
     }
-    case "rollup": return prop.fn === "percent-where" ? <span className="pg-progress"><i><b style={{ width: `${Math.min(100, Number(v))}%` }} /></i>{v}%</span> : <span className="pg-num">{typeof v === "number" ? fmtNumber(v) : String(v)}</span>;
+    case "rollup": return prop.fn === "percent-where" ? <span className="pg-progress"><i><b style={{ width: `${Math.min(100, Number(v))}%` }} /></i>{v}%</span> : <span className="pg-num">{typeof v === "number" ? numberText(v) : String(v)}</span>;
     case "created": case "updated": return <span className="pg-date dim">{fmtDate(String(v).slice(0, 16))}</span>;
     default: return <span>{String(v)}</span>;
   }
 }
-export const fmtNumber = (n: number, f?: Prop["format"]) => f === "percent" ? `${n}%` : f === "dollar" ? n.toLocaleString(undefined, { style: "currency", currency: "USD" }) : n.toLocaleString(undefined, { useGrouping: f !== "ungrouped" });
 
 /** Edit one value. Text-like values edit inline (Enter or leaving saves, Escape cancels); options, dates and relations
  *  open a picker. `onSet(v)` stores it (null clears); `onSchema(prop)` saves new options created while picking. */

@@ -5,11 +5,13 @@ import assert from "node:assert/strict";
 import { execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { CLOCK_ENV, TEST_ZONE } from "./clock.ts";
 import { AGENT_KEY, client, sandbox, start, stop, type Box } from "./helpers.ts";
 
 const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome"].find(existsSync);
 const STUDIO = resolve(import.meta.dirname, "fixtures/document-studio-test.html");
-const YEAR = new Date().getFullYear();
+/** The year where the made-up OS is (jot.timezone's default), whatever this machine's clock is set to. */
+const YEAR = Number(new Intl.DateTimeFormat("en-CA", { timeZone: TEST_ZONE, year: "numeric" }).format(new Date()));
 const skip = CHROME ? false : "no Chrome on this machine";
 
 async function boot(finance: object) {
@@ -116,7 +118,7 @@ test("a paid invoice stays as it is; one made by hand has nothing to change from
   const { data: inv } = await as("POST", "/os/api/agent/invoices/make", { client: "Paid Up", items: ITEMS });
   await as("PUT", `/os/api/agent/invoices/${inv.invoice_number}`, { status: "paid" });
   assert.equal((await as("POST", `/os/api/agent/invoices/${inv.invoice_number}/remake`, { client: "Changed" })).status, 400);
-  const { data: bare } = await as("POST", "/os/api/agent/invoices", { client: "Reserved only" });
+  const { data: bare } = await as("POST", "/os/api/agent/invoices", { client_name: "Reserved only" });
   assert.equal((await as("POST", `/os/api/agent/invoices/${bare.invoice_number}/remake`, { client: "Changed" })).status, 400);
 });
 
@@ -198,4 +200,21 @@ test("an OS without the page has no maker, and the tracker still works", { skip 
     const tracked = await agent(bare)("POST", "/os/api/agent/invoices", { client_name: "Tracker" });
     assert.equal(tracked.status, 200, JSON.stringify(tracked.data));
   } finally { await stop(s); }
+});
+
+// 2026-12-31: run where the clock is UTC, an invoice made after 4 PM was numbered 2027 and filed and dated in 2026.
+test("on a server whose clock is UTC, New Year's Eve is still this year until midnight where the owner is", async () => {
+  const box = await sandbox(), api = client(box), as = agent(box);
+  const evening = Date.parse("2027-01-01T02:00:00Z"); // 6 PM on December 31, 2026 in Los Angeles
+  const srv = await start(box, { TZ: "UTC", NODE_OPTIONS: `--import ${join(import.meta.dirname, "clock-on.ts")}`, [CLOCK_ENV]: String(evening - Date.now()) });
+  try {
+    const { data: one } = await as("POST", "/os/api/agent/invoices", { client_name: "Dale Porter" });
+    assert.equal(one.invoice_number, "BW-INV-2026-001");
+    await as("PUT", `/os/api/agent/invoices/${one.invoice_number}`, { amount: "100", status: "paid" });
+    const { data: money } = await api.get("/os/api/finance/invoices");
+    assert.equal(money.next, "BW-INV-2026-002");
+    assert.equal(money.rows[0].paid_date, "2026-12-31", "paid on the day it was paid");
+    assert.equal(money.summary.paidYtd, 100, "and counted in the year that isn't over yet");
+    assert.equal((await api.get("/os/api/finance/quotes")).data.next, "BW-Q-2026-001");
+  } finally { await stop(srv); }
 });

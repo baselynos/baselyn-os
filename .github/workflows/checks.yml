@@ -1,0 +1,96 @@
+# Tests every pull request, and main after each release. It runs on GitHub's own machines only, can read the code and
+# nothing else, and holds no secrets, so it is safe to run on a stranger's change. Keep it that way: never
+# pull_request_target, never a self-hosted machine, never a secret.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Code and build
+    if: github.repository == 'baselynos/baselyn-os'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+
+  tests:
+    name: Tests ${{ matrix.part }} of 8
+    if: github.repository == 'baselynos/baselyn-os'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      # GitHub keeps programs in a folder anyone on the machine can change. The OS won't run a password hook with a
+      # program from such a folder, and its tests check that, so they get a copy of Node that is this user's alone.
+      - name: Keep Node in a folder of its own
+        run: |
+          cp -R "$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")" "$HOME/node"
+          chmod -R go-w "$HOME/node"
+          echo "$HOME/node/bin" >> "$GITHUB_PATH"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      # GitHub's machines are shared and sometimes slow, which can trip a browser test that is fine. So a file that fails
+      # runs again by itself, twice at most. A real break fails every time.
+      - name: Run this part of the tests
+        env:
+          BWOS_REQUIRE_CHROME: "1"
+          BWOS_TEST_DIST: ${{ github.workspace }}/dist
+          PART: ${{ matrix.part }}
+        run: |
+          tests() {
+            node --import ./test/own-data.ts --test --test-reporter=spec --test-reporter-destination=stdout \
+              --test-reporter=./.github/failed-files.mjs --test-reporter-destination="$RUNNER_TEMP/failed" "$@"
+          }
+          tests --test-concurrency=2 "--test-shard=$PART/8" "test/*.test.ts" "addons/*/test/*.test.ts" && exit 0
+          for try in 2 3; do
+            mapfile -t again < "$RUNNER_TEMP/failed"
+            [ "${#again[@]}" -gt 0 ] && [ "${#again[@]}" -le 6 ] || exit 1
+            echo "::notice title=Try $try::${again[*]}"
+            tests --test-concurrency=1 "${again[@]}" && exit 0
+          done
+          exit 1
+
+  # The one result main waits for, so the parts above can change without touching the repository's settings.
+  all:
+    name: All checks
+    if: always() && github.repository == 'baselynos/baselyn-os'
+    needs: [code, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CODE: ${{ needs.code.result }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "Code and build: $CODE. Tests: $TESTS."
+          [ "$CODE" = success ] && [ "$TESTS" = success ]

@@ -24,7 +24,7 @@ const lucide: Record<string, { displayName?: string } | undefined> = createRequi
  *  the one place the phone learns them from. When the OS draws one, move it out of here: it's then checked. */
 const PICKS = new Set(["kitchen", "inbox", "review", "callDesk"]);
 /** The OS's own drawings, by the component the web draws and the name the phone is sent. */
-const OWN: Record<string, string> = { CalendarNavIcon: "bw-calendar" };
+const OWN: Record<string, string> = { TodayIcon: "bw-calendar" };
 
 const pascal = (name: string) => name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join("");
 const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([a-zA-Z])(\d)/g, "$1-$2").toLowerCase();
@@ -182,7 +182,7 @@ test("the table and the OS's own screens name the same icon for every place", ()
 
 /** A small OS, written here, shaped like the real files: the self-checks below change it, not the real source. */
 const FIXTURE: Sources = {
-  chrome: `import { CalendarNavIcon } from "./CalendarNavIcon";\nimport { ProjectsIcon } from "../lib/projects";\nimport {\n  Bot, NotebookPen, Brain, type LucideIcon,\n} from "lucide-react";\nconst CORE_VIEW_ICON: Record<CoreViewId, LucideIcon> = {\n  calendar: CalendarNavIcon, projects: ProjectsIcon, jot: NotebookPen, memory: Brain, agents: Bot,\n};`,
+  chrome: `import { TodayIcon } from "./TodayIcon";\nimport { ProjectsIcon } from "../lib/projects";\nimport {\n  Bot, NotebookPen, Brain, type LucideIcon,\n} from "lucide-react";\nconst CORE_VIEW_ICON: Record<CoreViewId, LucideIcon> = {\n  calendar: TodayIcon, projects: ProjectsIcon, jot: NotebookPen, memory: Brain, agents: Bot,\n};`,
   store: `const VIEW_FEATURE: Partial<Record<ViewId, FeatureKey>> = { calendar: "calendar", projects: "projects", jot: "jot", memory: "memory", agents: "crew" };\nconst CREW_FEATURE: Partial<Record<CrewMode, FeatureKey>> = { usage: "usage", recap: "recap", room: "rooms", channel: "channels", schedules: "schedules", approvals: "approvals", skills: "skills" };\nconst STUDIO_FEATURE: Record<string, FeatureKey> = { motion: "motion", bay: "motion", songs: "songs" };`,
   projects: `import { createLucideIcon, FolderKanban } from "lucide-react";\nexport const ProjectsIcon = stock(BwProjectsIcon, FolderKanban);`,
   agents: `import { BarChart3, CalendarClock, PartyPopper, ShieldCheck, Sparkles } from "lucide-react";\n<button onClick={() => d({ type: "crew", mode: "recap" })}>\n  <PartyPopper size={13} /> <span>Year Recap</span></button>\n<button onClick={() => d({ type: "crew", mode: "usage" })}>\n  <BarChart3 size={13} /> <span>AI usage</span></button>\n<button onClick={() => d({ type: "crew", mode: "skills" })}>\n  <Sparkles size={13} /> <span>Skills</span></button>\n<button onClick={() => d({ type: "crew", mode: "approvals" })}>\n  <ShieldCheck size={13} /> <span>Approvals</span></button>\n<button onClick={() => d({ type: "crew", mode: "schedules" })}>\n  <CalendarClock size={13} /> <span>Schedules</span></button>`,

@@ -310,6 +310,9 @@
 .msg-pane-acts { justify-content: flex-end; }
 
 .msg-safety-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.msg-join, .msg-join-new { display: grid; gap: var(--s-3); justify-items: start; }
+.msg-join-new > .field { width: 100%; }
+.msg-join-code { width: 100%; padding: var(--s-4) var(--s-2); border: 1px solid var(--line-2); border-radius: var(--radius-sm); text-align: center; font: 600 clamp(16px, 5vw, 22px)/1.2 var(--mono); user-select: all; }
 .msg-covered { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; padding-block: 0; font-size: 14px; }
 .msg-evidence { max-height: min(30vh, 240px); overflow-y: auto; }
 .msg-evidence label { cursor: pointer; }

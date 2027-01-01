@@ -1,6 +1,6 @@
 // Music in Pages: the owner's songs as one database, laid out like the Notion "Songs" database Kira kept. "Bring Music into Pages" (POST /os/api/pages/music) makes:
 //   🎵 Music        the page, with the database on it
-//     Songs         Song # (the name), Song, Artist, Albums, Track #, Year, Match Confidence, Downloaded, Duplicate,
+//     Songs         Song # (the name), Song, Artist, Albums, Track # and Year, Match Confidence, Downloaded, Duplicate,
 //                   Duplicate of Song #, Genre, Link to Spotify, Link to YouTube, Link to lyrics   ← hers
 //                   Download Status, Shazam, YouTube video, MP3, ISRC, Spotify ID                  ← Music's, locked
 // Her columns come from a seed (her Notion rows, sent with the request): a new Song # becomes a row, and a row whose
@@ -18,10 +18,7 @@
 // its title, channel, length, a link and the thumbnail (row(), GET /os/api/pages/music/rows/:id), the other videos she
 // can pick instead (others()), and Retry (retry()), which downloads the song again from the one she picked or pasted, or
 // from Music's next best, first in line; the old MP3 goes to Replaced songs, never deleted (server/music.ts retryTrack).
-// Her edits go the other way too (ownerUpdate, the owner's PATCH /os/api/pages/:id only): Song, Artist, Albums, Track #,
-// Year and Genre changed on a row go into the Music songs already matched to it (data/pages-music.json `tracks`, never a new
-// match by name), each saved MP3 retagged and moved to match as an edit in Music would (server/music.ts updateTrack).
-// A seed, a sync and an agent never write into Music; her other columns, Shazam and the links stay where they are.
+// The other way, from a cell the owner changes here into the song's MP3, is server/songs-write-back.ts.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as pages from "./pages.ts";
@@ -29,7 +26,7 @@ import * as features from "./features.ts";
 import { DATA } from "./config.ts";
 import { looseKey, spotifyIdOf } from "./music-parse.ts";
 import * as unfurl from "./unfurl.ts";
-import { cleanValue, plainText, type Block, type Option, type Prop, type Schema, type Value, type Values, type View } from "../src/lib/pages-model.ts";
+import { plainText, type Block, type Option, type Prop, type Schema, type Value, type Values, type View } from "../src/lib/pages-model.ts";
 
 type Rec = Record<string, any>;
 type MusicMod = typeof import("./music.ts");
@@ -39,17 +36,20 @@ const fail = (code: number, message: string) => Object.assign(new Error(message)
 
 // Fixed ids (12 characters, a–z 0–9), so a sync finds its own properties and options again
 const P = {
-  no: "msno00000000", song: "mssong000000", artist: "msartist0000", albums: "msalbums0000", track: "mstrack00000", confidence: "msconf000000",
-  downloaded: "msdownloaded", duplicate: "msdup0000000", dupOf: "msdupof00000", genre: "msgenre00000", spotify: "msspotify000", youtube: "msyoutube000",
-  lyrics: "mslyrics0000", status: "msstatus0000", shazam: "msshazam0000", mp3: "msmp30000000", isrc: "msisrc000000", sid: "mssid0000000",
-  video: "msvideo00000", year: "msyear000000",
+  no: "msno00000000", song: "mssong000000", artist: "msartist0000", albums: "msalbums0000", track: "mstrack00000", year: "msyear000000",
+  confidence: "msconf000000", downloaded: "msdownloaded", duplicate: "msdup0000000", dupOf: "msdupof00000", genre: "msgenre00000",
+  spotify: "msspotify000", youtube: "msyoutube000", lyrics: "mslyrics0000", status: "msstatus0000", shazam: "msshazam0000",
+  video: "msvideo00000", mp3: "msmp30000000", isrc: "msisrc000000", sid: "mssid0000000",
 };
 // the YouTube video a row's song came from: "Title · Channel · 3:45" (added 2026-11-07, after Shazam; a database made
 // before it gets it on its next sync)
 const VIDEO_PROP: Prop = { id: P.video, name: "YouTube video", type: "text", locked: true };
-// her Year, after Track # (added 2026-11-24): hers to change, and an MP3 tag like Track #; a database made before it gets
-// it on its next sync, blank on every row (nothing is filled in from Music or Notion)
-const YEAR_PROP: Prop = { id: P.year, name: "Year", type: "number", format: "ungrouped" };
+// The year the song came out: the owner's to fill in, shown as 2015 and not 2,015.
+const YEAR: Prop = { id: P.year, name: "Year", type: "number", format: "ungrouped" };
+/** Columns the database got after its first version. An older database is given each of them one time (`cols` in the state
+ *  says which it has had), empty, behind the column named here. One the owner deleted stays deleted, and a column of the
+ *  owner's own with that name is left to be the only one. */
+const LATER: { prop: Prop; behind: string }[] = [{ prop: YEAR, behind: P.track }];
 // her labels and their colours, as in her Notion (Notion's "gray" is Pages' "grey")
 const CONFIDENCE: Option[] = [
   { id: "mcextreme000", name: "Extreme", color: "pink" }, { id: "mcconfirmed0", name: "Confirmed", color: "green" },
@@ -74,14 +74,18 @@ const TRACK_EXT = (id: string) => `music:track:${id}`;
 const HERS = [P.song, P.artist, P.albums, P.track, P.confidence, P.downloaded, P.duplicate, P.dupOf, P.genre, P.spotify, P.youtube, P.lyrics];
 const hersOf = (v: Values) => JSON.stringify(HERS.map((k) => v[k] ?? null));
 // seeds: row key → her columns as a seed (or Music, making the row) last wrote them; tracks: Music's song id → row id;
-// aliases: row id → every Spotify id ("s:…") and artist + title ("n:…") a song matched to it has had, kept after the song leaves;
-// unsent: row id → her shared columns (property ids) whose last edit didn't reach all of its Music songs (ownerUpdate);
-// cols: the unlocked columns a sync has given the database once (Year), so one she deletes isn't put back
+// aliases: row id → the Spotify ids ("s:…") and names ("n:…") its songs have gone by, so one that left is still known;
+// unsent: row id → the columns whose last change is not in every one of its MP3s yet (songs-write-back.ts sends them again);
+// cols: which of LATER the database has had
 type State = { seeds: Record<string, string>; tracks: Record<string, string>; aliases: Record<string, string[]>; unsent: Record<string, string[]>; cols: string[]; next: number };
 const STATE = join(DATA, "pages-music.json");
 function readState(): State {
-  try { const x = JSON.parse(readFileSync(STATE, "utf8")); return { seeds: x.seeds ?? {}, tracks: x.tracks ?? {}, aliases: x.aliases ?? {}, unsent: x.unsent ?? {}, cols: Array.isArray(x.cols) ? x.cols : [], next: Number(x.next) || 1 }; }
-  catch { return { seeds: {}, tracks: {}, aliases: {}, unsent: {}, cols: [], next: 1 }; }
+  let kept: Partial<State> = {};
+  try { kept = JSON.parse(readFileSync(STATE, "utf8")) ?? {}; } catch { /* the first time, or not readable: start over */ }
+  return {
+    seeds: kept.seeds ?? {}, tracks: kept.tracks ?? {}, aliases: kept.aliases ?? {}, unsent: kept.unsent ?? {},
+    cols: Array.isArray(kept.cols) ? kept.cols : [], next: Number(kept.next) || 1,
+  };
 }
 function writeState(st: State) { const tmp = `${STATE}.${process.pid}.tmp`; writeFileSync(tmp, JSON.stringify(st), { mode: 0o600 }); renameSync(tmp, STATE); }
 /** A seed row's key: its Song # as she wrote it ("12", "12a"); empty is no key. */
@@ -95,7 +99,7 @@ function songsSchema(genres: string[]): Schema {
     { id: P.artist, name: "Artist", type: "text" },
     { id: P.albums, name: "Albums", type: "text" },
     { id: P.track, name: "Track #", type: "number" },
-    YEAR_PROP,
+    { ...YEAR },
     { id: P.confidence, name: "Match Confidence", type: "select", options: CONFIDENCE },
     { id: P.status, name: "Download Status", type: "select", options: STATUS_OPTIONS, ...lock },
     { id: P.shazam, name: "Shazam", type: "select", options: SHAZAM_OPTIONS, ...lock },
@@ -216,6 +220,17 @@ function alias(st: State, rowId: string, t: Song) {
   return true;
 }
 
+/** The columns of LATER this database hasn't had. True when that's news for the state. */
+function giveLater(dbId: string, st: State) {
+  const due = LATER.filter((x) => !st.cols.includes(x.prop.id));
+  for (const { prop, behind } of due) {
+    const props: Prop[] = pages.schemaById(dbId).props;
+    const has = props.some((p) => p.id === prop.id), own = props.some((p) => p.id !== prop.id && p.name.trim().toLowerCase() === prop.name.toLowerCase());
+    if (has || (!own && pages.addSyncedProp(dbId, { ...prop }, behind))) st.cols.push(prop.id);
+  }
+  return due.some((x) => st.cols.includes(x.prop.id));
+}
+
 /** Bring Music's columns up to date on every row, and give a row to each Music song no row has. Only Music's columns are
  *  written on rows that exist; a row in the trash isn't touched (and its song gets no new row). */
 export async function sync(): Promise<{ rows: number; added: number } | null> {
@@ -226,14 +241,7 @@ export async function sync(): Promise<{ rows: number; added: number } | null> {
   return pages.inTx(() => {
     pages.addSyncedProp(songsDb.id, VIDEO_PROP, P.shazam); // a Songs database made before the video column
     const st = readState();
-    let changed = false;
-    // a Songs database made before the Year column: it once, after Track #, every row blank (only the schema changes:
-    // her columns, views, notes and values stay, no MP3 is touched); never beside a Year column of her own
-    if (!st.cols.includes(P.year)) {
-      const props = pages.schemaById(songsDb.id).props as Prop[];
-      const hers = props.some((p) => p.id !== P.year && p.name.trim().toLowerCase() === "year");
-      if (props.some((p) => p.id === P.year) || (!hers && pages.addSyncedProp(songsDb.id, YEAR_PROP, P.track))) { st.cols.push(P.year); changed = true; }
-    }
+    let changed = giveLater(songsDb.id, st);
     const rows = pages.syncedRows(songsDb.id) as Rec[];
     const byId = new Map(rows.map((r) => [r.id as string, r]));
     for (const [tid, rid] of Object.entries(st.tracks)) if (!byId.has(rid)) { delete st.tracks[tid]; changed = true; } // a row deleted for good
@@ -312,7 +320,7 @@ export async function link(input: Rec = {}) {
   if (!pages.byExt(EXT.root)) {
     const ids = { root: pages.freshId(), songs: pages.freshId() };
     const body: Block[] = [
-      { id: pages.freshId(), type: "callout", emoji: "🔄", text: "Every song, one row each. Download Status, Shazam, YouTube video, MP3, ISRC and Spotify ID come from Music and update on their own; every other column is yours to change, and Music never writes over it. Song, Artist, Albums, Track #, Year and Genre go into the song's MP3 too when you change them (a Track # file is named like 01. Title.mp3). Open a song to see its video, and pick another if it's the wrong one." },
+      { id: pages.freshId(), type: "callout", emoji: "🔄", text: "One row for each song. Music fills in Download Status, Shazam, YouTube video, MP3, ISRC and Spotify ID by itself. The other columns are yours, and Music never changes them. When you change Song, Artist, Albums, Track #, Year or Genre, the song's MP3 gets it too (with a track number, its file is named 01. Title.mp3). Open a song to see the video it came from, and to pick another one." },
       { id: pages.freshId(), type: "dbview", db: ids.songs },
     ] as Block[];
     pages.inTx(() => {
@@ -463,135 +471,28 @@ export async function thumb(videoId: string) {
   return unfurl.youtubeThumb(String(videoId ?? ""));
 }
 
-// ── her edits into Music: the columns that are an MP3's tags too ──
-// (Year: only the database's own Year column, not one of hers by that name; a year never moves or renames the MP3)
-const SHARED = [
-  { prop: P.song, field: "title", type: "text" }, { prop: P.artist, field: "artist", type: "text" }, { prop: P.albums, field: "album", type: "text" },
-  { prop: P.track, field: "track", type: "number" }, { prop: P.year, field: "year", type: "number" }, { prop: P.genre, field: "genre", type: "multi" },
-] as const;
-type Shared = (typeof SHARED)[number];
-const TAG_MAX = 200; // what Music keeps of a tag (server/music.ts text)
-/** A shared column's value as Music takes it: plain text, a track number, or the genres by name ("Pop; Dance"). */
-function tagOf(s: Shared, prop: Prop, v: Value | undefined): string | number | null {
-  if (s.type === "number") return typeof v === "number" ? v : null;
-  if (v === undefined || v === null) return "";
-  if (s.type === "multi") return text((Array.isArray(v) ? v : []).map((id) => prop.options?.find((o) => o.id === id)?.name ?? "").filter(Boolean).join("; "), 10_000);
-  return text(plainText(String(v)), 10_000);
-}
-/** Why an MP3 can't take this value, or null. */
-function cantTag(s: Shared, prop: Prop, v: string | number | null) {
-  // the years Music keeps (server/music.ts yearOf): anything else would be stored as no year
-  if (s.field === "year") return v === null || (Number.isInteger(v) && (v as number) >= 1800 && (v as number) <= 2099) ? null : `${prop.name} goes into this song's MP3: a four-digit year from 1800 to 2099, or empty`;
-  if (s.type === "number") return v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 999) ? null : `${prop.name} goes into this song's MP3: a whole number from 1 to 999, or empty`;
-  if (s.field === "title" && !v) return `${prop.name} is this song's title in its MP3, so it can't be empty while the song is in Music`;
-  return String(v).length > TAG_MAX ? `${prop.name} goes into this song's MP3, which keeps up to ${TAG_MAX} characters` : null;
-}
-
-/** The shared columns this edit sends to Music, and the Music songs matched to the row; null when there are none (not a
- *  Songs row, no song matched to it, nothing shared changed, Music or Pages off). A value an MP3 can't take is refused
- *  here (400), before anything is saved. */
-function sharedEdit(id: string, input: Rec) {
-  const incoming = input?.values;
-  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming) || !features.on("music") || !features.on("pages")) return null;
-  const db = pages.byExt(EXT.songs);
-  const r = pages.syncedRow(String(id ?? ""));
+// ── for songs-write-back.ts: a row, its songs, and what its MP3s are still owed ──
+export const SONG_COLUMN = P;
+export const plainWords = (v: unknown) => text(v, 10_000);
+/** A song's row with its columns and the Music songs tied to it; null for any other page, one in the trash, or with Music or Pages off. */
+export function songRow(id: string) {
+  if (!features.on("music") || !features.on("pages")) return null;
+  const db = pages.byExt(EXT.songs), r = pages.syncedRow(String(id ?? ""));
   if (!db || !r || r.db !== db.id || r.trashed) return null;
-  // the songs matched to this row when Music came in or synced, and only those: a song with the same name on another
-  // row (or on no row) is never written
-  const st = readState();
-  const tracks = Object.entries(st.tracks).filter(([, rid]) => rid === r.id).map(([tid]) => tid);
-  if (!tracks.length) return null;
-  const unsent = new Set(st.unsent[r.id] ?? []);
-  const props = pages.schemaById(db.id).props;
-  const fields: Shared[] = [];
-  const tags: Rec = {};
-  for (const s of SHARED) {
-    if (!(s.prop in incoming)) continue;
-    const prop = props.find((p) => p.id === s.prop);
-    if (!prop || prop.type !== s.type) continue; // she made it another kind of column: it isn't the tag any more
-    const raw = incoming[s.prop];
-    // as Pages stores it: null or "" clears it; a value Pages would drop is refused instead of clearing the tag
-    const v = raw === null || raw === "" ? null : cleanValue(prop, raw);
-    if (v === undefined) throw fail(400, s.type === "number" ? cantTag(s, prop, NaN)! : `that isn't a value for ${prop.name}`);
-    const was = tagOf(s, prop, r.vals[s.prop]), now = tagOf(s, prop, v ?? null);
-    // only a column she changed, or set again after it didn't reach Music; Track # and Year also when set again to the
-    // number they show, so one that drifted from the MP3 is put right by entering it again (Music writes it only if
-    // its own differs; opening another cell and leaving it never renames an MP3)
-    if (was === now && !unsent.has(s.prop) && !(s.type === "number" && now !== null)) continue;
-    const why = cantTag(s, prop, now);
-    if (why) throw fail(400, why);
-    fields.push(s);
-    // Music keeps a year as text ("2015"; "" for none), written into the MP3's date tag
-    tags[s.field] = s.field === "year" ? (now === null ? "" : String(now)) : now;
-  }
-  return fields.length ? { row: r.id, db: db.id, tracks, fields, tags } : null;
+  const { tracks } = readState();
+  return { id: r.id, vals: r.vals, props: pages.schemaById(db.id).props as Prop[], tracks: Object.keys(tracks).filter((t) => tracks[t] === r.id) };
 }
-
-type Entry = { list: string; listName: string; track: string; title: string; artist: string };
-export type IntoMusic = { saved: Entry[]; skipped: (Entry & { why: string })[]; failed: (Entry & { error: string })[]; message: string | null };
-// one write into Music at a time, in the order the edits were saved, so the MP3 ends up with the last of them
-let queue: Promise<unknown> = Promise.resolve();
-/** Which of the row's shared columns didn't reach Music this time (set again, they're sent again); read and written in
- *  one go, so a sync's own write of the state can't drop it. */
-function remember(plan: NonNullable<ReturnType<typeof sharedEdit>>, failed: boolean) {
-  const st = readState();
-  const was = st.unsent[plan.row] ?? [], left = new Set(was);
-  for (const s of plan.fields) if (failed) left.add(s.prop); else left.delete(s.prop);
-  if (JSON.stringify([...left]) === JSON.stringify(was)) return;
-  if (left.size) st.unsent[plan.row] = [...left]; else delete st.unsent[plan.row];
+export const songsOfRow = songsOf;
+export const missing = (rowId: string): string[] => readState().unsent[rowId] ?? [];
+/** These columns did or didn't arrive. (Read and written with no wait in between, so a sync can't undo it.) */
+export function setMissing(rowId: string, columns: string[], are: boolean) {
+  const st = readState(), had = st.unsent[rowId] ?? [], rest = had.filter((c) => !columns.includes(c)), now = are ? [...rest, ...columns] : rest;
+  if (now.length === had.length && now.every((c) => had.includes(c))) return;
+  if (now.length) st.unsent[rowId] = now; else delete st.unsent[rowId];
   writeState(st);
 }
-const AGAIN = " Set it again here to try again.";
-/** The saved edit's shared values into each of its Music songs (a saved MP3 retagged and moved to match:
- *  only the tags that change are written, the sound, picture and every other frame kept, never over another MP3). */
-async function intoMusic(plan: NonNullable<ReturnType<typeof sharedEdit>>): Promise<IntoMusic> {
-  const out: IntoMusic = { saved: [], skipped: [], failed: [], message: null };
-  let m: MusicMod;
-  try { m = await music(); }
-  catch (e: any) { out.message = `Saved here, but not in Music: Music couldn't be reached (${e?.message ?? e}).${AGAIN}`; remember(plan, true); return out; }
-  const r = pages.syncedRow(plan.row);
-  if (!r || r.trashed) return out;
-  const ids = new Set(plan.tracks);
-  const songs = m.allTracks().filter((t) => ids.has(t.id));
-  const names = new Map(m.all().map((l) => [l.id, l.name]));
-  // two of a row's songs can be one MP3 (a Library list and a folder list over the same folder): where each one is,
-  // before any is written; once the first has moved it, the other still points where it was and isn't written
-  const real = new Map(songs.map((t) => [t.id, m.realFileOf(t.list, t.id)]));
-  const after = new Map<string, string | null>();
-  for (const t of songs) {
-    const who: Entry = { list: t.list, listName: names.get(t.list) ?? "", track: t.id, title: t.title, artist: t.artist };
-    if (t.state === "done" && t.check?.state === "moved") { out.failed.push({ ...who, error: "Music marks its MP3 as moved; check its location in the download list first" }); continue; }
-    if (t.state === "downloading" || t.replacing) { out.failed.push({ ...who, error: "Music is downloading or replacing its MP3; try after it finishes" }); continue; }
-    const at = real.get(t.id);
-    if (at && after.has(at) && after.get(at) !== at) {
-      out.failed.push({ ...who, error: `its MP3 is the same file as another of this row's songs, which was just moved to match; this one still points where it was (Look for new songs on ${who.listName || "its list"} picks it up)` });
-      continue;
-    }
-    try {
-      await m.updateTrack(t.list, t.id, plan.tags);
-      out.saved.push(who);
-      if (at && !after.has(at)) after.set(at, m.realFileOf(t.list, t.id));
-    } catch (e: any) { out.failed.push({ ...who, error: String(e?.message ?? e) }); }
-  }
-  if (out.failed.length) out.message = `Saved here, but not in Music: ${out.failed.map((f) => `“${f.title || "Untitled"}”${f.listName ? ` (${f.listName})` : ""}: ${f.error}`).join("; ")}.${AGAIN}`;
-  remember(plan, out.failed.length > 0);
-  // the row's MP3 column follows a move at once
-  const row = pages.syncedRow(plan.row);
-  if (row && out.saved.length) { try { refreshRow(row, plan.db, m.allTracks().filter((t) => ids.has(t.id))); } catch {} }
-  return out;
-}
-
-/** The owner's edit of a page or row (PATCH /os/api/pages/:id: the table, the row opened beside it, or as a page).
- *  Saved in Pages as ever; on a Songs row, the shared columns she changed then go into its Music songs, and `music` says
- *  how that went (`message` when any didn't take it: the row keeps her value, and setting it again tries again). */
-export async function ownerUpdate(id: string, input: Rec): Promise<Rec> {
-  const plan = sharedEdit(id, input);
-  const page = pages.update(id, input);
-  if (!plan) return page;
-  const job = queue.then(() => intoMusic(plan));
-  queue = job.catch(() => {});
-  let into: IntoMusic;
-  try { into = await job; }
-  catch (e: any) { into = { saved: [], skipped: [], failed: [], message: `Saved here, but not in Music: ${e?.message ?? e}.${AGAIN}` }; try { remember(plan, true); } catch {} }
-  return { ...pages.get(id), music: into };
+/** Music's own columns on one row, as they are now. */
+export async function showMusic(rowId: string) {
+  const { songs } = await songsOf(rowId), { db, r } = songsRow(rowId);
+  refreshRow(r, db.id, songs);
 }

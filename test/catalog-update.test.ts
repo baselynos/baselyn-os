@@ -196,15 +196,15 @@ test("a core update keeps a catalog add-on: checked with the new core in a throw
 });
 
 test("on a branch of its own, the core's main is merged in with the catalog add-on checked and kept", () => {
-  const b = box("atlas");
+  const b = box("harbor");
   const before = kept(b);
   const core = commit(b.work, { "app.txt": "two\n" }, "core change"); git(b.work, "push", "-q");
   const r = run(b);
   assert.equal(r.code, 0, r.out);
-  assert.equal(git(b.os, "branch", "--show-current"), "atlas");
+  assert.equal(git(b.os, "branch", "--show-current"), "harbor");
   assert.equal(readFileSync(join(b.os, "app.txt"), "utf8"), "two\n");
   assert.equal(readFileSync(join(b.os, "mine.txt"), "utf8"), "my own work\n");
-  assert.match(git(b.os, "log", "-1", "--format=%s"), new RegExp(`^Merge the core's main \\(${core}\\) into atlas$`));
+  assert.match(git(b.os, "log", "-1", "--format=%s"), new RegExp(`^Merge the core's main \\(${core}\\) into harbor$`));
   assert.match(r.out, /== Checking the catalog add-ons against/);
   assert.ok(wired(b));
   assert.deepEqual(kept(b), before);
@@ -468,7 +468,7 @@ exit $code
 }
 
 test("on a branch, a merge git can't work out beforehand stops the update before anything changes (never merged unchecked)", () => {
-  const b = box("atlas");
+  const b = box("harbor");
   gitStandIn(b);
   writeFileSync(join(b.home, "git-merge-tree-fails"), "");
   const was = head(b);
@@ -476,7 +476,7 @@ test("on a branch, a merge git can't work out beforehand stops the update before
   const r = run(b);
   assert.equal(r.code, 1, r.out);
   assert.deepEqual([r.status.state, r.status.check, r.status.step], ["failed", "inconclusive", "merging"]);
-  assert.match(r.status.detail, new RegExp(`git couldn't work out the merge of the core's [0-9a-f]{7} into atlas; nothing was changed, still ${was}`));
+  assert.match(r.status.detail, new RegExp(`git couldn't work out the merge of the core's [0-9a-f]{7} into harbor; nothing was changed, still ${was}`));
   assert.equal(head(b), was, "never merged");
   assert.equal(readFileSync(join(b.os, "app.txt"), "utf8"), "one\n");
   assert.doesNotMatch(r.out, /== Checking the catalog add-ons|== Merging/, "neither checked nor merged");
@@ -485,14 +485,14 @@ test("on a branch, a merge git can't work out beforehand stops the update before
   assert.equal(changeLockHeld(b.os), false);
 
   // a merge that collides is refused from the preview, before the live clone is touched
-  const c = box("atlas");
+  const c = box("harbor");
   commit(c.os, { "app.txt": "mine\n" }, "my own change to app.txt");
   const wasC = head(c);
   commit(c.work, { "app.txt": "theirs\n" }, "core change to app.txt"); git(c.work, "push", "-q");
   const rc = run(c);
   assert.equal(rc.code, 3, rc.out);
   assert.equal(rc.status.state, "conflict");
-  assert.match(rc.status.detail, /change the same lines in: app\.txt; atlas is still/);
+  assert.match(rc.status.detail, /change the same lines in: app\.txt; harbor is still/);
   assert.equal(head(c), wasC);
   assert.doesNotMatch(rc.out, /== Merging/, "never merged live");
   assert.ok(!existsSync(join(c.os, ".git", "MERGE_HEAD")));
@@ -500,7 +500,7 @@ test("on a branch, a merge git can't work out beforehand stops the update before
 });
 
 test("on a branch, a merge that doesn't come out as the tree that was checked is put back", () => {
-  const b = box("atlas");
+  const b = box("harbor");
   gitStandIn(b);
   writeFileSync(join(b.home, "git-merge-taints"), "");
   const was = head(b);

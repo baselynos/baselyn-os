@@ -1,6 +1,6 @@
 // Each place's icon on the phone's OS tab (`Area.icon` in `os.areas`): the same icon the OS's own screens draw for it,
 // by its lucide name (kebab-case, the name lucide-react 1.48.0 gives it; never an alias), or one of the OS's own
-// drawings: `bw-calendar` (src/shell/CalendarNavIcon.tsx, today's date in a calendar) and `bw-projects` (the B folder,
+// drawings: `bw-calendar` (src/shell/TodayIcon.tsx, today's date in a calendar) and `bw-projects` (the B folder,
 // src/lib/projects.tsx BwProjectsIcon).
 //
 // ONE table, read by the server only. The web UI keeps its own icon components; test/app-line-area-icons.test.ts reads
@@ -16,7 +16,7 @@ import type { AddonClient } from "../../../src/lib/addon.ts";
 /** Place id → icon name. Where each comes from on the OS is beside it. */
 export const AREA_ICONS: Readonly<Record<string, string>> = {
   // Work
-  calendar: "bw-calendar",       // sidebar (Chrome.tsx CORE_VIEW_ICON: CalendarNavIcon)
+  calendar: "bw-calendar",       // sidebar (Chrome.tsx CORE_VIEW_ICON: TodayIcon)
   projects: "folder-kanban",     // sidebar (ProjectsIcon); the owner's own OS sends bw-projects, see areaIcon
   callDesk: "phone-call",        // paired phone only
   jot: "notebook-pen",           // sidebar

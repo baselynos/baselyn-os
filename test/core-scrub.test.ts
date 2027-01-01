@@ -11,6 +11,7 @@ import { test } from "node:test";
 const REPO = resolve(import.meta.dirname, "..");
 const PATTERNS = join(REPO, "deploy", "vm", "core-leak-patterns");
 const HOUSE_ONLY = join(REPO, "deploy", "vm", "core-house-only");
+const LICENSE_LINE = join(REPO, "deploy", "vm", "core-license-line");
 
 const lines = (file: string) =>
   readFileSync(file, "utf8").split("\n").map((l) => l.replace(/#.*$/, "").trim()).filter(Boolean);
@@ -35,7 +36,8 @@ test("nothing bound for the core release names a house address, machine or perso
     try { if (!statSync(abs).isFile()) continue; buf = readFileSync(abs); } catch { continue; }
     if (buf.subarray(0, 8000).includes(0)) continue; // binary, as grep -I
     const text = buf.toString("utf8").split("\n");
-    text.forEach((line, i) => { for (const re of patterns) if (re.test(line)) hits.push(`${f}:${i + 1}`); });
+    const own = f === "LICENSE" ? text.indexOf(lines(LICENSE_LINE)[0]) : -1; // (the license names its owner, in these words and once)
+    text.forEach((line, i) => { if (i !== own) for (const re of patterns) if (re.test(line)) hits.push(`${f}:${i + 1}`); });
   }
   assert.deepEqual(hits, [], "house details in files the core release publishes: move them to a house-only file (deploy/vm/core-house-only) or use a placeholder");
 });

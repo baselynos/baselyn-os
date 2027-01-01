@@ -35,8 +35,8 @@ test("the first page: the folders, then the newest files, a tab per kind and a s
   assert.match(files[0].value!, /^(Today|Yesterday)$/);
   assert.deepEqual([files[1].sub, files[2].sub], ["Library · Menus · 26 bytes", "Library · Inbox · Juno · 59 bytes"]);
   assert.match(files[3].sub!, /^Harbor Street Bakery · Images · \d+ bytes$/);
-  // (made 10 days ago, so its month is whichever that was: never a fixed one)
-  assert.match(files.find((row) => row.title === "Order sheet 01")!.value!, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  // (made 10 days ago, so its month is whichever that was, and includes the year across Jan 1–10)
+  assert.match(files.find((row) => row.title === "Order sheet 01")!.value!, /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+(?: \d{4})?$/);
   // a picture's row carries its small version; anything else carries its kind
   assert.equal((files[0].lead as { picture: FileRef }).picture.mime, "image/webp");
   assert.deepEqual([files[1].lead, files[2].lead], [{ tag: "PDF" }, { tag: "NOTE" }]);

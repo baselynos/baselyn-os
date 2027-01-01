@@ -363,7 +363,7 @@ export const CATALOG: Action[] = [
     id: P("string", "the list's id", { required: true, in: "path" }), url: P("string", "YouTube link"), title: P("string", "song"), artist: P("string", "artist"),
     album: P("string", "album"), track: P("number", "track number"), year: P("string", "year"), genre: P("string", "genre"),
   } },
-  { name: "music.tag", method: "PATCH", path: "/os/api/agent/music/:id/tracks/:tid", summary: "Set a song's tags; file naming edits move a saved MP3 to <Artist>/<Album>/NN. Title.mp3.", params: {
+  { name: "music.tag", method: "PATCH", path: "/os/api/agent/music/:id/tracks/:tid", summary: "Change a song's tags. Its saved MP3 gets them too, and its name and folder follow: <Artist>/<Album>/03. Title.mp3.", params: {
     id: P("string", "the list's id", { required: true, in: "path" }), tid: P("string", "the track's id (from music.get)", { required: true, in: "path" }),
     title: P("string", "song title"), artist: P("string", "artist"), album: P("string", "album"), albumArtist: P("string", "album artist (for compilations)"),
     track: P("number", "track number"), disc: P("number", "disc number"), year: P("string", "year"), genre: P("string", "genre"), url: P("string", "a better YouTube link (before it's downloaded; after, use music.fix)"),

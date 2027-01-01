@@ -86,9 +86,9 @@ export function filtered(group: Filter, saved: DeviceVoice[]) {
   if (group === 'Saved') return saved;
   return voiceIds.filter((v) => accent(v) === (group === 'UK' ? 'gb' : 'us'));
 }
-export function voiceFor(agent: string, pick?: string | null): DeviceVoice {
-  return voiceIds.find((v) => v === pick || v.slice(3) === pick) ??
-    (agent === 'atlas' ? 'am_fenrir' : agent === 'mira' ? 'af_heart' : 'af_bella');
+/** The voice picked, by its id or its short name ("heart"). A pick that isn't a voice here reads in Heart. */
+export function voiceFor(pick?: string | null): DeviceVoice {
+  return voiceIds.find((v) => v === pick || v.slice(3) === pick) ?? 'af_heart';
 }
 
 // A voice needs just its own style, the shared model and the matching dictionary.

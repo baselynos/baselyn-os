@@ -102,8 +102,7 @@ test("changing tags after it's saved retags the MP3 and moves it; taking a track
   const l = (await api.get("/os/api/music")).data.lists.find((x: any) => x.name === "Road trip");
   const one = (await api.get(`/os/api/music/lists/${l.id}`)).data.tracks[0];
   const t = ok(await api.patch(`/os/api/music/lists/${l.id}/tracks/${one.id}`, { title: "Song One (Live)", album: "Live at Home", track: 7, genre: "Rock" }));
-  assert.equal(t.file, "Music/Test Artist/Live at Home/07. Song One (Live).mp3");
-  assert.ok(!existsSync(join(box.library, "Music/Test Artist/Test Album/03. Song One.mp3")), "moved, not copied");
+  assert.deepEqual([t.file, existsSync(join(box.library, one.file))], ["Music/Test Artist/Live at Home/07. Song One (Live).mp3", false], "filed by its new tags, and gone from where it was");
   const g = tags(join(box.library, t.file));
   assert.deepEqual([g.format.tags.title, g.format.tags.album, g.format.tags.track, g.format.tags.genre], ["Song One (Live)", "Live at Home", "7", "Rock"]);
   assert.equal(g.streams.length, 2, "the cover is still in it");

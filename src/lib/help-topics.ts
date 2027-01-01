@@ -23,9 +23,9 @@ export const LESSON_AREAS: Record<string, FeatureKey[] | null> = { ...(Object.as
 };
 
 export const HELP_TOPICS: HelpTopic[] = [
-  { id: "native-calendar", q: "Where is my Calendar?", area: "start", needs: ["calendar"], for: ["owner"], view: "calendar", go: "?view=calendar", lands: "Agenda",
-    intro: "Everything with a date, in Pacific time. It only shows your calendars; it never changes them.",
-    steps: [{open:"calendar"}, "Click [Today] to come back to today.", "Click [Agenda] to see one day at a time.", {say:"Open something to see where it came from. A date found in an email is a guess until you check it.",do:[]}, {say:"The side panel lists the calendars it reads. Click one to see only that one. It says so there if one couldn't be read.",do:[]}],
+  { id: "calendar", q: "Where is my Calendar?", area: "start", needs: ["calendar"], for: ["owner"], view: "calendar", go: "?view=calendar", lands: "Agenda",
+    intro: "Everything your OS has a date for: reminders, tasks, ship dates and school work. It only shows them; it never changes them.",
+    steps: [{open:"calendar"}, "Click [Today] to come back to today.", "Click [Agenda] to see one day at a time.", {say:"Open something to see where it came from. Tick it when it's done: the tick stays in the Calendar.",do:[]}, {say:"The side panel lists the calendars it reads. Click one to see only that one. It says so there if one couldn't be read.",do:[]}],
   },
   // ── Getting around ───────────────────────────────────
   {
@@ -99,6 +99,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open the app on your phone and scan the code. The code works once and expires in two minutes.",
       "Compare the number here with the number shown on the phone. Choose [Approve] if it matches, or [Refuse].",
       "To disconnect a phone, choose [Remove] next to it and confirm.",
+    ],
+  },
+  {
+    id: "stable-or-nightly", q: "Am I on Stable or Nightly?", area: "setup", for: ["owner"],
+    view: "settings", go: "?view=settings&section=updates", lands: "Release Notes",
+    also: ["Update track", "Which version am I on?", "Beta", "Switch to Nightly", "Go back to Stable"],
+    steps: [
+      { open: "settings" },
+      { say: "Click [System], then [Updates]. The map shows both, with a pin where you are.", do: [{ click: "System" }, { click: "Updates" }, { see: "You Are Here" }] },
+      { say: "Stable gets tested versions. Nightly gets each change sooner. Click [Stable] or [Nightly] to pick one.", do: [{ click: "Nightly" }, { see: "You follow" }, { click: "Stable" }] },
+      { say: "Picking one changes nothing by itself. Your OS moves when you click [Update now].", do: [{ see: "Update now" }] },
+      { say: "On a computer, the badge beside the OS’s name says which one you picked.", do: [] },
+      { say: "No map there? Your OS is sent its updates, so there’s nothing to pick.", do: [] },
     ],
   },
   {

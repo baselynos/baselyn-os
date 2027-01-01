@@ -64,7 +64,7 @@ const PATHS = [
   "/os/api/comms/default/sessions/x/project", "/os/api/comms/profiles", "/os/api/asks", "/os/api/agent/asks", "/os/api/agent/crew",
   "/os/api/agent/images", "/os/api/studio/motion", "/os/api/studio/tools", "/os/api/tts", "/os/api/agent/voice", "/os/api/studio/songs", "/os/api/agent/songs", "/os/api/studio/video", "/os/api/studio",
   "/os/api/files/workspaces", "/os/api/library", "/os/api/agent/library", "/os/api/services", "/os/api/vps-traffic", "/os/api/agent/sites", "/os/browser/ws", "/os/agent-browser/view/x",
-  "/os/api/vault/x", "/os/api/pty", "/os/pty", "/os/api/spotify", "/os/api/atlas/calendar",
+  "/os/api/vault/x", "/os/api/pty", "/os/pty", "/os/api/spotify", "/os/api/calendar",
   "/os/api/signins", "/os/api/connect", "/os/api/agent/actions", "/", "/os/login",
 ];
 const ROLES = ["owner", "caller", "viewer", "family"] as const;
@@ -100,7 +100,7 @@ golden_test("demo mode's samples and Help's topics", () => {
   check("help.lessonAreas", LESSON_AREAS);
 });
 
-// Three OSes as they're set up today: the owner's own (no instance block), Robin's (the Atlas layout) and Kira's (a family
+// Three OSes as they're set up today: the owner's own (no instance block), Robin's (another layout) and Kira's (a family
 // copy, Music and Pages on, Finance, Missions and Schedules off).
 const OSES: Record<string, { cfg: (c: any, dir: string) => void; env?: Record<string, string> }> = {
   bruce: {

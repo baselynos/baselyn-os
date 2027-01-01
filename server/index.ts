@@ -49,12 +49,10 @@ import * as comms from "./comms.ts";
 import { forwardWords } from "../src/lib/forward-view.ts";
 import { markOwnerFiles, rememberChatUpload, verifiedWebForward } from "./chat-files.ts";
 import * as stepPictures from "./step-pictures.ts";
-import { aggregateCalendar, calendarRequest, savedImports, setGoogleAliases } from "./atlas-calendar.ts";
+import { registerCalendar } from "./calendar-dates.ts";
 import { registerBlockedPaths } from "./blocked.ts";
-import { registerCalendarCheckoffs } from "./calendar-checkoffs.ts";
 import { SERVER_ADDONS } from "../addons/server.ts"; // the add-ons on this branch (addons/README.md); none on main
 import * as layout from "./layout.ts";
-import { rangeOf, civil, pacificDay } from "../src/lib/calendar.ts";
 import * as crewRuntime from "./crew-runtime.ts";
 import * as chatNote from "./chat-note.ts";
 import * as projectNote from "./project-note.ts";
@@ -85,6 +83,7 @@ import * as pages from "./pages.ts";
 import * as pagesImport from "./pages-import.ts";
 import * as pagesSchool from "./pages-school.ts"; // School's classes and assignments as databases in Pages
 import * as pagesMusic from "./pages-music.ts"; // Music's songs as the Songs database in Pages
+import * as songsWriteBack from "./songs-write-back.ts"; // and a song's row, changed there, into its MP3s
 import * as schedules from "./schedules.ts";
 import * as review from "./review.ts"; // Command → Overnight review: the morning's read-only checks
 import * as skills from "./skills.ts"; // Crew → Skills: each agent's skills and their use (read-only)
@@ -159,7 +158,6 @@ const DIST = process.env.BWOS_DIST ? expand(process.env.BWOS_DIST) : join(ROOT, 
 const KEPT_PIECES = join(DATA, "ui-pieces", "files"); // the builds before this one, for windows still open (server/ui-files.ts)
 const PROD = process.env.NODE_ENV === "production";
 const SERVE_UI = PROD || !!process.env.BWOS_DIST;
-setGoogleAliases(config.calendar.google); // Calendar's Google accounts (config calendar.google)
 // Finance opens (and seeds) its database when it loads, so it loads the first time a Finance route is reached: a host
 // with Finance switched off never opens it (the feature gate answers those routes before they get here).
 type Finance = typeof import("./finance.ts");
@@ -654,40 +652,8 @@ on("GET", "/os/api/shell", (_q, res) => json(res, 200, { head: inst.shellScript(
 // Mira (read-only)
 on("GET", "/os/api/fleet", async (_q, res) => json(res, 200, await mira.agents()));
 
-const calendarCache = new Map<string, { at: number; value: Promise<unknown> }>();
-registerCalendarCheckoffs({
-  on,
-  json,
-  owner: (req) => people.authOn() && people.personOf(req)?.role === "owner" && req.headers.authorization === undefined,
-  enabled: () => features.on("calendar"),
-  dir: join(DATA, "calendar-checkoffs"),
-});
-on("GET", "/os/api/atlas/calendar", async (req, res, u) => {
-  res.setHeader("cache-control", "private, no-store");
-  const gate = calendarRequest(req, people.authOn() ? people.personOf(req)?.role ?? null : null, features.on("calendar"));
-  if (gate !== 200) return json(res, gate, { error: gate === 404 ? "Calendar is off." : "Owner sign-in is required." });
-  let range: {from:string;to:string};
-  try {
-    if ([...u.searchParams.keys()].some(k => k !== "from" && k !== "to") || u.searchParams.getAll("from").length !== 1 || u.searchParams.getAll("to").length !== 1) throw Error();
-    range = rangeOf(u.searchParams.get("from"), u.searchParams.get("to"));
-  } catch { return json(res, 400, { error: "Use from/to civil dates YYYY-MM-DD, forward 1–93 days; end exclusive, years 2000–2100." }); }
-  const extra = SERVER_ADDONS.flatMap((a) => a.calendar?.() ?? []); // the add-ons' own dates (addons/server.ts)
-  const key = range.from + "/" + range.to + "/" + ["jot","content","school"].map(k=>features.on(k as "jot"|"content"|"school")?"1":"0").join("") + extra.map((c) => (c.enabled ? "1" : "0")).join("");
-  let entry = calendarCache.get(key);
-  if (!entry || Date.now() - entry.at > 60_000) {
-    // Bounded per-range cache and coalesced readers prevent overlapping visible tabs from polling providers repeatedly.
-    if (calendarCache.size >= 8) calendarCache.delete(calendarCache.keys().next().value!);
-    const value = aggregateCalendar(range, () => savedImports(DATA), [
-      { id: "os-jot", label: "OS tasks and reminders", enabled: features.on("jot"), detail: "Existing Jot summary reminders and up to 2,000 open tasks; read-only. Daily recurring items are evaluated for today only, never extrapolated.", read: () => {const tasks=jot.list({kind:"task",limit:2000}).items;const daily=jot.list({kind:"dont-forget",limit:2000}).items.filter(i=>i.daily?.on&&!i.daily.doneToday&&i.daily.dueAt).map(i=>({id:i.id,title:i.text,start:i.daily!.dueAt,allDay:false,category:"deadline",busy:false}));return [...jot.summary().reminders.map(i=>({id:i.id,title:i.text,start:i.dueAt,allDay:civil(i.dueAt),category:"deadline",busy:false})),...tasks.filter(i=>!i.doneAt&&i.dueAt).map(i=>({id:i.id,title:i.text,start:i.dueAt,allDay:civil(i.dueAt),category:"deadline",busy:false})),...daily];} },
-      { id: "os-content", label: "OS content due dates", enabled: features.on("content"), read: () => content.list().filter(p=>p.fields.shipDate&&p.status!=="published").map(p=>({id:p.id,title:p.title,start:p.fields.shipDate,allDay:civil(p.fields.shipDate),category:"deadline",busy:false})) },
-      { id: "os-school", label: "OS saved school due dates", enabled: features.on("school") && existsSync(join(DATA,"school.sqlite")), read: async () => { const school=await import("./school.ts"); return school.overview().assignments.filter(a=>a.dueAt&&!a.doneAt&&!a.submittedAt).map(a=>({id:a.id,title:a.name,start:a.allDay&&a.dueAt?pacificDay(new Date(a.dueAt)):a.dueAt,allDay:a.allDay,category:"deadline",busy:false,sourceUrl:a.url})); } },
-      ...extra,
-    ]);
-    entry = { at: Date.now(), value }; calendarCache.set(key, entry);
-  }
-  try { return json(res, 200, await entry.value); }
-  catch { calendarCache.delete(key); return json(res, 503, { error: "Calendar is unavailable. No complete source coverage is claimed." }); }
-});
+// Calendar: its days and its ticks (server/calendar-dates.ts)
+registerCalendar({ on, json, owner: (req) => people.authOn() && people.personOf(req)?.role === "owner" && req.headers.authorization === undefined });
 // Command's "AI spend · 7 days" card (server/ai-spend.ts: the same numbers as Mira's 8 AM report)
 on("GET", "/os/api/spend", (_q, res) => json(res, 200, aiSpend.summary()));
 
@@ -959,8 +925,8 @@ on("GET", "/os/api/pages/music/thumb/:id", async (req, res, _u, [id]) => {
   sendFile(req, res, p, "private, max-age=604800, immutable");
 });
 on("GET", "/os/api/pages/:id", async (_q, res, _u, [id]) => { await pagesSchool.fresh(); await pagesMusic.fresh(); json(res, 200, pages.get(id)); });
-// the owner's edit; on a Music Songs row, what she changed in Song, Artist, Albums, Track # or Genre goes into its MP3s too
-on("PATCH", "/os/api/pages/:id", async (req, res, _u, [id]) => json(res, 200, await pagesMusic.ownerUpdate(id, await body(req, 5_000_000))));
+// (a song's row also writes its MP3s: server/songs-write-back.ts)
+on("PATCH", "/os/api/pages/:id", async (req, res, _u, [id]) => json(res, 200, await songsWriteBack.save(id, await body(req, 5_000_000))));
 on("DELETE", "/os/api/pages/:id", (_q, res, _u, [id]) => json(res, 200, pages.trash(id)));
 on("POST", "/os/api/pages/:id/rows", async (req, res, _u, [id]) => json(res, 200, pages.createRow(id, await body(req, 5_000_000))));
 on("POST", "/os/api/pages/:id/move", async (req, res, _u, [id]) => json(res, 200, pages.move(id, await body(req))));
@@ -1389,7 +1355,7 @@ on("POST", "/os/api/music/lists/:id/fix", (_q, res, _u, [id]) => json(res, 200, 
 on("POST", "/os/api/music/lists/:id/tracks/:tid/fix", (_q, res, _u, [id, tid]) => json(res, 200, music.fixTrack(id, tid)));
 on("POST", "/os/api/music/lists/:id/tracks/:tid/ok", (_q, res, _u, [id, tid]) => json(res, 200, music.confirmTrack(id, tid)));
 // Trim & restore: the owner's alone (no agent route, no CLI): cuts start/end of a saved MP3, keeping its original in Trim originals
-on("POST", "/os/api/music/lists/:id/tracks/:tid/trim", async (req, res, _u, [id, tid]) => json(res, 200, await music.trimIntro(id, tid, (await body(req)) ?? {})));
+on("POST", "/os/api/music/lists/:id/tracks/:tid/trim", async (req, res, _u, [id, tid]) => json(res, 200, await music.trimIntro(id, tid, { ...(await body(req)) })));
 on("POST", "/os/api/music/lists/:id/tracks/:tid/trim/restore", async (req, res, _u, [id, tid]) => json(res, 200, await music.restoreTrim(id, tid, (await body(req)) ?? {})));
 on("GET", "/os/api/agent/music", async (_q, res) => json(res, 200, { lists: music.all(), status: await music.status() }));
 on("POST", "/os/api/agent/music", async (req, res) => json(res, 200, music.importList(await body(req, 5_000_000), agentOf(req)!)));

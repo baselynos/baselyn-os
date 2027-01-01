@@ -201,6 +201,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand-name { font: 700 15px/1 var(--title-font); letter-spacing: calc(1.6px * var(--display-spacing)); text-transform: var(--display-case); }
 .brand-tag { font: 600 12px/1 var(--label-font); letter-spacing: calc(1.5px * var(--label-spacing)); color: var(--text-3); border: var(--border-w) solid var(--line-2); padding: 4px 4px 2px; }
+.brand-track { cursor: pointer; white-space: nowrap; } /* Stable or Nightly (shell/TrackBadge.tsx): a chip that opens Settings → Updates */
+.brand-track:hover { color: var(--text); }
 .titlebar .grow { flex: 1; -webkit-app-region: drag; app-region: drag; align-self: stretch; }
 .search-trigger {
   width: min(320px, 26vw); height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
@@ -1662,7 +1664,7 @@ dialog.lightbox.mv-top::backdrop { background: transparent; }
   .statusbar { display: none; }
 
   .titlebar { padding: var(--safe-top) calc(6px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); gap: 8px; }
-  .brand-name, .brand-tag, .tb-date, .demo-toggle, .tb-term { display: none; }
+  .brand-name, .brand-tag, .brand-track, .tb-date, .demo-toggle, .tb-term { display: none; }
   .brand { gap: 0; }
   .tb-right { gap: 4px; }
   .titlebar .icon-btn { width: 40px; height: 40px; }
@@ -2007,7 +2009,7 @@ dialog.lightbox.mv-top::backdrop { background: transparent; }
   .titlebar .sp-pick { max-width: 190px; }
 }
 @media (min-width: 701px) and (max-width: 1000px) {
-  .tb-date, .brand-tag, .search-trigger kbd { display: none; }
+  .tb-date, .brand-tag, .brand-track, .search-trigger kbd { display: none; }
   .titlebar:has(.sp-ctrl) .search-trigger { flex: none; width: 30px; padding: 0; justify-content: center; }
   .titlebar:has(.sp-ctrl) .sp-now { max-width: 300px; } /* the room the search box gave up is the song's */
 }
@@ -2020,7 +2022,7 @@ dialog.lightbox.mv-top::backdrop { background: transparent; }
    date goes (the time stays), then the brand's words, then the buttons either side of play, and last the project chip
    is its space's name alone, as it is on a phone. Nothing playing: none of this (the bar is as it was). */
 @media (min-width: 701px) and (max-width: 1440px) { .titlebar:has(.sp[data-track]) .sp-pick { max-width: 220px; } } /* and a long project name is cut sooner, so it isn't the song that pays for it */
-@media (min-width: 701px) and (max-width: 1300px) { .titlebar:has(.sp[data-track]) .sp-pick { max-width: 170px; } }
+@media (min-width: 701px) and (max-width: 1300px) { .titlebar:has(.sp[data-track]) .sp-pick { max-width: 170px; } .titlebar:has(.sp[data-track]) .brand-track { display: none; } }
 @media (min-width: 701px) and (max-width: 1100px) { .titlebar:has(.sp[data-track]) .tb-date { display: none; } }
 @media (min-width: 701px) and (max-width: 880px) { .titlebar:has(.sp[data-track]) .brand-name { display: none; } }
 @media (min-width: 701px) and (max-width: 1400px) and (pointer: coarse) { .titlebar:has(.sp[data-track]) .tb-date { display: none; } }

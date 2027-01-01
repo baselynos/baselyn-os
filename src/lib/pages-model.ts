@@ -216,12 +216,20 @@ export type PropType = (typeof PROP_TYPES)[number];
 export const COMPUTED: readonly PropType[] = ["backrel", "rollup", "created", "updated"];
 export type Option = { id: string; name: string; color: Color };
 export type RollupFn = "count" | "count-where" | "percent-where" | "sum" | "avg" | "min" | "max";
+/** How a number shows. "ungrouped" has no thousands comma: a year, or a code. */
+export const NUMBER_FORMATS = ["number", "percent", "dollar", "ungrouped"] as const;
+export type NumberFormat = (typeof NUMBER_FORMATS)[number];
+/** A number the way its column shows it (`locale`: the reader's own when it's left out). */
+export function numberText(n: number, format: NumberFormat = "number", locale?: string) {
+  if (format === "percent") return `${n}%`;
+  return n.toLocaleString(locale, format === "dollar" ? { style: "currency", currency: "USD" } : { useGrouping: format === "number" });
+}
 export type Prop = {
   id: string; name: string; type: PropType;
   /** select, multi, status */
   options?: Option[];
   /** number: how to show it */
-  format?: "number" | "percent" | "dollar" | "ungrouped";
+  format?: NumberFormat;
   /** relation: the database it links to */
   to?: string;
   /** backrel: the database whose relation points here, and which of its properties that is */
@@ -285,7 +293,7 @@ export function cleanProps(raw: unknown): Prop[] {
     if (type === "title") { if (title) continue; title = p; seen.add(id); continue; }
     if (type === "select" || type === "multi") p.options = cleanOptions(x.options);
     if (type === "status") { const o = cleanOptions(x.options); p.options = o.length ? o : STATUS_DEFAULT(); }
-    if (type === "number" && (x.format === "percent" || x.format === "dollar" || x.format === "ungrouped")) p.format = x.format;
+    if (type === "number") { const f = NUMBER_FORMATS.find((n) => n === x.format); if (f && f !== "number") p.format = f; }
     if (type === "relation") { if (!isId(x.to)) continue; p.to = x.to; }
     if (type === "backrel") { if (!isId(x.from) || !isId(x.via)) continue; p.from = x.from; p.via = x.via; }
     if (type === "rollup") {
