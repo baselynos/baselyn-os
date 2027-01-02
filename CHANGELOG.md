@@ -2,6 +2,10 @@
 
 Plain-English notes for each OS Core update. Newest releases appear first.
 
+## 2027-01-01 — An Open Window Tells You to Refresh
+- Leave a window open while your OS updates and it keeps the old screens. Now it says so: a **Refresh to update** icon shows at the top, on your computer and your phone's browser. One click and you have the new version, on the same page. Up to date, there's no icon.
+- It's for everyone who signs in, not just you. Nothing refreshes by itself, and words you typed but didn't send are copied first.
+
 ## 2027-01-01 — A Link You Tap on Your Phone Opens in the App
 - Tap a link to your OS on your phone and land in the browser? There's now an **Open in Baselyn** button, on the sign-in page too. One tap and you're on the same thing in the app: a chat, an approval, a project.
 - Signing in from a link takes you to what you tapped. Before, it dropped you on the front page.

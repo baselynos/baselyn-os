@@ -1,6 +1,6 @@
 // Shared client state & types for OS updates (Title bar pill, Settings icon dot, and Settings → Updates).
 // Keeps all three surfaces synchronized without duplicate polling, and auto-reloads once an update finishes.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api, post, put } from "./api";
 import { plainError } from "./plain-error";
 import { ME, PRODUCT } from "./instance";
@@ -246,6 +246,9 @@ export async function fetchChangelog(demo: boolean): Promise<ChangelogPayload> {
   if (demo) return DEMO_CHANGELOG;
   return api<ChangelogPayload>("/os/api/updates/changelog");
 }
+
+/** An update this window is watching is running, or it's done and the reload is on its way. Only looks: it asks the server nothing. */
+export const useUpdating = () => useSyncExternalStore(store.subscribe, () => { const u = store.get(); return !u.demo && (u.wasRunning || u.reconnecting || !!u.status?.running || reloadScheduled); });
 
 /** Shared hook for TitleBar pill, ActivityBar dot, and Settings → Updates. */
 export function useUpdates(opts: { auto?: boolean } = {}) {

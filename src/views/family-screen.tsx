@@ -11,6 +11,7 @@ import { Button, Tabs } from "../components/ui";
 import { useStore } from "../lib/store";
 import { logoutUrl } from "../lib/api";
 import { BRAND, FAMILY_FINANCE, ME_NAME } from "../lib/instance";
+import { RefreshButton } from "../shell/RefreshButton";
 import { FamilyMain } from "./family";
 import { FinanceMain } from "./finance";
 import "./family-screen.css";
@@ -39,6 +40,7 @@ export function FamilyScreen() {
       <header className="fs-top">
         <span className="fs-brand"><Logo size={24} /><span>{BRAND}</span><span className="fs-tag">Family</span></span>
         <span className="grow" />
+        <RefreshButton />
         <a className="fs-who" href={logoutUrl()}><b>{ME_NAME}</b> <span>Sign out</span></a>
       </header>
       {/* Family | Finance (Finance's own pages are its tab strip, under its header) */}

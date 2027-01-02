@@ -6,6 +6,8 @@ The badge beside the OS's name says which track you follow (`src/shell/TrackBadg
 
 The updater runs as a separate user service so it can restart Baselyn. Save and commit local work first. It fast-forwards a checkout on the selected branch or merges changes into your own branch. A conflict stops the update. If a build or restart fails, it tries to restore the previous code, dependencies and UI and restart the service. Back up your settings and data separately.
 
+A window that was open during an update keeps its old screens and shows **Refresh to update** (two arrows in a circle) at the top until it's refreshed. Nothing reloads by itself; words typed and not sent are copied first.
+
 The status file is at `~/.cache/<name>-update.status`. The updater writes its log to `~/.cache/<name>-update.log`. If another machine manages your updates, ask its operator which track you follow.
 
 ## Update by itself

@@ -1,18 +1,13 @@
 // A screen's own piece of the program couldn't be loaded, twice (lib/pieces.tsx): said in its panel, with the two ways on.
 // Mostly it's a window left open across an update from longer ago than the server keeps the old files for.
 import { useEffect, useState } from "react";
+import { servedNow } from "../lib/new-build";
 import { reload } from "../lib/reload";
 import { Button, Empty } from "./ui";
 
-/** Whether the server now gives out another build than this window runs, or can't be reached at all. */
-async function why(): Promise<"updated" | "away" | "other"> {
-  const mine = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src");
-  try {
-    const page = await fetch("/", { cache: "no-store" });
-    if (!page.ok) return "away";
-    return mine && !(await page.text()).includes(mine) ? "updated" : "other";
-  } catch { return "away"; }
-}
+/** Whether the server now gives out another build than this window runs (or another page altogether: signed out, say), or
+ *  can't be reached at all. */
+const why = async (): Promise<"updated" | "away" | "other"> => ({ new: "updated", else: "updated", same: "other", away: "away" } as const)[await servedNow()];
 const SAY = {
   updated: { title: "The OS was updated", say: "This window is still on the old version, so it couldn't load this. Reload to get the new one." },
   away: { title: "Can't reach the OS", say: "This screen couldn't be loaded. Check the connection, then try again." },

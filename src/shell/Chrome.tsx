@@ -14,6 +14,7 @@ import { useMessagesUnread } from "../lib/messages-data";
 import { SpotifyBar } from "./SpotifyBar";
 import { NotifyBell } from "./Notifications";
 import { TrackBadge } from "./TrackBadge";
+import { RefreshButton } from "./RefreshButton";
 import { UpdatePill } from "./UpdatePill";
 import { ProjectPicker } from "./ProjectPicker";
 import { SpacePicker } from "./SpacePicker";
@@ -125,6 +126,7 @@ export function TitleBar() {
           <CircleHelp size={16} />
         </button>}
         {!phone && ADDON_LIVE.map((L, i) => <L key={i} />)}
+        <RefreshButton />
         {ME.role === "owner" && <UpdatePill />}
         {has("notifications") && <NotifyBell />}
         <Clock />

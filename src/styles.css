@@ -3120,6 +3120,8 @@ select.select[multiple], select.select[size]:not([size="1"]) { background-image:
 .upd-rel ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
 .upd-rel li { font-size: 12px; color: var(--text-2); line-height: 1.45; }
 @media (max-width: 640px) { .upd-pill span:last-child { display: none; } .upd-pill { padding: 0 8px; } }
+/* Refresh to update (shell/RefreshButton.tsx): only there when this window is behind, so it has the accent */
+.icon-btn.fresh-btn { flex: none; color: var(--signal-text); }
 
 /* Web → Browser's bars (src/views/browser.tsx): the shared buttons and field, laid out tight */
 .studio-top.web-bar { padding: 8px 12px; gap: 6px; }

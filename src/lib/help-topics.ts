@@ -117,11 +117,12 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "update-os", q: "How do I update the OS, or remove it?", area: "setup", for: ["owner"],
     view: "settings", go: "?view=settings&section=updates", lands: "Release Notes",
-    also: ["New version", "Upgrade", "Uninstall", "Delete the OS"],
+    also: ["New version", "Upgrade", "Refresh to update", "My OS looks old", "Uninstall", "Delete the OS"],
     steps: [
       { open: "settings" },
       "Click [System], then [Updates]. It says whether you’re up to date.",
       { say: "If something new is ready, read what changed, then click [Update now]. If the new version doesn’t start, the old one comes back by itself.", do: [] },
+      { say: "A window that was open during an update keeps its old screens. Click <Refresh to update>, the yellow arrows at the top, when you see them.", do: [] },
       { say: "To remove an OS you set up with one command, run that command again with --uninstall at the end. Your files stay.", do: [] },
     ],
   },
