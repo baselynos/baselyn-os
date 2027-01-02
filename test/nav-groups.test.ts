@@ -9,14 +9,14 @@ import { findSettings, SETTINGS_INDEX } from "../src/lib/settings-index.ts";
 
 const row = (id: string, label = id[0].toUpperCase() + id.slice(1), hidden = false): NavRow => ({ id, label, hidden });
 const TOP = ["command", "calendar", "projects", "agents", "messages", "content", "studio", "library", "files", "office", "finance", "jot", "memory", "pages", "music"];
-const BOTTOM = ["browser", "vault", "help", "settings"];
+const BOTTOM = ["browser", "vault", "help", "market", "settings"];
 const rows = (hidden: string[] = []) => ({ top: TOP.map((id) => row(id, undefined, hidden.includes(id))), bottom: BOTTOM.map((id) => row(id, undefined, hidden.includes(id))) });
 const ids = (list: { id: string }[]) => list.map((x) => x.id);
 
 test("the bar: one button for areas that belong together, and every area behind exactly one", () => {
   const bar = navBar(rows(), { grouped: true });
   assert.deepEqual(ids(bar.top), ["command", "projects", "agents", "messages", "content", "files", "finance", "notes"]);
-  assert.deepEqual(ids(bar.bottom), ["vault", "help", "settings"]);
+  assert.deepEqual(ids(bar.bottom), ["vault", "help", "market", "settings"]);
   assert.deepEqual(ids(bar.more), ["music", "browser"]);
   assert.deepEqual(ids(itemFor(bar, "library")!.views), ["files", "library", "office"], "tabs in the group's own order");
   const seen = [...bar.top, ...bar.bottom].flatMap((x) => ids(x.views)).concat(ids(bar.more)).sort();
@@ -47,7 +47,7 @@ test("off: a button for every area, as before", () => {
 
 test("A–Z sorts by the button's own name, Command first", () => {
   const bar = navBar({ top: [...rows().top, ...rows().bottom], bottom: [] }, { grouped: true, alphabetical: true });
-  assert.deepEqual(bar.top.map((x) => x.label), ["Command", "Agents", "Content", "Files", "Finance", "Help", "Messages", "Notes", "Projects", "Settings", "Vault"]);
+  assert.deepEqual(bar.top.map((x) => x.label), ["Command", "Agents", "Content", "Files", "Finance", "Help", "Market", "Messages", "Notes", "Projects", "Settings", "Vault"]);
 });
 
 test("a move takes the whole family, wherever its areas were, and loses nothing", () => {
@@ -76,7 +76,7 @@ const SETTINGS = readFileSync(join(VIEWS, "settings.tsx"), "utf8");
 test("Find a setting: every name is on screen in Settings, on a page that exists", () => {
   const src = readdirSync(VIEWS).filter((f) => /^(settings|realtime-voice-settings).*\.tsx$/.test(f)).map((f) => readFileSync(join(VIEWS, f), "utf8")).join("\n");
   const pages = [...SETTINGS.slice(SETTINGS.indexOf("const PAGES")).matchAll(/\{ id: "(\w+)", group: "(\w+)"/g)].map((m) => m[1]);
-  assert.ok(pages.length >= 19);
+  assert.ok(pages.length >= 18); // (the Market left for a button of its own)
   for (const x of SETTINGS_INDEX) {
     assert.ok(pages.includes(x.page), `${x.label}: ${x.page} is a page`);
     const words = x.label.replace("&", "&amp;");

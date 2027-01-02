@@ -211,7 +211,7 @@ test("docs.list: the live overview and the allowlisted repo docs that are in thi
   assert.equal(r.status, 200, r.text);
   const slugs = r.data.docs.map((d: any) => d.slug);
   assert.equal(slugs[0], "overview");
-  for (const s of ["addons", "skins", "bridge-only-caddy", "updates", "install", "new-os", "desktop-agent-line", "phone-model-chip"]) assert.ok(slugs.includes(s), s);
+  for (const s of ["addons", "skins", "bridge-only-caddy", "updates", "install", "new-os", "desktop-agent-line", "phone-model-chip", "artifacts"]) assert.ok(slugs.includes(s), s);
   if (existsSync(join(REPO, "docs", "CORE-AGENTS.md"))) assert.ok(slugs.includes("core-agents"));
   if (/^## 10\. /m.test(readFileSync(join(REPO, "AGENTS.md"), "utf8"))) assert.ok(slugs.includes("agent-api"));
   assert.ok(!slugs.includes("office-clean-room"));

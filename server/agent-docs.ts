@@ -49,10 +49,14 @@ const REPO_DOCS: readonly RepoDoc[] = [
     summary: "The reference for every config key: hosts, allowedHosts, projects, sharing, phones, schedules and the rest." },
   { slug: "new-os", file: "docs/NEW-OS.md", title: "Building an OS for someone",
     summary: "The whole job in order, from a fresh machine to someone's own OS with their agent, files, sites and updates." },
+  { slug: "online", file: "docs/ONLINE.md", title: "What goes through baselynos.app, and what it can see",
+    summary: "Messages, App Links and how-to videos: when each one uses Baselyn's website, what the site sees, what it never sees, and how to answer an owner who asks if something is private." },
   { slug: "desktop-agent-line", file: "docs/DESKTOP-AGENT-LINE.md", title: "Desktop browser for agents",
     summary: "How approved agents get their own tabs in the owner's desktop browser over the desktop line, and the key it needs." },
   { slug: "phone-model-chip", file: "docs/PHONE-MODEL-CHIP.md", title: "The phone's model chip",
     summary: "What the phone app can show and change about each agent's model and effort, and what was built." },
+  { slug: "artifacts", file: "docs/ARTIFACTS.md", title: "Artifacts",
+    summary: "The shelf for a page made to be played with, tried or picked from: how it runs, what it may do, how what's done in it is kept, and the phone app's side." },
 ];
 
 export type DocEntry = { slug: string; title: string; summary: string; source: string; sizeBytes: number };
@@ -148,6 +152,7 @@ function overview(ctx: DocsContext): string {
     "",
     "## The rules",
     ...ctx.rules.map((rule) => `- ${rule}`),
+    ...capabilities.crewLines(r).map((line) => `- ${line}`),
     "",
     "## Where to look first",
     "- `capabilities` (GET /os/api/agent/capabilities, `bwos capabilities`, MCP `bwos_capabilities`): every area, on, off or absent, the actions that belong to it, and how to connect to it. Call it before building anything that might already be here.",

@@ -347,7 +347,7 @@ test("a template installs its look, add-on and switches as one checked change, b
   for (const gone of ["unpinned", "wrong-hash", "extra-key", "link-words", "nope"]) {
     const r = await api.get(`/os/api/catalog/templates/${gone}/plan`);
     assert.equal(r.status, 404, gone);
-    assert.equal(r.data.error, "That setup isn't in the catalog any more. Refresh the catalog and try again.");
+    assert.equal(r.data.error, "That setup isn't in the catalog any more. Refresh the Market and try again.");
     assert.equal((await api.post("/os/api/catalog/templates/install", { id: gone, confirmed: true, confirmedCodeExecution: true, commit: COMMIT, sha256: "f".repeat(64) })).status, 404);
   }
 
@@ -357,8 +357,8 @@ test("a template installs its look, add-on and switches as one checked change, b
   const refusals: [Record<string, unknown>, number, string][] = [
     [{ id: "focus-desk", ...fx.pin("focus-desk"), confirmedCodeExecution: true }, 400, "Look over the list of pieces and confirm it before installing this setup."],
     [{ id: "focus-desk", confirmed: true, confirmedCodeExecution: true }, 400, "Open this setup from the catalog again and confirm it before installing."],
-    [{ id: "focus-desk", confirmed: true, confirmedCodeExecution: true, commit: OTHER_COMMIT, sha256: fx.pin("focus-desk").sha256 }, 409, "This setup changed in the catalog since you opened it. Refresh the catalog and look it over again before installing."],
-    [{ id: "focus-desk", confirmed: true, confirmedCodeExecution: true, commit: COMMIT, sha256: "a".repeat(64) }, 409, "This setup changed in the catalog since you opened it. Refresh the catalog and look it over again before installing."],
+    [{ id: "focus-desk", confirmed: true, confirmedCodeExecution: true, commit: OTHER_COMMIT, sha256: fx.pin("focus-desk").sha256 }, 409, "This setup changed in the catalog since you opened it. Refresh the Market and look it over again before installing."],
+    [{ id: "focus-desk", confirmed: true, confirmedCodeExecution: true, commit: COMMIT, sha256: "a".repeat(64) }, 409, "This setup changed in the catalog since you opened it. Refresh the Market and look it over again before installing."],
     [{ id: "focus-desk", confirmed: true, ...fx.pin("focus-desk") }, 400, "This setup includes an add-on that runs code on your OS. Confirm that before installing it."],
     [{ id: "../focus-desk", confirmed: true, confirmedCodeExecution: true, ...fx.pin("focus-desk") }, 400, "That isn't a setup from the catalog."],
   ];
@@ -1314,7 +1314,7 @@ test("the guard writes which change it watches only once its journal checks out,
   assert.ok(!existsSync(pidFile), "and its own file goes when it's done");
 });
 
-test("the Add-ons & Skins screen never shows a template's pin or checksum", () => {
+test("the Market screen never shows a template's pin or checksum", () => {
   const src = readFileSync(join(REPO, "src", "views", "settings-catalog.tsx"), "utf8");
   // the pins are read only to send them back with an install
   const reads = src.split("\n").filter((l) => /\.(commit|sha256)\b/.test(l));

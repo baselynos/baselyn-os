@@ -11,6 +11,7 @@ import {
   demoActivity, demoBoard, demoBoardList, demoContentAssets, demoContentMeta, demoDeck, demoDecks, demoDigest, demoIdeas, demoIgDetail, demoIgGrid, demoIgMeta,
   demoMediaEntries, demoProjectDetail, demoTakes, demoTalkStatus, demoX,
 } from "./demo-content.ts";
+import { demoItems } from "../artifacts/demo.ts";
 import { demoRecap } from "./demo-recap.ts";
 import { demoReview, demoSkillsList, demoSkillsOne } from "./demo-review.ts";
 import { demoChatList, DEMO_PROFILES, demoCatalog, demoChatMarkdown, demoConnectors, demoConversation, demoMessages, demoRoom, demoRooms, demoRuntime, demoSearch, demoSearchStatus, demoSessions, demoSkills } from "./demo-crew.ts";
@@ -256,6 +257,7 @@ on("/os/api/projects/:id/repo-access", ([id]) => (DEMO_PROJECTS.some((x) => x.id
 } : NOT_FOUND));
 on("/os/api/projects/:id/area/:area", ([id, area]) => (DEMO_PROJECTS.some((x) => x.id === id) ? { dir: area.charAt(0).toUpperCase() + area.slice(1), exists: true, files: [] } : NOT_FOUND));
 // Library, Studio, Spotify
+on("/os/api/artifacts", () => ({ items: demoItems(DEMO_PROFILES) }));
 on("/os/api/library/tree", () => ({ ...demoLibraryTree(), projects: [], projectsOffline: [] }));
 // Studio's side panel Recent: the sample Studio files, as server/studio.ts recent() picks them
 on("/os/api/studio/recent", (_m, q) => demoLibraryList(q.get("folder") ?? "", true, "all", false, 1500)
@@ -314,7 +316,7 @@ on("/os/api/pages/:id", ([id]) => or404(demoPage(decodeURIComponent(id))));
 // Help: made-up how-to videos (posters only; nothing plays in demo mode)
 on("/os/api/help/lessons", () => demoHelpLessons());
 on("/os/api/help/file", (_m, q) => svg(q.get("path") ?? "help"));
-// Settings → Add-ons & Skins: a made-up catalog in the server's shape, with a template (setup recipe) and its plan in
+// The Market: a made-up catalog in the server's shape, with a template (setup recipe) and its plan in
 // plain words (installing anything is refused, as every write is in demo mode)
 const DEMO_PIN = { commit: "50d3aa2000000000000000000000000000000000", sha256: "3".repeat(64) };
 const DEMO_TEMPLATE_PLANS = [
@@ -343,6 +345,7 @@ on("/os/api/catalog/templates/:id/plan", ([id]) => {
 });
 // files: sample art drawn from the path they'd have been (the URL helpers in lib/api.ts already hand out data: URIs;
 // these catch a component that builds the URL itself)
+const demoPicture = (seed: string) => `data:image/svg+xml,${encodeURIComponent(svg(seed).__svg)}`;
 on("/os/api/catalog", () => ({
   source: "baselynos/os-catalog@main",
   fetchedAt: "2026-11-16T20:00:00.000Z",
@@ -363,6 +366,14 @@ on("/os/api/catalog", () => ({
     id: plan.id, name: plan.name, description: plan.description, author: plan.author, version: "1.0.0", official: plan.official, tags: ["student"], ...DEMO_PIN,
     recipe: plan.pieces.map((p) => ({ kind: p.kind, name: p.name })), plan, whyNoPlan: null,
   })),
+  shop: {
+    picks: ["skin:midnight-slate", "skin:warm-paper"], send: "",
+    items: {
+      "skin:midnight-slate": { line: "Deep blue for late nights.", about: "Dark slate all the way through, with one bright blue for the buttons that matter.", can: [], icon: "", pictures: [{ src: demoPicture("midnight-slate/home"), label: "Home", tall: false }] },
+      "skin:warm-paper": { line: "Like a good notebook.", about: "Cream paper, soft edges and a clay red. Easy on the eyes in daylight.", can: [], icon: "", pictures: [{ src: demoPicture("warm-paper/home"), label: "Home", tall: false }, { src: demoPicture("warm-paper/library"), label: "Library", tall: false }] },
+      "addon:hello": { line: "The smallest add-on there is.", about: "Copy it to start your own. It adds one page that says hello, and that's all.", can: ["Adds one page, off until you turn it on"], icon: "hello", pictures: [] },
+    },
+  },
   lastAddonChange: null,
 }));
 on("/os/api/library/(file|thumb)", (_m, q) => svg(q.get("path") ?? "file"));
@@ -375,7 +386,7 @@ on("/os/api/media", (_m, q) => svg(q.get("path") ?? "media"));
 // Paths whose sample exists, one each, for the guard test (and a quick look at what demo mode can show).
 export const DEMO_SAMPLE_GETS = [
   "/os/api/app-line/devices", "/os/api/config", "/os/api/features", "/os/api/signins", "/os/api/connect", "/os/api/fleet", "/os/api/spend", "/os/api/pty", "/os/api/thinkers", "/os/api/approvals",
-  "/os/api/notify?limit=60", "/os/api/services", "/os/api/usage", "/os/api/recap", "/os/api/review", "/os/api/skills", ...DEMO_PROFILES.map((p) => `/os/api/skills/${p.id}`), "/os/api/schedules?tz=UTC", "/os/api/schedules/hermes/default.a1/runs",
+  "/os/api/notify?limit=60", "/os/api/services", "/os/api/usage", "/os/api/recap", "/os/api/artifacts", "/os/api/review", "/os/api/skills", ...DEMO_PROFILES.map((p) => `/os/api/skills/${p.id}`), "/os/api/schedules?tz=UTC", "/os/api/schedules/hermes/default.a1/runs",
   "/os/api/comms/profiles", "/os/api/comms/all", ...DEMO_PROFILES.flatMap((p) => [`/os/api/comms/${p.id}/sessions`, `/os/api/comms/${p.id}/skills`, `/os/api/comms/${p.id}/models`]),
   ...DEMO_PROFILES.flatMap((p) => demoSessions(p.id).flatMap((s) => [`/os/api/comms/${p.id}/sessions/${s.id}/messages`, `/os/api/comms/${p.id}/sessions/${s.id}/markdown`, `/os/api/comms/${p.id}/sessions/${s.id}/runtime`])),
   "/os/api/crew/search?q=thumbnail&scope=&offset=0&limit=30", STOCK ? "/os/api/crew/search?q=backup&scope=otto" : `/os/api/crew/search?q=backup&scope=${encodeURIComponent(DEMO_PROFILES[0].id)}`, "/os/api/crew/search?q=homework&scope=rooms", "/os/api/crew/search/status",

@@ -276,6 +276,9 @@ const ENV_ONLY_ROUTES: RegExp[] = [
   /^\/os\/api\/agent\/browser(\/|$)/,
   /^\/os\/api\/agent\/usage(\/|$)/,
   /^\/os\/api\/agent\/(health|updates|docs(\/|$))/,
+  // Artifacts (server/artifacts.ts): pages that run on the owner's screens, and what was done in them, are made and read by
+  // the owner's own crew only
+  /^\/os\/api\/agent\/artifacts(\/|$)/,
 ];
 
 // Explicit action-name prefix / path -> scope mapping for registered CATALOG actions only.

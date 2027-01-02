@@ -46,9 +46,11 @@ export const AREA_ICONS: Readonly<Record<string, string>> = {
   songs: "music-2",              // Studio's modes
   video: "clapperboard",         // Studio's modes (the same shape as Content)
   library: "library",            // sidebar
+  artifacts: "shapes",           // sidebar
   // System
   files: "folder-tree",          // sidebar
   web: "globe",                  // sidebar ("browser")
+  market: "store",               // sidebar
   review: "moon-star",           // no icon of its own on the OS yet: the phone's pick, 2026-12-12
 };
 

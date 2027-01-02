@@ -17,7 +17,7 @@ const ROUTE: Partial<Record<FeatureKey, string>> = {
   appLine: "/os/api/app-line/devices",
   projects: "/os/api/projects", projectRepoInvites: "/os/api/projects/no-such-project/repo-access", projectAi: "/os/api/projects/no-such-project/ai", securityCheck: "/os/api/projects/no-such-project/security", jot: "/os/api/jot/summary", finance: "/os/api/finance/overview", office: "/os/api/office/recent", crew: "/os/api/comms/profiles", rooms: "/os/api/rooms", channels: "/os/api/channels",
   crewSearch: "/os/api/crew/search/status", approvals: "/os/api/approvals", usage: "/os/api/usage/refresh", schedules: "/os/api/schedules",
-  recap: "/os/api/recap", review: "/os/api/review", skills: "/os/api/skills",
+  recap: "/os/api/recap", market: "/os/api/catalog", review: "/os/api/review", skills: "/os/api/skills",
   content: "/os/api/content", youtube: "/os/api/youtube/jobs", studio: "/os/api/studio", imageTools: "/os/api/studio/tools/status", motion: "/os/api/studio/motion",
   voice: "/os/api/tts", files: "/os/api/files/workspaces", web: "/os/api/services", vault: "/os/api/vault/nobody", terminal: "/os/api/pty", spotify: "/os/api/spotify",
   notifications: "/os/api/notify", school: "/os/api/school", signups: "/os/api/signups", family: "/os/api/family/month?from=2026-10-01&to=2026-11-01", kitchen: "/os/api/family/kitchen", gov: "/os/api/gov", leads: "/os/api/leads",
@@ -163,7 +163,7 @@ test("every switch, live: its routes go 200 → 404 → 200 and its loops stop a
     if (path) assert.ok(!gone(await api.get(path)), `${f.id}: ${path} is back`);
     assert.deepEqual(await loops(), ALL_LOOPS, `${f.id}: its loops run again`);
   }
-  assert.deepEqual(JSON.parse(readFileSync(join(box.dir, "data", "features.json"), "utf8")), {}, "back at the defaults, nothing is kept");
+  assert.deepEqual(JSON.parse(readFileSync(join(box.dir, "data", "features.json"), "utf8")), { appLinks: false }, "back at the defaults, nothing is kept but a word about the one that decides for itself (test/online.test.ts)");
   assert.ok(existsSync(join(box.dir, "finance.sqlite")), "and Finance opened its database the first time it was asked for");
 });
 

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { config, DATA, HERMES_HOME, hermesKey, profileName } from "./config.ts";
 import { DataBusy } from "./data-change.ts";
 import * as features from "./features.ts";
+import * as online from "./online.ts";
 import { OWNER, PRODUCT } from "./instance.ts";
 import * as pages from "./pages.ts";
 import { isStock, type FeatureKey } from "../src/lib/instance-defs.ts";
@@ -61,6 +62,8 @@ export type OnboardingStatus = {
   start: boolean;
   canMessage: boolean;
   relayReady: boolean;
+  /** Going online turns App Links on too (server/online.ts). */
+  appLinks: string | null;
   pending: boolean;
   alreadySetUp: boolean;
   product: string;
@@ -515,7 +518,7 @@ export async function status(): Promise<OnboardingStatus> {
   const start = !alreadySetUp && config.onboarding.start;
   const {absent,locked}=features.state();
   const canMessage=!absent.includes("messages") && (!locked.includes("messages") || features.on("messages"));
-  return { pending, start, alreadySetUp, product: PRODUCT, owner: OWNER, saved, hermes, canMessage, relayReady:!!process.env.BWOS_MESSAGES_RELAY };
+  return { pending, start, alreadySetUp, product: PRODUCT, owner: OWNER, saved, hermes, canMessage, relayReady:!!process.env.BWOS_MESSAGES_RELAY, appLinks: online.bringsLinks() };
 }
 
 export async function complete(input: unknown): Promise<
@@ -541,7 +544,8 @@ export async function complete(input: unknown): Promise<
   const shouldApply = typeof raw.applyFeatures === "boolean" ? raw.applyFeatures : defaultApply;
 
   // Only first-run setup chooses a network. Replaying the walkthrough never re-lists an owner.
-  if (defaultApply && !features.absentAreas().includes("messages") && !features.state().locked.includes("messages")) {
+  // (Messages locked on by the config is offered too, so it's taken here: the same rule as `canMessage` above.)
+  if (defaultApply && !features.absentAreas().includes("messages") && (!features.state().locked.includes("messages") || features.on("messages"))) {
     const messaging = raw.messaging as Record<string, unknown> | undefined;
     const mode = messaging?.mode ?? "local";
     if (mode !== "local" && mode !== "private" && mode !== "public")
@@ -549,7 +553,7 @@ export async function complete(input: unknown): Promise<
     if (!features.on("messages")) features.set({messages:true});
     const messages = await import("./messages.ts");
     if (mode !== "local") {
-      await messages.configureNetwork({mode,handle:messaging?.handle,offlineSearch:messaging?.offlineSearch === true,presence:false,lastSeen:false,joinCode:messaging?.joinCode});
+      await messages.configureNetwork({mode,handle:messaging?.handle,offlineSearch:messaging?.offlineSearch === true,appLinks:messaging?.appLinks,presence:false,lastSeen:false,joinCode:messaging?.joinCode});
     }
     messages.overview(); // generate the local identity without contacting a service
   }

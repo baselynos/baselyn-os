@@ -1,6 +1,6 @@
 # Baselyn Skin Studio
 
-Open Settings → Appearance → Skin Studio. The editor also opens from Add-ons & Skins. Choose a sample or describe a look, compare light and dark, then use Save & apply. The preview uses a fictional assistant and conversation.
+Open Settings → Appearance → Skin Studio. The editor also opens from the Market. Choose a sample or describe a look, compare light and dark, then use Save & apply. The preview uses a fictional assistant and conversation.
 
 - Save keeps a copy in this browser or app pairing. Select a saved look and edit its Name to rename it. Closing it or picking another look with unsaved edits asks first. Duplicate starts a new draft.
 - More (Manage & Share, beside Undo and Redo) holds duplicate, reset, import, export and Messages. Recipients see a preview and decide whether to keep it. Sharing includes the look and its name. It leaves out conversations, pictures, pairing details and AI prompts.

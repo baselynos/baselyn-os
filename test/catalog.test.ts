@@ -77,6 +77,15 @@ function makeCatalogFixture() {
     "skin.json": JSON.stringify({ name: "Tracker CSS", defaultTheme: "dark" }),
     "skin.css": 'a{content:"/*"} b{background:url(https://evil.example/x.png)} c{content:"*/"}\n',
   });
+  // from somebody else, off the official list: one that's only colors, and one that also hides a button
+  const sentIn = pinEntry("skins/sent-in", {
+    "skin.json": JSON.stringify({ name: "Sent In", defaultTheme: "dark", radius: { sm: "8px" } }),
+    "skin.css": ':root {\n  --bg-0: #0c1a18;\n  --signal-soft: rgba(95, 211, 165, 0.16);\n  --hazard: linear-gradient(90deg, #c85a32, #e07a52);\n  --ui: "Helvetica Neue", sans-serif;\n}\n:root[data-theme="light"] {\n  --bg-0: #e6f0ec;\n}\n',
+  });
+  const hidesNo = pinEntry("skins/hides-no", {
+    "skin.json": JSON.stringify({ name: "Hides No", defaultTheme: "dark" }),
+    "skin.css": ":root {\n  --bg-0: #0c1a18;\n}\n.ap-btn\n{\ndisplay:\nnone}\n",
+  });
   const charsetCss = pinEntry("skins/charset-css", {
     "skin.json": JSON.stringify({ name: "Charset CSS", defaultTheme: "dark" }),
     "skin.css": '@charset "shift_jis"; a{content:"Ã\\"} b{background:url(//evil.example/x.png)} c{content:"Ã\\"}',
@@ -155,6 +164,8 @@ function makeCatalogFixture() {
       { id: "midnight-slate", name: "Midnight Slate", description: "Deep slate theme with crisp cyan signal.", author: "Bruce Works", version: "1.0.0", official: true, commit: PINNED_COMMIT, sha256: slate.sha256, defaultTheme: "dark", swatches: ["#0c1118", "#121a24", "#e6edf5", "#38bdf8"], tags: ["dark", "cool"], path: "skins/midnight-slate", files: slate.files },
       { id: "broken-skin", name: "Broken Skin", description: "Invalid skin.json.", version: "1.0.0", official: true, commit: PINNED_COMMIT, sha256: broken.sha256, path: "skins/broken-skin", files: broken.files },
       { id: "tracker-css", name: "Tracker CSS", description: "Comment-in-string CSS bypass.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: trackerCss.sha256, path: "skins/tracker-css", files: trackerCss.files },
+      { id: "sent-in", name: "Sent In", description: "Colors.", author: "June P.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: sentIn.sha256, path: "skins/sent-in", files: sentIn.files },
+      { id: "hides-no", name: "Hides No", description: "Colors, it says.", author: "Dev O.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: hidesNo.sha256, path: "skins/hides-no", files: hidesNo.files },
       { id: "charset-css", name: "Charset CSS", description: "Shift_JIS charset smuggling.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: charsetCss.sha256, path: "skins/charset-css", files: charsetCss.files },
       { id: "bom-css", name: "BOM CSS", description: "UTF-16 BOM.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: bomCss.sha256, path: "skins/bom-css", files: bomCss.files },
       { id: "bad-utf8", name: "Bad UTF8", description: "Invalid UTF-8 bytes.", version: "1.0.0", official: false, commit: PINNED_COMMIT, sha256: invalidUtf8Css.sha256, path: "skins/bad-utf8", files: invalidUtf8Css.files },
@@ -177,6 +188,8 @@ function makeCatalogFixture() {
       slate: slate.sha256,
       broken: broken.sha256,
       trackerCss: trackerCss.sha256,
+      sentIn: sentIn.sha256,
+      hidesNo: hidesNo.sha256,
       charsetCss: charsetCss.sha256,
       bomCss: bomCss.sha256,
       badUtf8: invalidUtf8Css.sha256,
@@ -192,6 +205,8 @@ function makeCatalogFixture() {
       ...slate.served,
       ...broken.served,
       ...trackerCss.served,
+      ...sentIn.served,
+      ...hidesNo.served,
       ...charsetCss.served,
       ...bomCss.served,
       ...invalidUtf8Css.served,
@@ -555,6 +570,13 @@ test("catalog auth, token isolation, origin-only source, POST refresh, charset h
     assert.equal(r.data.error.includes("skin.css:"), false, "technical code detail must stay in server log, not UI error");
     assert.equal(existsSync(join(box.dir, "data", "skins")), false, `nothing written to disk for ${badId}`);
   }
+
+  // somebody else's skin off the official list is colors, corners and lettering, or it isn't taken at all
+  const hides = await api.post("/os/api/catalog/skins/install", { id: "hides-no", commit: PINNED_COMMIT, sha256: fixture.digests.hidesNo });
+  assert.deepEqual([hides.status, hides.data.error], [400, "This skin was refused because it changes more than colors, corners and lettering."]);
+  assert.equal(existsSync(join(box.dir, "data", "skins")), false);
+  assert.equal((await api.post("/os/api/catalog/skins/install", { id: "sent-in", commit: PINNED_COMMIT, sha256: fixture.digests.sentIn })).status, 200);
+  assert.equal((await api.del("/os/api/catalog/skins/sent-in")).status, 200);
 
   const badSkin = await api.post("/os/api/catalog/skins/install", { id: "broken-skin", commit: PINNED_COMMIT, sha256: fixture.digests.broken });
   assert.equal(badSkin.status, 400);

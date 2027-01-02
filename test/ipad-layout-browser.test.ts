@@ -853,10 +853,10 @@ const PAGES: View[] = [
       MU_TITLE_ROOM,
     ],
     desktop: [{ kind: "noWords", sel: ".mu-song", words: ["undefined"], what: "a song's row" }, MU_TITLE_ROOM] },
-  // Settings → Add-ons & Skins (the catalog, 2026-12-06): the sample catalog's cards, each card's buttons on screen
-  { name: "Settings → Add-ons & Skins", view: "settings", demo: true, mini: true, patch: { settingsPage: "catalog" }, ready: `document.querySelectorAll(".cat-grid .cat-name").length >= 2`,
-    ipad: [{ kind: "onScreen", sel: ".cat-grid .cat-name", what: "a card's name" }, { kind: "onScreen", sel: ".cat-card-foot > :is(.btn, .icon-btn)", what: "a card's buttons" }, { kind: "onScreen", sel: ".cat-head .seg", what: "the page's filter" }, { kind: "onScreen", sel: ".cat-head .cat-search", what: "the page's search" }],
-    desktop: [] },
+  // the Market (the catalog, 2026-12-06): the sample catalog's cards, each card's buttons on screen
+  { name: "Market", view: "market", demo: true, mini: true, ready: `document.querySelectorAll(".cat-grid .cat-name").length >= 2`,
+    ipad: [{ kind: "onScreen", sel: ".cat-grid .cat-name", what: "a card's name" }, { kind: "onScreen", sel: ".cat-card-foot > :is(.btn, .icon-btn)", what: "a card's buttons" }, { kind: "onScreen", sel: ".cat-head .seg", what: "the page's filter" }, { kind: "onScreen", sel: ".cat-head .cat-search", what: "the page's search" }, { kind: "onScreen", sel: ".cat-head .page-actions button", what: "the page's buttons" }],
+    desktop: [{ kind: "oneRow", sel: ".cat-head .page-head-row", what: "the Market's name, tabs, search and buttons" }] },
   { name: "Settings → Sidebar", view: "settings", demo: true, patch: { settingsPage: "sidebar" }, ready: `document.querySelectorAll(".set-nav-cols .set-nav-row").length >= 6`,
     ipad: [{ kind: "onScreen", sel: ".set-nav-cols .set-nav-row", what: "a sidebar row" }, { kind: "onScreen", sel: ".set-nav-cols .set-nav-row .row-acts button", what: "a row's buttons" }],
     desktop: [{ kind: "oneRow", sel: ".set-nav-cols", what: "Top group beside Bottom group" }] },
@@ -1118,7 +1118,7 @@ async function problemsOn(p: View, size: { width: number; height: number; side: 
     if (p.slow) await page.init(`{ const real = window.fetch; window.fetch = (...a) => String(a[0]?.url ?? a[0]).includes(${JSON.stringify(p.slow)}) ? new Promise((r) => setTimeout(r, 4000)).then(() => real(...a)) : real(...a); }`);
     await page.goto(`${box.base}${p.path ?? `/?view=${p.view}`}${p.demo ? "&demo" : ""}`);
     await page.waitFor(`document.querySelector(".titlebar") && document.querySelector(".center .page, .center .studio, .center .pg-home, .center .pg-page") && (${p.ready})`, `${p.name} loaded (${size.width}×${size.height})`, 30_000);
-    if (size.side !== null) { // (a phone has no side panel beside the page)
+    if (size.side !== null && p.view !== "market") { // (a phone has no side panel beside the page, and the Market has none anywhere)
       // (Crew's is its own chat list, there on its Chats tab only; the title bar's button is for both)
       const button = `document.querySelector('.titlebar button[title*="side panel"]')`, crew = p.view === "agents";
       const shows = crew ? `(document.querySelector(".crew-split") ? !!document.querySelector(".crew-list") : ${button}.getAttribute("aria-pressed") === "true")` : `!document.querySelector(".main").classList.contains("side-hidden")`;
@@ -1250,15 +1250,15 @@ test("Command with the side panel closed: Fleet beside Next Video where both fit
   assert.deepEqual(all, []);
 });
 
-for (const [width, touch, tall] of [[390, true, 44], [640, false, 40]] as const) test(`Settings → Add-ons & Skins at ${width}px with a ${touch ? "finger" : "mouse"}: card buttons are ${tall} tall`, { skip: SKIP }, async () => {
+for (const [width, touch, tall] of [[390, true, 44], [640, false, 40]] as const) test(`Market at ${width}px with a ${touch ? "finger" : "mouse"}: card buttons are ${tall} tall`, { skip: SKIP }, async () => {
   const page: Page = await chrome!.newPage({ width, height: 844 }, { mobile: touch });
   try {
     if (touch) await page.touchOnly();
     else assert.ok(await page.eval('innerWidth === 640 && matchMedia("(pointer: fine)").matches'), "a narrow mouse window");
     await page.cookie({ name: "bwos", value: TOKEN, url: box.base });
-    await page.init(`try { const k = "bwos.layout.v1", v = JSON.parse(localStorage.getItem(k) || "{}") || {}; v.demo = true; v.settingsPage = "catalog"; v.tabs = []; delete v.active; localStorage.setItem(k, JSON.stringify(v)); } catch {}`);
-    await page.goto(`${box.base}/?view=settings&demo`);
-    await page.waitFor(`document.querySelectorAll(".cat-grid .cat-name").length >= 2 && document.querySelector(".cat-card-foot > .btn")`, "Add-ons & Skins", 30_000);
+    await page.init(`try { const k = "bwos.layout.v1", v = JSON.parse(localStorage.getItem(k) || "{}") || {}; v.demo = true; v.tabs = []; delete v.active; localStorage.setItem(k, JSON.stringify(v)); } catch {}`);
+    await page.goto(`${box.base}/?view=market&demo`);
+    await page.waitFor(`document.querySelectorAll(".cat-grid .cat-name").length >= 2 && document.querySelector(".cat-card-foot > .btn")`, "the Market", 30_000);
     await page.settle();
     const heights = await page.eval<number[]>(`[...document.querySelectorAll(".cat-card-foot > :is(.btn, .icon-btn)")].filter((b) => b.getClientRects().length).map((b) => Math.round(b.getBoundingClientRect().height))`);
     assert.ok(heights.length > 0, "a card's buttons are on the page");

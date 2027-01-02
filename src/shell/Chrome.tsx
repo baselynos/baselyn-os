@@ -6,7 +6,7 @@ import { LOOK } from "../lib/layout";
 import {
   Aperture, ArrowLeft, BookOpenText, Bot, Brain, Clapperboard, FolderTree, Landmark, LayoutDashboard, Sun, Moon, Library, Search, Settings2, SquareTerminal, X,
   FileText, User, Globe, Receipt, PanelLeft, KeyRound, Ellipsis, NotebookPen, FilePenLine, GraduationCap, Music, CalendarHeart, CircleHelp, type LucideIcon,
-  Handshake, MessagesSquare,
+  Handshake, MessagesSquare, Shapes, Store,
 } from "lucide-react";
 import { familyOf, holds, itemFor, moveFamily, noteView, opens, type NavItem } from "../lib/nav-groups";
 import { needsNow, useSchool } from "../lib/school-data";
@@ -38,7 +38,7 @@ const ADDON_LIVE = ADDON_UIS.flatMap((u) => (u.Live ? [u.Live] : [])); // what a
 
 const CORE_VIEW_ICON: Record<CoreViewId, LucideIcon> = {
   command: LayoutDashboard, calendar: TodayIcon, projects: ProjectsIcon, jot: NotebookPen, memory: Brain, agents: Bot, content: Clapperboard,
-  studio: Aperture, library: Library, files: FolderTree, office: FilePenLine, finance: Landmark, browser: Globe, vault: KeyRound, settings: Settings2, school: GraduationCap, pages: BookOpenText, music: Music, family: CalendarHeart, help: CircleHelp, messages: MessagesSquare,
+  studio: Aperture, library: Library, artifacts: Shapes, files: FolderTree, office: FilePenLine, finance: Landmark, browser: Globe, vault: KeyRound, settings: Settings2, school: GraduationCap, pages: BookOpenText, music: Music, family: CalendarHeart, help: CircleHelp, messages: MessagesSquare, market: Store,
 };
 // an add-on's views and tabs bring their own icons (addons/ui.ts)
 export const VIEW_ICON = { ...CORE_VIEW_ICON, ...Object.fromEntries(ADDON_UIS.flatMap((u) => Object.entries(u.views ?? {}).map(([id, v]) => [id, v.Icon]))) } as Record<ViewId, LucideIcon>;
@@ -113,8 +113,9 @@ export function TitleBar() {
           </a>
         )}
         <div style={{ display: "flex", gap: 2 }}>
-          <IconButton label="Side panel" title={`${s.sideOpen ? "Hide" : "Show"} side panel (⌘B)`} pressed={s.sideOpen} onClick={() => d({ type: "side", open: !s.sideOpen })}
-            icon={<PanelLeft size={15} />} />
+          {/* (the Market has no side panel: App.tsx `wide`) */}
+          {s.view !== "market" && <IconButton label="Side panel" title={`${s.sideOpen ? "Hide" : "Show"} side panel (⌘B)`} pressed={s.sideOpen} onClick={() => d({ type: "side", open: !s.sideOpen })}
+            icon={<PanelLeft size={15} />} />}
         </div>
         {has("demo") && s.demo && <button className={`demo-toggle ${s.demo ? "on" : ""}`} aria-pressed={s.demo} onClick={() => d({ type: "demo" })}
           title={s.demo ? "Demo mode is on: everything on screen is sample data, and nothing you do is saved. Click to turn it off." : "Demo mode swaps in sample data for recording and screenshots"}>

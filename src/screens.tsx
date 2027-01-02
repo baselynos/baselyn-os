@@ -11,9 +11,9 @@ import { Beside, piece, preload, Waiting } from "./lib/pieces";
 const from = {
   command: () => import("./views/command"), calendar: () => import("./views/calendar"), projects: () => import("./views/projects"), jot: () => import("./views/jot"),
   memory: () => import("./views/memory"), agents: () => import("./views/agents"), content: () => import("./views/content"), studio: () => import("./views/studio"),
-  library: () => import("./views/library"), files: () => import("./views/files"), office: () => import("./office/home"), finance: () => import("./views/finance"),
+  library: () => import("./views/library"), artifacts: () => import("./artifacts/view"), files: () => import("./views/files"), office: () => import("./office/home"), finance: () => import("./views/finance"),
   browser: () => import("./views/browser"), vault: () => import("./views/vault"), settings: () => import("./views/settings"), school: () => import("./views/school"),
-  pages: () => import("./views/pages"), music: () => import("./views/music"), family: () => import("./views/family"), help: () => import("./views/help"), messages: () => import("./views/messages"),
+  pages: () => import("./views/pages"), music: () => import("./views/music"), family: () => import("./views/family"), help: () => import("./views/help"), messages: () => import("./views/messages"), market: () => import("./views/settings-catalog"),
 };
 type Panels = { Main: ComponentType; Side: ComponentType };
 const CORE: Record<CoreViewId, Panels> = {
@@ -26,6 +26,7 @@ const CORE: Record<CoreViewId, Panels> = {
   content: { Main: piece(() => from.content().then((m) => m.ContentMain)), Side: piece(() => from.content().then((m) => m.ContentSide)) },
   studio: { Main: piece(() => from.studio().then((m) => m.StudioMain)), Side: piece(() => from.studio().then((m) => m.StudioSide)) },
   library: { Main: piece(() => from.library().then((m) => m.LibraryMain)), Side: piece(() => from.library().then((m) => m.LibrarySide)) },
+  artifacts: { Main: piece(() => from.artifacts().then((m) => m.ArtifactsMain)), Side: piece(() => from.artifacts().then((m) => m.ArtifactsSide)) },
   files: { Main: piece(() => from.files().then((m) => m.FilesMain)), Side: piece(() => from.files().then((m) => m.FilesSide)) },
   office: { Main: piece(() => from.office().then((m) => m.OfficeMain)), Side: piece(() => from.office().then((m) => m.OfficeSide)) },
   finance: { Main: piece(() => from.finance().then((m) => m.FinanceMain)), Side: piece(() => from.finance().then((m) => m.FinanceSide)) },
@@ -38,6 +39,7 @@ const CORE: Record<CoreViewId, Panels> = {
   family: { Main: piece(() => from.family().then((m) => m.FamilyMain)), Side: piece(() => from.family().then((m) => m.FamilySide)) },
   help: { Main: piece(() => from.help().then((m) => m.HelpMain)), Side: piece(() => from.help().then((m) => m.HelpSide)) },
   messages: { Main: piece(() => from.messages().then((m) => m.MessagesMain)), Side: piece(() => from.messages().then((m) => m.MessagesSide)) },
+  market: { Main: piece(() => from.market().then((m) => m.MarketMain)), Side: () => null }, // (no panel: it takes the whole width, App.tsx `wide`)
 };
 // the add-ons' screens (addons/ui.ts; none on main), by view id and by tab kind
 const ADDON_VIEWS: Record<string, Panels & { flush?: boolean }> = Object.assign({}, ...ADDON_UIS.map((u) => u.views ?? {}));

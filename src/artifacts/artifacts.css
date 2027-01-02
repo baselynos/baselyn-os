@@ -1,0 +1,27 @@
+/* Artifacts (view.tsx): the shelf's covers, and one of them opened. The page inside is its own; what's
+   here is only the frame round it. */
+.art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 26%, 230px), 1fr)); gap: var(--s-5) var(--box-gap); }
+.art-card { min-width: 0; display: grid; align-content: start; gap: 3px; padding: 0; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; border-radius: var(--radius-md); }
+.art-card:focus-visible { outline: 2px solid var(--signal); outline-offset: 4px; }
+.art-cover { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; margin-bottom: var(--s-2); border: var(--border-w) solid var(--line); border-radius: var(--radius-md); background: var(--art); color: var(--on-scrim); }
+.art-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 0.25s ease-out; }
+.art-cover > svg { width: 30%; height: auto; }
+.art-card:hover .art-cover { border-color: var(--line-2); }
+.art-card:hover .art-cover > img { scale: 1.03; }
+/* a cover with no picture: a colour for what it is */
+.k-game { --art: #b4532f; } .k-world { --art: #2b7a78; } .k-demo { --art: #4a5aa8; } .k-wireframe { --art: #5d6b63; } .k-page { --art: #8a4f7d; }
+.art-name { display: flex; align-items: center; gap: var(--s-1); font: 600 15px/1.3 var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.art-name > svg { flex: none; color: var(--text-3); }
+.art-line { font: 400 13px/1.4 var(--ui); color: var(--text-3); }
+.art-gone { margin: 0 0 var(--s-4); font: 400 14px/1.45 var(--ui); color: var(--text-2); }
+
+.art-play { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.art-box { position: relative; flex: 1; min-height: 0; background: var(--bg-1); }
+.art-box > iframe { display: block; width: 100%; height: 100%; border: 0; }
+.art-box.full { position: fixed; inset: 0; z-index: var(--z-menu); }
+.art-box > .art-leave { position: absolute; top: max(var(--s-3), env(safe-area-inset-top)); right: max(var(--s-3), env(safe-area-inset-right)); background: var(--float-ground); border: var(--border-w) solid var(--line-2); opacity: 0.55; }
+.art-box > .art-leave:hover, .art-box > .art-leave:focus-visible { opacity: 1; }
+.art-box > .art-late { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-5); text-align: center; font: 400 15px/1.45 var(--ui); color: var(--text-2); background: var(--bg-1); }
+.art-version { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; min-height: 56px; }
+.art-version:hover { background: var(--bg-3); }
+@media (prefers-reduced-motion: reduce) { .art-cover > img { transition: none; } .art-card:hover .art-cover > img { scale: none; } }

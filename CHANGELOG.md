@@ -2,9 +2,34 @@
 
 Plain-English notes for each OS Core update. Newest releases appear first.
 
+## 2027-01-02 — The Market
+- **Market** has its own button in the bar on the left, right above Settings. It's where skins, add-ons and setups are now, laid out like a store: real pictures, a shelf for each kind, and a page for each thing that says what it can do, what it can't, and how it's kept safe. It was Add-ons & Skins, inside Settings. Old links still open it.
+- **On your phone**: Market is in the OS tab, under **More**. You can look through everything there and put a skin on. Setups and add-ons are installed at the computer, where you see every piece first.
+- Something a person sent in says **Sent in by** with their name. What Bruce Works made says **By Bruce Works**.
+- A skin another person sent in can only be colors, corners and lettering. Your OS reads it itself before it's put on, and refuses it if there's anything more in it. As before, every file has to match the list exactly, or it isn't installed.
+- Don't want it? Turn **Market** off in Settings → Areas → Features, and your OS stops asking for the list.
+
 ## 2027-01-01 — An Open Window Tells You to Refresh
 - Leave a window open while your OS updates and it keeps the old screens. Now it says so: a **Refresh to update** icon shows at the top, on your computer and your phone's browser. One click and you have the new version, on the same page. Up to date, there's no icon.
 - It's for everyone who signs in, not just you. Nothing refreshes by itself, and words you typed but didn't send are copied first.
+
+## 2027-01-02 — App Links Turns Itself On
+- Go online for **Messages** and **App Links** comes on with it, once your phone has Baselyn Build 67 or newer. Go back to Local and it goes off again. Nothing to find in Settings.
+- **Message Privacy** says so before you choose. Links start at baselynos.app, which isn't sent whose OS they're for or what they open.
+- Online already? Nothing changes by itself. Open **Message Privacy** and save it once: that's your yes to App Links too.
+- **Local** now says what it does for somebody who was online before: chats stop and search hides you, and your account stays in the mailbox until you delete it.
+- Setting up a new OS where Messages is always on keeps the choice you made for it. It was dropped before.
+- Your own choice still wins. Turn App Links on or off in **Settings → Features** and it stays that way, online or not.
+- Ask your agent "is this private?" and it can look up what goes through baselynos.app on your OS right now, and what the site is and isn't sent.
+- App Links works on an OS with no web address of its own, too.
+
+## 2027-01-01 — Artifacts: Ask for a Game, a Demo or a Look, and Play It
+- **Artifacts** is a new shelf under **Files**, on every OS. Ask any of your agents for a small game, a 3D world, a demo or a few looks to pick from. It lands there and opens full screen, on the computer and in the phone app.
+- What you do in one is kept: scores, ticks, picks. Start on the phone and go on at the computer. Your agents can read what you picked.
+- Want it different? Say so in the chat. It comes back as a new version, and the ones before stay under **Older Versions**.
+- Every page runs in a closed box. It can't reach your OS, your files, or your camera and microphone.
+- On an iPhone or iPad it needs a Baselyn app from December 31 or later. On Android the shelf shows, and the pages play on your computer for now.
+- It's on from the start. To turn it off: **Settings → Features**.
 
 ## 2027-01-01 — A Link You Tap on Your Phone Opens in the App
 - Tap a link to your OS on your phone and land in the browser? There's now an **Open in Baselyn** button, on the sign-in page too. One tap and you're on the same thing in the app: a chat, an approval, a project.

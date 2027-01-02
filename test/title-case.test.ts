@@ -80,9 +80,9 @@ const SUB_TABS: [file: string, list: string][] = [
 ];
 // Not a tab list: a Seg's choices are what a person picks, sentence case like a button's words (12-14: "Make one").
 const SEG_CHOICES: [file: string, list: string][] = [["src/office/pdf/sign.tsx", "CERT_SOURCES"]];
-// Left as they are on purpose: the OS points people at these two by name in dozens of sentences and server messages
-// ("Sign in again in Settings → Sign-ins"), so they change together or not at all.
-const KEEP = new Set(["Sign-ins", "Add-ons & Skins"]);
+// Left as they are on purpose: the OS points people at this one by name in dozens of sentences and server messages
+// ("Sign in again in Settings → Sign-ins"), so it changes everywhere or not at all.
+const KEEP = new Set(["Sign-ins"]);
 
 test("a Seg's choices read as sentence case: Make one, not Make One", () => {
   for (const [file, list] of SEG_CHOICES) {

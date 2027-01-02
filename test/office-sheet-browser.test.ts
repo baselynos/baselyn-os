@@ -208,7 +208,7 @@ test("Excel's shortcuts: Ctrl+Space and Shift+Space, Ctrl+PgDn and PgUp, the fil
   // Ctrl+; puts today's date in, as typed
   await clickCell("D1");
   await key(";", { ctrl: true, code: "Semicolon" });
-  const now = new Date(), date = `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`;
+  const date = await on().eval<string>("(() => { const d = new Date(); return [d.getMonth() + 1, d.getDate(), d.getFullYear()].join('/'); })()"); // today where the screen is: a test machine's Chrome can keep another time zone than Node
   await on().waitValue(`document.querySelector(".sh-editor")?.value ?? null`, date, "today's date typed in");
   await key("Escape");
   // Ctrl+− on whole rows: row 1 goes

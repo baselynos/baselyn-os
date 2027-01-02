@@ -21,7 +21,7 @@ export type SpaceDef = {
 const CORE_SPACES: SpaceDef[] = [
   {
     id: "work", name: "Work", color: "var(--signal)",
-    views: ["command", "projects", "agents", "messages", "content", "studio", "library", "files", "office", "finance", "jot", "memory", "pages", "music", "browser", "vault", "help", "settings"],
+    views: ["command", "projects", "agents", "messages", "content", "studio", "library", "files", "office", "finance", "jot", "memory", "pages", "music", "browser", "vault", "help", "market", "settings"],
     home: ["command"], hint: "work, leads, clients, projects, content",
   },
   {

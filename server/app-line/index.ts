@@ -13,6 +13,7 @@ import * as people from "../people.ts";
 import { ContentError } from "../content-files.ts";
 import { onNotify } from "../notify.ts";
 import * as features from "../features.ts";
+import * as online from "../online.ts";
 import * as chatMarks from "../chat-marks.ts";
 import * as financeLock from "../finance-lock.ts";
 import * as speech from "../speech.ts";
@@ -80,7 +81,7 @@ export function exportFile(ref: string, signal: AbortSignal) {
   return files.export(ref, signal);
 }
 
-export const phones: PhoneDirectory = config.appLine.configured ? lineDirectory() : {
+const directory: PhoneDirectory = config.appLine.configured ? lineDirectory() : {
   snapshot: () => localDevelopment ? { devices: homeDevices.list(), waiting: homeDevices.waiting(), mode: "local", connected: true }
     : { devices: homeDevices.list(), waiting: [], mode: "unconfigured", connected: false },
   approve: homeDevices.approve,
@@ -91,6 +92,16 @@ export const phones: PhoneDirectory = config.appLine.configured ? lineDirectory(
   remove: (id) => {
     homeDevices.remove(id);
     events.emit("removed", id, { t: "ev", e: "removed", p: { say: removedNotice } } satisfies Ev<"removed">);
+  },
+};
+export const phones: PhoneDirectory = {
+  ...directory,
+  remove: async (id) => { await directory.remove(id); online.phoneGone(id); },
+  // A phone removed while this OS was away from the line: the next list of what's paired tells.
+  async snapshot() {
+    const known = online.knownPhones(), snap = await directory.snapshot();
+    if (snap.connected) for (const id of known) if (!snap.devices.some((d) => d.id === id)) online.phoneGone(id);
+    return snap;
   },
 };
 
@@ -254,6 +265,8 @@ async function boot(p: Methods["boot"]["p"], session: Session): Promise<Boot> {
   liveCalls.left(session.device);
   session.platform = p.platform;
   session.booted = true;
+  // (the line boots for a phone that's away, to file what it sent before: that says nothing of what its app can do)
+  if (p.app !== "line") online.phoneSays(session.device, p.platform, session.features);
   session.aiRev = undefined;
   const onlineAi = session.features.has("online-ai") ? await aiFor(session) : undefined;
   if (onlineAi) {

@@ -40,9 +40,11 @@ export const isStock = (i: Pick<Instance, "stock">) => i.stock === true;
 //   group        the heading it sits under
 //   default      on or off when neither the config nor a saved choice says
 //   needs        the area it lives inside: off whenever that one is off
+//   agents       one or two sentences every agent reads when it connects, while this is on: when to use it, and what not to do
+//                instead
 //   locked       can never be changed from the UI (installers can also lock switches per host with config featuresLocked)
 export type FeatureGroup = "Work" | "Crew" | "Make" | "System";
-type Def = { id: string; label: string; description: string; group: FeatureGroup; default: boolean; needs?: string; locked?: boolean };
+type Def = { id: string; label: string; description: string; group: FeatureGroup; default: boolean; needs?: string; locked?: boolean; agents?: string };
 const REGISTRY = [
   // Calendar: everything the OS has a date for, in a month or a list, with a tick of its own (server/calendar-dates.ts)
   { id: "calendar", label: "Calendar", description: "Everything with a date in one place: reminders, tasks, ship dates and school work.", group: "Work", default: false },
@@ -89,16 +91,19 @@ const REGISTRY = [
   { id: "songs", label: "Songs", description: "Original songs made on your own GPU (ACE-Step): describe one, or give the style and lyrics.", group: "Make", default: true, needs: "studio" },
   { id: "video", label: "Video", description: "Short clips from a prompt: free on your own GPU (ComfyUI), or paid per second through Higgsfield, with the price before you make it.", group: "Make", default: true, needs: "studio" },
   { id: "library", label: "Library", description: "Every image, video, audio file and document in one place.", group: "Make", default: true },
+  { id: "artifacts", label: "Artifacts", description: "Small games, 3D worlds, demos and wireframes your crew makes for you. They open full screen here and in the phone app.", group: "Make", default: true,
+    agents: "Anything the owner should play, try or pick from (a small game, a 3D world, a demo, a wireframe, a one-page tool) goes on the Artifacts shelf with artifacts.make, never as a loose HTML file: there it opens full screen in the app and keeps scores and answers. Read `how` in artifacts.list first. A change to one is artifacts.update with the same id." },
   { id: "files", label: "Files", description: "Browse and edit the workspaces on this machine.", group: "System", default: true },
   { id: "web", label: "Web", description: "The sites directory and the streamed browser.", group: "System", default: true },
   { id: "vault", label: "Vault", description: "Hand an agent a key or a private file without it touching chat.", group: "System", default: true },
   { id: "terminal", label: "Terminal", description: "Real shells on this machine, in the bottom panel.", group: "System", default: true },
   { id: "spotify", label: "Spotify Bar", description: "What's playing, in the title bar.", group: "System", default: true },
+  { id: "market", label: "Market", description: "Skins, add-ons and setups to get for this OS, each one checked before it goes in. Off, this OS never asks for the list.", group: "System", default: true },
   { id: "review", label: "Overnight Review", description: "Each morning on Command: what failed, what's waiting on you, what's stale or unused, with a link to each and a note to hand an agent. Changes nothing.", group: "System", default: true },
   { id: "notifications", label: "Notifications", description: "The bell, banners and push to your devices.", group: "System", default: true },
   { id: "spaces", label: "Spaces", description: "Work, Family and School: the title-bar picker opens one space at a time, with only its tabs and projects.", group: "System", default: true },
   { id: "appLine", label: "Phones", description: "Connect the Baselyn app to this OS and manage connected phones.", group: "System", default: false },
-  { id: "appLinks", label: "App Links", description: "Links your agents send open in the Baselyn app when you tap them on your phone, in any app. On a computer they go on to this OS.", group: "System", default: false, needs: "appLine" },
+  { id: "appLinks", label: "App Links", description: "Links your agents send open in the Baselyn app when you tap them on your phone, in any app. Comes on by itself when you go online for Messages.", group: "System", default: false, needs: "appLine" },
   { id: "desktopLine", label: "Desktop Browser for Agents", description: "Let approved agents use their own tabs in the owner's desktop browser.", group: "System", default: false, locked: true },
   { id: "demo", label: "Demo Mode", description: "The DEMO switch: sample data for recordings and screenshots.", group: "System", default: true },
 ] as const satisfies readonly Def[];
@@ -106,7 +111,7 @@ const REGISTRY = [
 // the add-ons' switch ids, as literal types (none on main: its add-on list is empty)
 type AddonFeatureKey = (typeof ADDON_DEFS)[number] extends infer A ? (A extends { features?: readonly { id: infer F }[] } ? F & string : never) : never;
 export type FeatureKey = (typeof REGISTRY)[number]["id"] | AddonFeatureKey;
-export type FeatureDef = { id: FeatureKey; label: string; description: string; group: FeatureGroup; default: boolean; needs?: FeatureKey; locked?: boolean; says?: string };
+export type FeatureDef = { id: FeatureKey; label: string; description: string; group: FeatureGroup; default: boolean; needs?: FeatureKey; locked?: boolean; says?: string; agents?: string };
 const DEFS: readonly AddonDef[] = ADDON_DEFS;
 /** Every switch: the core's, with each add-on's placed after the core switch it names. */
 export const FEATURE_REGISTRY: readonly FeatureDef[] = placeAfter<FeatureDef>(
@@ -202,6 +207,7 @@ const ROUTES: [RegExp, FeatureKey][] = [
   [/^\/os\/api\/approvals(\/|$)/, "approvals"],
   [/^\/os\/api\/(usage|spend|codex-usage|agent\/usage)(\/|$)/, "usage"],
   [/^\/os\/api\/recap(\/|$)/, "recap"],
+  [/^\/os\/api\/catalog(\/(?!studio\/)|$)/, "market"], // the Market; Skin Studio makes its own and stays with Look
   [/^\/os\/api\/rooms(\/|$)/, "rooms"],
   [/^\/os\/api\/voice\/realtime(\/|$)/, "crew"],
   [/^\/os\/api\/connectors(\/|$)/, "crew"], // Settings → Connect an AI (server/connectors.ts): under Crew, never Rooms, since connecting one is what can bring Rooms
@@ -263,7 +269,8 @@ export function featureOff(pathname: string, f: Features): FeatureKey | null {
 /** GET / PUT /os/api/features: what Settings → Features shows. `settings` is each switch as set; `features` is what's
  *  really on (a child is off while its parent is); `locked` can't be changed here; `absent` isn't on this host at all
  *  (no song service, a single agent) and isn't shown. */
-export type FeaturesState = { features: Features; settings: Features; defaults: Features; locked: FeatureKey[]; absent: FeatureKey[]; registry: readonly FeatureDef[] };
+/** byItself: the switches nobody has set, which the OS turns on and off as things change (App Links: server/online.ts). */
+export type FeaturesState = { features: Features; settings: Features; byItself?: FeatureKey[]; defaults: Features; locked: FeatureKey[]; absent: FeatureKey[]; registry: readonly FeatureDef[] };
 
 // What a skin hands the UI (the server validates skin.json and fills this in; null = the built-in Field Manual look).
 export type SkinInfo = {

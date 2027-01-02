@@ -59,6 +59,8 @@ const CONNECT_HINTS: Partial<Record<FeatureKey, string>> = {
   notifications: "Use Notifications for web push alerts and banners.",
   review: "Use Overnight Review (review.get) for morning health summaries.",
   spaces: "Use Spaces to scope tabs and projects by Work, Family or School.",
+  messages: "Messages is the owner's own, between them and other owners: agents have no inbox here. Before you say what's private or what going online means, read `online` in health and the doc `online` (docs.get).",
+  appLinks: "Hand the owner the `link` an action gives you, exactly as it is, and never type an OS address by hand: the OS picks the kind that opens where they are. It comes on by itself when the owner goes online for Messages. What baselynos.app is and isn't sent of a link: `online` in health, and the doc `online`.",
   appLine: "Use Phones for pairing and syncing with the mobile companion app.",
   desktopLine: "Use Desktop Browser for Agents (browser.*) for owner-approved desktop browser tabs.",
 };
@@ -141,7 +143,7 @@ export function report(actions: readonly Action[], areaAllowed?: (id: FeatureKey
       actions: byArea.get(f.id) ?? [],
     };
     if (status === "absent" && ABSENT_WHY[f.id]) entry.reason = ABSENT_WHY[f.id];
-    const hint = f.id === "projects" ? projectsHint(status === "on") : CONNECT_HINTS[f.id];
+    const hint = f.id === "projects" ? projectsHint(status === "on") : CONNECT_HINTS[f.id] ?? f.agents;
     if (hint) entry.connect = hint;
     return entry;
   });
@@ -201,7 +203,7 @@ export function report(actions: readonly Action[], areaAllowed?: (id: FeatureKey
           useExisting: "Call the listed `actions` via bwos-mcp or the `bwos` CLI. Areas marked `off` are already built and can be switched on in Settings -> Features without writing code.",
           connectProject: "Standalone apps and client projects connect to the OS through Projects (projects.handoff, projects.tasks.*, projects.links.*, projects.decisions.*, checks.push, projects.ping to tell the owner or people on a project something now), Sites (sites.add), and Library (library.*).",
           buildAddon: "New OS-native features or blocks belong in `addons/<id>/` with an `addon.json` manifest (see addons/README.md) rather than editing core files, so core updates continue to merge cleanly.",
-          customizeLook: "Custom themes, branding, icons, or UI looks belong in a Skin (docs/SKINS.md) installed via Settings -> Add-ons & Skins or a host skin folder so the OS stays updatable.",
+          customizeLook: "Custom themes, branding, icons, or UI looks belong in a Skin (docs/SKINS.md) installed via Settings -> Market or a host skin folder so the OS stays updatable.",
         },
   };
 }
@@ -219,7 +221,14 @@ export function promptBrief(actions: readonly Action[], areaAllowed?: (id: Featu
   if (scoped) {
     return `Scoped AI connection. Active permitted areas: ${byGroup || "none"}. Use only the listed actions.`;
   }
-  return `Active built-in areas: ${byGroup}. Before building a new tool, dashboard, portal, document/invoice flow, media pipeline, or UI that might overlap the OS, call bwos_capabilities first to check what already exists and how to connect (MCP/CLI, Projects, addons/<id>/, or skins so core updates stay clean). Call bwos_health for live OS status (failing schedules and background jobs, the phone line, connected projects and the bridge's share address), and bwos_docs_list / bwos_docs_get for version-matched docs on this OS's architecture, add-ons, skins and the project bridge (start with "overview").${updateConflictBrief()}`;
+  return `Active built-in areas: ${byGroup}. Before building a new tool, dashboard, portal, document/invoice flow, media pipeline, or UI that might overlap the OS, call bwos_capabilities first to check what already exists and how to connect (MCP/CLI, Projects, addons/<id>/, or skins so core updates stay clean). Call bwos_health for live OS status (failing schedules and background jobs, the phone line, connected projects and the bridge's share address), and bwos_docs_list / bwos_docs_get for version-matched docs on this OS's architecture, add-ons, skins and the project bridge (start with "overview"). Messages to other owners, and links that open in the phone app, can go through baselynos.app: before you tell the owner whether something is private, or help them go online, read "online" in bwos_health and the doc "online".${crewLines(r).map((l) => ` ${l}`).join("")}${updateConflictBrief()}`;
+}
+
+/** What an area that's on wants every agent to know from the start (its switch's `agents` line, src/lib/instance-defs.ts
+ *  and src/lib/addon.ts): an area's name alone doesn't change how an agent already does a thing. */
+export function crewLines(r: CapabilitiesReport): string[] {
+  const on = new Set(r.areas.filter((a) => a.status === "on").map((a) => a.id));
+  return FEATURE_REGISTRY.flatMap((f) => (f.agents && on.has(f.id) ? [f.agents] : []));
 }
 
 /** The Update Conflict Radar's line, read from data/update-conflict.json only (no git, no network), so every MCP

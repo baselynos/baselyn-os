@@ -102,6 +102,7 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
   const { handle, mode, presence, lastSeen } = form;
   const changed = form.displayName !== name || form.offlineSearch !== network.offlineSearch || picture !== undefined || mode !== network.mode || handle !== network.handle || presence !== network.presence || lastSeen !== network.lastSeen;
   const save = async () => {
+    const saysLinks = !local && !!network.appLinks; // (the words are in this form, so this save is the owner's yes to them)
     setBusy(true); setError(""); setCodeError(""); setSaved(false);
     try {
       const changedCover = network.safety && cover !== !!network.coverOffensive;
@@ -109,8 +110,9 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
         await put("/os/api/messages/settings", { receipts, ...(changedCover && { coverOffensive: cover }) });
         savedPrivacy({ receipts });
       }
-      if (network.hidePending || changed) {
+      if (network.hidePending || changed || (saysLinks && !network.appLinks!.said)) {
         const kept = await put<Network>("/os/api/messages/network", { handle: local ? network.handle : handle, previousHandle: network.handle, displayName: form.displayName, offlineSearch: form.offlineSearch, mode, presence: !local && presence, lastSeen: !local && lastSeen,
+          ...(saysLinks && { appLinks: network.appLinks!.for }),
           ...(picture !== undefined && { photo: picture }), ...(joinCode?.trim() && { joinCode }) });
         savedPrivacy({ network: kept });
         setJoinCode(undefined);
@@ -134,7 +136,7 @@ function PrivacyForm({ network, name, saved, setSaved, onClose }: { network: Net
       <Button kind="primary" disabled={locked || !form.displayName.trim() || (!local && !fits)} onClick={() => void save()}>Save privacy settings</Button>
     </>}>
     <div className="msg-stack">
-      <MessageAudience value={form.mode} name={form.displayName.trim() || name} handle={form.handle} photo={photo} disabled={locked}
+      <MessageAudience value={form.mode} appLinks={network.appLinks} account={!!network.handle} name={form.displayName.trim() || name} handle={form.handle} photo={photo} disabled={locked}
         avatar={<Avatar p={{ name: form.displayName || name, photo, handle: form.handle }} big />}
         onChange={mode => set({ ...form, mode, offlineSearch: mode === "public" })}
         editor={network.photos && <>

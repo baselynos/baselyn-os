@@ -145,6 +145,10 @@ export type PageDef = {
    *  the page runs. The handler checks `act.row` against real data, does the one thing, and says what happened. */
   actions?: Record<string, (ctx: PageCtx, act: PageAct) => Done | void | Promise<Done | void>>;
   page: (ctx: PageCtx) => PageContent | Promise<PageContent>;
+  /** What one of the app's own screens asks while it's open, by `PageAct.id`: answered with `data` alone. No button on a
+   *  page offers it, so the kit can't check it against one, and nothing is drawn again: the handler checks all of it (the
+   *  path, `act.text`, `act.files`). Only from an app that says it has that screen (`can`). */
+  calls?: Record<string, { can: PageCan; run: (ctx: PageCtx, act: PageAct) => unknown }>;
   /** Remember which destination the phone actually opened before it starts a resumable upload. */
   opened?: (ctx: PageCtx, page: PageDoc) => void;
   /** A form's Confirm (`PageAct.fields`), by the form's `act` (the part before any "~"): only from an app that says
@@ -387,6 +391,16 @@ export function makePages(defs: readonly PageDef[], files: Pick<LineFiles, "down
       }
       let scanRef: Receipt["scan"] = null;
       try {
+        const asks = input.act && def.calls && Object.hasOwn(def.calls, input.act.id) ? def.calls[input.act.id] : null;
+        if (asks) {
+          const { id: _id, text: _text, files: _files, ...rest } = input.act!;
+          if (!ctx.can(asks.can) || Object.keys(rest).length) fail("failed", "That button is out of date. Open this page again.");
+          const data = mapStrings(await asks.run(ctx, input.act!), clean);
+          signal.throwIfAborted();
+          gate();
+          const bytes = seal({ v: 1, title: name, blocks: [], data });
+          return { transfer: files.download(device, () => { gate(); return bytes; }, bytes.length) };
+        }
         let done: Done = {};
         if (input.act?.fields !== undefined) {
           if (input.act.files) fail("failed", STALE);

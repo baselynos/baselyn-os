@@ -1,23 +1,27 @@
-// Settings → Add-ons & Skins: browse the zero-hosting catalog: Templates (setup recipes: a look, add-ons and switches put
-// together, looked over piece by piece and installed with one confirm), Skins (switched live, no restart), and Add-ons
-// (with explicit code-execution consent). Add-on changes, a template's included, are checked in a separate copy first,
+// The Market (its own button in the left bar; it was Settings → Market): the zero-hosting catalog as a shop (its front, cards and pages are market.tsx): Skins (switched live,
+// no restart), Add-ons (with explicit code-execution consent) and Setups (recipes: a look, add-ons and switches put
+// together, looked over piece by piece and installed with one confirm). Add-on changes, a template's included, are checked in a separate copy first,
 // then switched in; after the restart the OS checks it started cleanly and puts everything back on its own if not.
 // Plain words only on screen: never a commit, checksum, file path or error code (the pins ride along in requests).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, CheckCircle2, Download, Layers, Package, Palette, RefreshCw, ShieldAlert, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Layers, ListFilter, RefreshCw, ShieldAlert, Undo2 } from "lucide-react";
 import { api, del, post } from "../lib/api";
 import { ago } from "../lib/format";
 import { plainError } from "../lib/plain-error";
 import { toast, useStore } from "../lib/store";
+import { ADDON, addonName, madeBy, pieceDoes, SETUP, SKIN, worthNaming } from "../lib/market-words";
 import { focusables, templateCardAction, trapTab } from "../lib/template-card";
+import { StudioButton } from "../studio/Studio";
 import "./settings-catalog.css";
 import { confirmBox, Dialog } from "../components/Dialog";
-import { Button, IconButton, Loading, Menu, Seg } from "../components/ui";
+import { Button, IconButton, Loading, Menu, PageHead, Sec, Seg } from "../components/ui";
 import type { MenuItem } from "../components/ContextMenu";
-import { Row, RowGroup, RowTitle } from "./settings-row";
+import { KIND, Stage, WareCard, WarePage, type Ware, type WareKind } from "./market";
+import { Row, RowGroup } from "./settings-row";
 import { FormError } from "./form-error";
 
 type CatalogSkinItem = {
+  preview?: string;
   id: string;
   name: string;
   description: string;
@@ -136,20 +140,19 @@ type CatalogPayload = {
   addons: CatalogAddonItem[];
   /** setup recipes (an older server leaves them out) */
   templates?: CatalogTemplateItem[];
+  /** the shop's words and pictures, and what's picked for its front (an older server or catalog leaves it out) */
+  shop?: { items: Record<string, { line: string; about: string; can: string[]; icon: string; pictures: Ware["pictures"]; cover?: Ware["cover"]; wide?: Ware["wide"]; price?: number; added?: string }>; picks: string[]; send: string };
   canInstallAddons: boolean;
   whyNoAddons: string | null;
   lastAddonChange?: AddonChange | null;
 };
 
-type FilterTab = "all" | "templates" | "installed" | "skins" | "addons";
-
+type FilterTab = "latest" | "browse" | "installed";
 const TABS: { id: FilterTab; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "templates", label: "Setups" },
-  { id: "installed", label: "Installed" },
-  { id: "skins", label: "Skins" },
-  { id: "addons", label: "Add-ons" },
+  { id: "latest", label: "Latest" }, { id: "browse", label: "Browse" }, { id: "installed", label: "Yours" },
 ];
+const SHELF: Record<WareKind, string> = { setup: "Setups", skin: "Skins", addon: "Add-ons" };
+const kinds = Object.keys(SHELF) as WareKind[];
 
 const BUILTIN_SWATCHES = ["#0f1114", "#15181c", "#e8e4da", "#feb019"];
 const LIVE_SWATCHES = ["var(--bg-4)", "var(--bg-2)", "var(--text)", "var(--signal)"]; // the look in use draws itself
@@ -179,45 +182,23 @@ function pieceStatusLabel(status: TemplatePlanPiece["status"]): { text: string; 
 /** How long a finished add-on change stays on screen. */
 const CHANGE_SHOWN_MS = 24 * 60 * 60 * 1000;
 
-/** An add-on that only has its id ("comment-desk") reads as a name ("Comment Desk"). */
-const addonName = (a: CatalogAddonItem) => (a.name === a.id ? a.id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : a.name);
-
-/** What a skin looks like, small: its own colours as a page, a panel, words and an accent. */
-function SkinCover({ colors }: { colors: string[] }) {
-  const [ground, panel = ground, ink = panel, accent = ink] = colors;
-  return (
-    <div className="cat-cover" aria-hidden="true" style={{ background: ground }}>
-      <div className="cat-cover-box" style={{ background: panel }}>
-        <span className="cat-cover-dot" style={{ background: accent }} />
-        <span className="cat-cover-line" style={{ background: ink }} />
-        <span className="cat-cover-line short" style={{ background: ink }} />
-      </div>
-    </div>
-  );
-}
-/** One skin: its picture, its name, and one thing to do with it. */
-function SkinCard({ name, by, words, colors, active, problem, children }: { name: string; by: ReactNode; words?: string; colors: string[]; active: boolean; problem?: string | null; children?: ReactNode }) {
-  return (
-    <div className={`cat-card ${active ? "active" : ""}`}>
-      <SkinCover colors={active ? LIVE_SWATCHES : colors.length ? colors : BUILTIN_SWATCHES} />
-      <div className="cat-card-foot">
-        <div className="cat-text"><div className="cat-name">{name}</div>{words && <div className="help">{words}</div>}<div className="cat-sub">{by}</div></div>
-        {active && <span className="cat-on"><Check size={14} aria-hidden /> In use</span>}
-        {children}
-      </div>
-      {problem && <div className="cat-problem">{problem}</div>}
-    </div>
-  );
-}
-
-export function CatalogSettings({ studio }: { studio?: ReactNode }) {
+/** The page with its name on it, before the list is here or when it can't be had. */
+const Bare = ({ children }: { children: ReactNode }) => <div className="page mk-view"><PageHead title="Market" />{children}</div>;
+export function MarketMain() {
   const { d } = useStore();
   const [data, setData] = useState<CatalogPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<FilterTab>("all");
+  const [tab, setTab] = useState<FilterTab>("latest");
+  const [pick, setPick] = useState("");
+  const [kind, setKind] = useState("");
+  const [price, setPrice] = useState("");
+  const [sort, setSort] = useState("picked");
   const [query, setQuery] = useState("");
+  const [sifting, setSifting] = useState(false); // on a phone the pickers wait behind Filter; everywhere else they're on the page
+  const [open, setOpen] = useState<string | null>(null); // the thing whose own page is up
+  const back = useRef<string | null>(null); // the card it was opened from: it gets the focus again
   const [busyId, setBusyId] = useState<string | null>(null);
   const [consentAddon, setConsentAddon] = useState<CatalogAddonItem | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
@@ -237,10 +218,10 @@ export function CatalogSettings({ studio }: { studio?: ReactNode }) {
         ? await post<CatalogPayload>("/os/api/catalog/refresh", {})
         : await api<CatalogPayload>("/os/api/catalog");
       setData(next);
-      if (refresh && !next.offline) toast(d, "Catalog refreshed");
+      if (refresh && !next.offline) toast(d, "The Market is up to date");
       if (refresh && next.error) toast(d, next.error, true);
     } catch (e: any) {
-      setError(plainError(e, "Could not load the catalog. Try again in a moment."));
+      setError(plainError(e, "The Market could not be opened. Try again in a moment."));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -465,56 +446,141 @@ export function CatalogSettings({ studio }: { studio?: ReactNode }) {
     }
   };
 
-  const q = query.trim().toLowerCase();
-  const matches = useCallback((parts: (string | undefined)[]) => {
-    if (!q) return true;
-    return parts.filter(Boolean).join(" ").toLowerCase().includes(q);
-  }, [q]);
+  // back from a thing's page: its card is where you were
+  useEffect(() => {
+    if (open || !back.current) return;
+    const card = document.querySelector(back.current);
+    back.current = null;
+    card?.scrollIntoView({ block: "center" });
+    card?.querySelector<HTMLElement>("button.mk-open, .mk-do .btn")?.focus({ preventScroll: true });
+  }, [open]);
+  const see = (key: string, from: string) => { back.current = from; setOpen(key); };
+  const browse = (filter = "") => {
+    setTab("browse"); setKind(filter); setPrice(""); setQuery("");
+    document.querySelector(".cat-head")?.scrollIntoView({ block: "start" });
+  };
 
-  const shownTemplates = useMemo(() => {
-    if (!data || (tab !== "all" && tab !== "templates")) return [];
-    return (data.templates ?? []).filter((t) => matches([t.name, t.description, t.author, ...t.tags, ...(t.plan?.pieces ?? t.recipe ?? []).map((p) => p.name)]));
-  }, [data, tab, matches]);
-
-  const shownSkins = useMemo(() => {
-    if (!data) return [];
-    return data.skins.filter((s) => {
-      if (tab === "addons" || tab === "templates") return false;
-      if (tab === "installed" && !s.installed) return false;
-      return matches([s.id, s.name, s.description, s.author, ...s.tags]);
-    });
-  }, [data, tab, matches]);
-
-  const shownAddons = useMemo(() => {
-    if (!data) return [];
-    return data.addons.filter((a) => {
-      if (tab === "skins" || tab === "templates") return false;
-      if (tab === "installed" && !a.installed) return false;
-      return matches([a.id, a.name, a.description, a.author, a.category, ...a.tags]);
-    });
-  }, [data, tab, matches]);
-
-  const showSkins = tab !== "addons" && tab !== "templates";
-  const showAddons = tab !== "skins" && tab !== "templates";
-  const showBuiltin = showSkins && matches(["field manual", "built-in", "default", "dark", "amber"]);
-  const showHostSkin = !!data?.hostSkin && showSkins && matches(["host", data.hostSkin.name, "config"]);
-
-  if (loading && !data) return <Loading label="Loading the catalog…" />;
-  if (error && !data) return <div className="banner alert">{error}</div>;
-  if (!data) return null;
+  if (loading && !data) return <Bare><Loading label="Opening the Market…" /></Bare>;
+  if (!data) return <Bare>{error && <div className="banner alert" role="alert"><span className="grow">{error}</span><Button onClick={() => void load(false)}>Try again</Button></div>}</Bare>;
 
   const locked = !!busyId || restarting;
   const lastChange = data.lastAddonChange && (data.lastAddonChange.state === "checking" || Date.now() - Date.parse(data.lastAddonChange.at) < CHANGE_SHOWN_MS) ? data.lastAddonChange : null;
+  const said = (key: string) => data.shop?.items[key];
+
+  const size = (main: boolean) => (main ? ({ kind: "primary" } as const) : ({ size: "sm" } as const));
+  // ── what's on the shelves: each thing with its words, its pictures and the one thing to do with it ──
+  const SKIN_FACTS = { can: SKIN.can, cant: SKIN.cant, has: [] };
+  const builtin: Ware = {
+    ...SKIN_FACTS, key: "skin:builtin", kind: "skin", name: "Field Manual", line: "The dark and light look your OS came with.", about: "", by: "Built In", colors: data.activeSkin === null ? LIVE_SWATCHES : BUILTIN_SWATCHES, pictures: [], checked: [], active: data.activeSkin === null, page: false,
+    act: () => data.activeSkin !== null && <Button size="sm" disabled={locked} onClick={() => void activateSkin(null)}>{busyId === "activate:builtin" ? "Switching…" : "Use"}</Button>,
+  };
+  const host: Ware | null = data.hostSkin && {
+    ...SKIN_FACTS, key: "skin:host", kind: "skin", name: data.hostSkin.name, line: "Set in this OS's server settings.", about: "", by: "This OS's own look", colors: data.activeSkin === "host" ? LIVE_SWATCHES : [data.hostSkin.themeColor.dark || "#15181c", data.hostSkin.themeColor.light || "#f4efea"], pictures: [], checked: [], active: data.activeSkin === "host", page: false,
+    says: data.hostSkin.valid ? null : data.hostSkin.problem ?? "This skin can't be switched on.", bad: true,
+    act: () => data.activeSkin !== "host" && <Button size="sm" disabled={!data.hostSkin?.valid || locked} onClick={() => void activateSkin("host")}>{busyId === "activate:host" ? "Switching…" : "Use"}</Button>,
+  };
+  const skinWare = (item: CatalogSkinItem): Ware => {
+    const busy = busyId === `skin:${item.id}` || busyId === `activate:${item.id}`, off = busy || restarting, words = said(`skin:${item.id}`);
+    const more: MenuItem[] = [
+      ...(!item.installed && !words?.price ? [{ label: "Install without switching", onClick: () => void installSkin(item, false) }] : []),
+      ...(!words?.price && item.installed && item.updateAvailable && item.removable && !item.active ? [{ label: "Use", onClick: () => void activateSkin(item.id) }] : []),
+      ...(item.active ? [{ label: "Go back to Field Manual", onClick: () => void activateSkin(null) }] : []),
+      ...(item.installed && item.removable ? [{ label: "Remove skin", danger: true, onClick: () => void removeSkin(item) }] : []),
+    ];
+    return {
+      ...SKIN_FACTS, key: `skin:${item.id}`, kind: "skin", name: item.name, line: words?.line || item.description, about: words?.about || words?.line || item.description, by: item.updateAvailable ? "Update available" : madeBy(item),
+      colors: item.active && !words?.pictures.length ? LIVE_SWATCHES : item.swatches.length ? item.swatches : BUILTIN_SWATCHES, pictures: words?.pictures ?? [], active: item.active,
+      preview: item.preview,
+      checked: item.inCatalog ? SKIN.shelved : SKIN.yours,
+      act: (main, also) => <>
+        {!words?.price && item.installed && item.updateAvailable && item.removable ? <Button {...size(main)} disabled={off} onClick={() => void installSkin(item, false)}>Update</Button>
+          : !item.installed ? !words?.price && <Button {...size(main)} disabled={off} onClick={() => void installSkin(item, true)}>{busy ? "Installing…" : "Get and Use"}</Button>
+          : !item.active && <Button {...size(main)} disabled={off} onClick={() => void activateSkin(item.id)}>{busy ? "Switching…" : "Use"}</Button>}
+        {also}
+        {more.length > 0 && <Menu label={`More for ${item.name}`} items={more} disabled={off} />}
+      </>,
+    };
+  };
+  const addonWare = (item: CatalogAddonItem): Ware => {
+    const busy = busyId === `addon:${item.id}`, off = busy || restarting, words = said(`addon:${item.id}`), name = addonName(item);
+    return {
+      key: `addon:${item.id}`, kind: "addon", name, line: words?.line || (item.category === "Branch" ? "" : item.description), about: words?.about || item.description, by: item.updateAvailable ? "Update available" : madeBy(item), colors: [], pictures: words?.pictures ?? [], icon: words?.icon, has: [],
+      can: words?.can.length ? words.can : item.permissions.length ? item.permissions : [item.description || "Adds to what your OS can do"], cant: [],
+      checked: ADDON.checked,
+      says: item.problem || (open === `addon:${item.id}` && !data.canInstallAddons && !words?.price ? data.whyNoAddons : null), bad: !!item.problem, page: item.inCatalog,
+      act: (main, also) => !item.installed ? !words?.price && <><Button {...size(main)} disabled={!data.canInstallAddons || off} title={data.canInstallAddons ? undefined : data.whyNoAddons ?? undefined} onClick={() => askAddon(item)}>Install</Button>{also}</> : <>
+        {!words?.price && item.updateAvailable && data.canInstallAddons && <Button {...size(main)} disabled={off} onClick={() => askAddon(item)}>Update</Button>}
+        {!item.removable && <span className="dim">Included</span>}
+        {item.removable && data.canInstallAddons && <Button size={main ? "md" : "sm"} kind="ghost" disabled={off} onClick={() => void removeAddon(item)}>{busy ? "Removing…" : "Remove"}</Button>}
+        {also}
+      </>,
+    };
+  };
+  const setupWare = (tpl: CatalogTemplateItem): Ware => {
+    const busy = busyId === `plan:${tpl.id}` || busyId === `template:${tpl.id}`, action = templateCardAction(tpl), words = said(`setup:${tpl.id}`);
+    const pieces: { kind: TemplatePlanPiece["kind"]; name: string; status?: TemplatePlanPiece["status"] }[] = worthNaming(tpl.plan?.pieces ?? tpl.recipe ?? []);
+    const look = data.skins.find((s) => s.name === pieces.find((p) => p.kind === "skin")?.name);
+    return {
+      key: `setup:${tpl.id}`, kind: "setup", name: tpl.name, line: words?.line || tpl.description, about: words?.about || tpl.description, by: madeBy(tpl), colors: look?.swatches ?? [], pictures: words?.pictures ?? [],
+      has: pieces.map((x) => (x.status === "unavailable" ? `${x.name} · Not Here` : x.name)), says: words?.price ? null : action.note || null,
+      can: pieces.map(pieceDoes), cant: SETUP.cant,
+      checked: SETUP.checked,
+      act: (main, also) => !words?.price && <><Button {...size(main)} disabled={!action.opens || busy || locked} onClick={(e) => void openTemplateReview(tpl, e.currentTarget)}>{busyId === `plan:${tpl.id}` ? "Opening…" : action.label}</Button>{also}</>,
+    };
+  };
+
+  const yours = tab === "installed", latest = tab === "latest" && !query;
+  const dress = (w: Ware, tags: string[]) => {
+    const item = said(w.key);
+    return { ...w, tags, price: item?.price ?? 0, added: item?.added ?? "", mine: yours, cover: item?.cover, wide: item?.wide };
+  };
+  const every = [
+    ...data.skins.map((s) => ({ ...dress(skinWare(s), s.tags), here: yours ? s.installed : s.inCatalog })),
+    ...data.addons.filter((a) => a.inCatalog).map((a) => ({ ...dress(addonWare(a), [a.category, ...a.tags]), here: !yours || a.installed })),
+    ...(data.templates ?? []).map((t) => ({ ...dress(setupWare(t), t.tags), here: !yours })),
+    ...[builtin, host].flatMap((w) => w ? { ...dress(w, ["default"]), here: yours } : []),
+  ];
+  const all = every.filter((w) => w.here);
+  const shown = open && every.find((w) => w.key === open); // (its page stays up when it's taken off this OS from there)
+  const newest = all.toReversed().sort((a, b) => b.added.localeCompare(a.added));
+  const sold = all.some((w) => w.price); // nothing with a price: nothing to ask about prices
+  const picks = (data.shop?.picks ?? []).flatMap((key) => all.find((w) => w.key === key) ?? []);
+  const front = latest && (all.length >= 3 || picks.length > 0);
+  const sifts = !front && (!yours || all.length > 3), picked = [kind, sold && price, sort !== "picked"].filter(Boolean).length;
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const matches = (w: Ware, tags: string[] = []) => {
+    const text = [w.name, KIND[w.kind], w.line, w.about, w.by, ...w.has, ...tags].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  };
+  const wall = (sort === "new" ? newest : all).filter((w) => (!kind || kind === w.kind) && (!sold || !price || (price === "paid") === !!w.price) && matches(w, w.tags));
+  if (sort === "name") wall.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "price") wall.sort((a, b) => a.price - b.price);
+  if (sort === "picked") {
+    const order = new Map(picks.map((w, i) => [w.key, i]));
+    wall.sort((a, b) => (order.get(a.key) ?? picks.length) - (order.get(b.key) ?? picks.length));
+  }
+  const included = yours && (!kind || kind === "addon") && price !== "paid" ? data.addons.filter((a) => !a.inCatalog).map(addonWare).filter((w) => matches(w)) : [];
+  const grid = (list: Ware[], id: string) => <div className="cat-grid" data-shelf={id}>{list.map((w) =>
+    <WareCard key={w.key} ware={w} onOpen={(key) => see(key, `[data-shelf="${id}"] [data-ware="${key}"]`)} />)}</div>;
+  const fresh = newest.slice(0, 10);
+  const shelf = (label: string, list: Ware[], filter = "") => list.length >= 3 && (
+    <section className="mk-shelf" key={label}>
+      <Sec label={label} right={<Button kind="ghost" onClick={() => browse(filter)}>View All</Button>} />
+      {grid(list.slice(0, 10), label)}
+    </section>
+  );
   return (
-    <div className="set-stack">
-      <div className="cat-head">
-        <Seg label="Show" value={tab} options={TABS} onChange={setTab} />
-        <span className="grow" />
-        <input className="input cat-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter" aria-label="Filter setups, skins and add-ons" />
-        <IconButton label="Refresh the catalog" title={data.fetchedAt ? `Refresh the catalog · updated ${ago(data.fetchedAt)}` : "Refresh the catalog"} disabled={refreshing || restarting}
-          onClick={() => void load(true)} icon={<RefreshCw size={16} className={refreshing ? "upd-spin" : undefined} />} />
-        {studio}
-      </div>
+    <div className="page mk-view"><div className="set-stack mk">
+      {/* one line: the page's name, where you are in it, then what you can do from anywhere in it */}
+      {!shown && <div className={front ? "cat-head front" : "cat-head"}><PageHead title="Market"
+        chips={<Seg label="Show" value={tab} options={TABS} onChange={(next) => { setTab(next); setQuery(""); setKind(""); setPrice(""); }} />}
+        actions={<>
+          <input className="input cat-search" type="search" value={query} onChange={(e) => { setQuery(e.target.value); if (tab === "latest") setTab("browse"); }} placeholder="Search Market" aria-label="Search the Market" />
+          {sifts && <Button className="cat-sift" aria-expanded={sifting} onClick={() => setSifting(!sifting)} icon={<ListFilter size={16} />}>Filter{picked ? ` · ${picked}` : ""}</Button>}
+          <IconButton className="cat-again" label="Refresh the Market" title={data.fetchedAt ? `Refresh the Market · updated ${ago(data.fetchedAt)}` : "Refresh the Market"} disabled={refreshing || restarting}
+            onClick={() => void load(true)} icon={<RefreshCw size={16} className={refreshing ? "upd-spin" : undefined} />} />
+          <StudioButton />
+        </>} /></div>}
 
       {restarting && <div className="banner" role="status"><RefreshCw size={16} className="upd-spin" /><span className="grow">Restarting your OS with the change. This page comes back on its own, then shows whether it started cleanly.</span></div>}
       {data.error && <div className="banner"><AlertTriangle size={16} /><span className="grow">{data.error}{data.offline ? " Showing the saved copy." : ""}</span></div>}
@@ -524,67 +590,32 @@ export function CatalogSettings({ studio }: { studio?: ReactNode }) {
         {lastChange.state !== "checking" && <span className="dim">{ago(lastChange.at)}</span>}
       </div>}
 
-      {showSkins && <section className="set-box">
-        <div className="set-box-head"><RowTitle help="Change the look right away. No restart.">Skins</RowTitle></div>
-        <div className="cat-grid">
-          {showBuiltin && <SkinCard name="Field Manual" by="Built in" words="The built-in dark and light workspace look." colors={BUILTIN_SWATCHES} active={data.activeSkin === null}>
-            {data.activeSkin !== null && <Button size="sm" disabled={locked} onClick={() => void activateSkin(null)}>{busyId === "activate:builtin" ? "Switching…" : "Use"}</Button>}
-          </SkinCard>}
-          {showHostSkin && data.hostSkin && <SkinCard name={data.hostSkin.name} by="This OS's own look" words="Set in this OS's server settings." colors={[data.hostSkin.themeColor.dark || "#15181c", data.hostSkin.themeColor.light || "#f4efea"]}
-            active={data.activeSkin === "host"} problem={data.hostSkin.valid ? null : data.hostSkin.problem ?? "This skin can't be switched on."}>
-            {data.activeSkin !== "host" && <Button size="sm" disabled={!data.hostSkin.valid || locked} onClick={() => void activateSkin("host")}>{busyId === "activate:host" ? "Switching…" : "Use"}</Button>}
-          </SkinCard>}
-          {shownSkins.map((item) => {
-            const busy = busyId === `skin:${item.id}` || busyId === `activate:${item.id}`;
-            const more: MenuItem[] = [
-              ...(!item.installed ? [{ label: "Install without switching", onClick: () => void installSkin(item, false) }] : []),
-              ...(item.installed && item.updateAvailable && item.removable && !item.active ? [{ label: "Use", onClick: () => void activateSkin(item.id) }] : []),
-              ...(item.active ? [{ label: "Go back to Field Manual", onClick: () => void activateSkin(null) }] : []),
-              ...(item.installed && item.removable ? [{ label: "Remove skin", danger: true, onClick: () => void removeSkin(item) }] : []),
-            ];
-            return (
-              <SkinCard key={item.id} name={item.name} by={item.updateAvailable ? "Update available" : item.author || (item.official ? "Official" : "Yours")} words={item.description || undefined} colors={item.swatches} active={item.active}>
-                {item.installed && item.updateAvailable && item.removable ? <Button size="sm" disabled={busy || restarting} onClick={() => void installSkin(item, false)}>Update</Button>
-                  : !item.installed ? <Button size="sm" disabled={busy || restarting} onClick={() => void installSkin(item, true)}>{busy ? "Installing…" : "Get and use"}</Button>
-                  : !item.active && <Button size="sm" disabled={busy || restarting} onClick={() => void activateSkin(item.id)}>{busy ? "Switching…" : "Use"}</Button>}
-                {more.length > 0 && <Menu label={`More for ${item.name}`} items={more} disabled={busy || restarting} />}
-              </SkinCard>
-            );
-          })}
-        </div>
-      </section>}
-
-      {showAddons && <RowGroup title="Add-ons" help="Extra features. Each one is checked in a separate copy before it's switched in.">
-        {!data.canInstallAddons && data.whyNoAddons && <Row label="Installing add-ons" state={data.whyNoAddons}><span className="dim">Off</span></Row>}
-        {!shownAddons.length && <div className="set-row"><div className="set-hint">{tab === "installed" ? "No add-ons installed yet." : "No matching add-ons."}</div></div>}
-        {shownAddons.map((item) => {
-          const busy = busyId === `addon:${item.id}`, ask = () => askAddon(item);
-          return (
-            <Row key={item.id} label={addonName(item)} state={item.problem || (item.category === "Branch" ? undefined : item.description) || undefined}
-              hint={[item.author && `By ${item.author}.`, item.permissions.length && `Can use: ${item.permissions.join(", ")}.`].filter(Boolean).join(" ") || undefined}>
-              {!item.installed ? <Button disabled={!data.canInstallAddons || busy || restarting} onClick={ask}>Install</Button> : <>
-                {item.updateAvailable && data.canInstallAddons && <Button disabled={busy || restarting} onClick={ask}>Update</Button>}
-                {!item.removable && <span className="dim">Included</span>}
-                {item.removable && data.canInstallAddons && <Button kind="ghost" disabled={busy || restarting} onClick={() => void removeAddon(item)}>{busy ? "Removing…" : "Remove"}</Button>}
-              </>}
-            </Row>
-          );
-        })}
-      </RowGroup>}
-
-      {(tab === "all" || tab === "templates") && <RowGroup title="Setups" help="A look, add-ons and areas put together. You see every piece before anything is installed.">
-        {!shownTemplates.length && <div className="set-row"><div className="set-hint">No matching setups right now.</div></div>}
-        {shownTemplates.map((tpl) => {
-          const busy = busyId === `plan:${tpl.id}` || busyId === `template:${tpl.id}`, action = templateCardAction(tpl);
-          const pieces: { kind: TemplatePlanPiece["kind"]; name: string; status?: TemplatePlanPiece["status"] }[] = tpl.plan?.pieces ?? tpl.recipe ?? [];
-          return (
-            <Row key={tpl.id} label={tpl.name} state={action.note || tpl.description || "A ready-made setup"}
-              hint={<>By {tpl.author}. {pieces.map((x) => `${pieceKindLabel(x.kind)}: ${x.name}${x.status === "unavailable" ? " (not available here)" : ""}`).join(". ")}</>}>
-              <Button disabled={!action.opens || busy || locked} onClick={(e) => void openTemplateReview(tpl, e.currentTarget)}>{busyId === `plan:${tpl.id}` ? "Opening…" : action.label}</Button>
-            </Row>
-          );
-        })}
-      </RowGroup>}
+      {shown ? <WarePage ware={shown} shelf={front ? "Market" : yours ? "Market / Yours" : "Market / Browse"} onBack={() => setOpen(null)} /> : <>
+        {front ? <>
+          <Stage picks={picks} at={pick} choose={setPick} onOpen={(key) => see(key, ".mk-stage")} />
+          {shelf("New", fresh)}
+          {/* (a shelf with nothing on it that New hasn't shown already would only say it twice) */}
+          {kinds.map((k) => all.some((w) => w.kind === k && !fresh.includes(w)) && shelf(SHELF[k], all.filter((w) => w.kind === k), k))}
+        </> : <>
+          {sifts && <div className={sifting ? "mk-filters open" : "mk-filters"}>
+            <select className="select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">Everything</option>{kinds.map((k) => <option key={k} value={k}>{SHELF[k]}</option>)}
+            </select>
+            {sold && <select className="select" aria-label="Price" value={price} onChange={(e) => setPrice(e.target.value)}>
+              <option value="">Any Price</option><option value="free">Free</option><option value="paid">Paid</option>
+            </select>}
+            <select className="select" aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="picked">Picked First</option><option value="new">Newest</option><option value="name">Name</option>{sold && <option value="price">Price</option>}
+            </select>
+          </div>}
+          {grid(wall, "wall")}
+          {!wall.length && !included.length && <div className="empty-line">Nothing here matches.</div>}
+        </>}
+        {all.some((w) => w.kind === "addon") && !data.canInstallAddons && data.whyNoAddons && <div className="banner"><span className="grow">{data.whyNoAddons}</span></div>}
+        {included.length > 0 && <RowGroup title="Came With This OS">{included.map((w) => <Row key={w.key} label={w.name} state={w.says || w.line || undefined}>{w.act(false)}</Row>)}</RowGroup>}
+        {data.shop?.send && !yours && !query && <RowGroup><Row label="Made Something Good?" state="Send in a skin or a setup. We check it, a person looks at it, and then it goes on the shelf with your name on it.">
+          <a className="btn" href={data.shop.send} target="_blank" rel="noreferrer">Send Yours<ExternalLink size={14} aria-hidden /></a></Row></RowGroup>}
+      </>}
 
       {consentAddon && (
         <Dialog title={`Install ${consentAddon.name}?`} icon={<ShieldAlert size={18} />} className="cat-modal" busy={!!busyId}
@@ -667,6 +698,6 @@ export function CatalogSettings({ studio }: { studio?: ReactNode }) {
           </div>
         </Dialog>
       )}
-    </div>
+    </div></div>
   );
 }

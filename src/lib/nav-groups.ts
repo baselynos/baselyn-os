@@ -13,7 +13,7 @@ const CORE_GROUPS: { id: NavGroupId; label: string; views: string[] }[] = [
   { id: "command", label: "Command", views: ["command", "calendar"] },
   { id: "projects", label: "Projects", views: ["projects"] },
   { id: "content", label: "Content", views: ["content", "studio"] },
-  { id: "files", label: "Files", views: ["files", "library", "office"] },
+  { id: "files", label: "Files", views: ["files", "library", "office", "artifacts"] },
   { id: "notes", label: "Notes", views: ["jot", "memory", "pages"] },
   { id: "sales", label: "Sales", views: [] },
   { id: "vault", label: "Vault", views: ["vault"] },

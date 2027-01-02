@@ -39,6 +39,9 @@ export type Network = {
   lineHost?: true;
   /** The line is invite only, and the last save had no code that works: ask for one. */
   needsCode?: true;
+  /** Going online can bring App Links with it (server/online.ts). A screen that shows the words sends `for` (the mailbox)
+   *  back as `appLinks` with its save, and that's the owner's yes. `said`: they said it already. Absent: it doesn't come. */
+  appLinks?: { for: string; said: boolean };
   editable?: boolean; displayName?: string; offlineSearch?: boolean; hidePending?: boolean;
   photos?: boolean; photo?: string;
   handle: string; mode: "local" | "private" | "public"; presence: boolean; lastSeen: boolean; connected: boolean;

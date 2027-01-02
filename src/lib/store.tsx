@@ -12,7 +12,7 @@ import { PREFS_KEY, VOICE_DEFAULTS, type VoicePrefs } from "./speech-text";
 import { readAmount } from "./device/spoken";
 import { placeInto, type AddonClient } from "./addon";
 import { ADDON_CLIENTS } from "../../addons/client";
-import { inApp } from "./app-link";
+import { CORE_LINKS, inApp } from "./app-link";
 import { navBar } from "./nav-groups";
 import { isPhone } from "./viewport";
 import { projectLinkOf } from "./connected-projects";
@@ -30,12 +30,12 @@ const ADDON_TAB_KINDS = CLIENTS.flatMap((c) => c.tabKinds ?? []).map((k) => k.ki
 
 export type ViewId = AddonViewId | CoreViewId;
 /** The views every OS's code has (an add-on's are on top of these). */
-export type CoreViewId = "command" | "calendar" | "projects" | "jot" | "memory" | "agents" | "content" | "studio" | "library" | "files" | "office" | "finance" | "browser" | "vault" | "settings" | "school" | "pages" | "music" | "family" | "help" | "messages";
+export type CoreViewId = "command" | "calendar" | "projects" | "jot" | "memory" | "agents" | "content" | "studio" | "library" | "artifacts" | "files" | "office" | "finance" | "browser" | "vault" | "settings" | "school" | "pages" | "music" | "family" | "help" | "messages" | "market";
 // What the Crew view shows: the roster grid, a chat, AI usage, a room, Search, Schedules, Approvals, or an add-on's page.
 export type CrewMode = AddonCrewMode | "roster" | "chat" | "usage" | "recap" | "room" | "channel" | "search" | "schedules" | "approvals" | "skills" | "saved" | "updates" | "agents";
 // A switched-off area (Settings → Features, lib/instance.ts) isn't anywhere: no view, no tab, no Crew page, no deep
 // link. The switches can change while the page is open, so these are asked each time, never kept.
-const VIEW_FEATURE: Partial<Record<ViewId, FeatureKey>> = { calendar: "calendar", projects: "projects", jot: "jot", memory: "memory", agents: "crew", content: "content", studio: "studio", library: "library", files: "files", office: "office", finance: "finance", browser: "web", vault: "vault", school: "school", pages: "pages", music: "music", family: "family", messages: "messages" };
+const VIEW_FEATURE: Partial<Record<ViewId, FeatureKey>> = { calendar: "calendar", projects: "projects", jot: "jot", memory: "memory", agents: "crew", content: "content", studio: "studio", library: "library", artifacts: "artifacts", files: "files", office: "office", finance: "finance", browser: "web", vault: "vault", school: "school", pages: "pages", music: "music", family: "family", messages: "messages", market: "market" };
 const CREW_FEATURE: Partial<Record<CrewMode, FeatureKey>> = { usage: "usage", recap: "recap", room: "rooms", channel: "channels", search: "crewSearch", schedules: "schedules", approvals: "approvals", skills: "skills", saved: "content", updates: "channels" };
 const TAB_FEATURE: Partial<Record<TabKind, FeatureKey>> = { agent: "crew", project: "content", file: "files", invoice: "finance", igpost: "content", bwproject: "projects", office: "office", page: "pages" };
 // an add-on's views and tab kinds need the switches it names (addons/client.ts)
@@ -45,8 +45,8 @@ Object.assign(TAB_FEATURE, Object.fromEntries(CLIENTS.flatMap((c) => c.tabKinds 
 const STUDIO_FEATURE: Record<string, FeatureKey> = { tools: "imageTools", voice: "voice", motion: "motion", bay: "motion", songs: "songs", video: "video" };
 // a viewer (a team space's view-only sign-in) gets only the views built to be read without changing anything
 const VIEWER_VIEWS = new Set<ViewId>([...ADDON_VIEWS.filter((v) => v.viewer).map((v) => v.id as ViewId)]);
-// Calendar and Messages are owner-only (their routes answer the owner only)
-export const viewOn = (id: ViewId) => ((id !== "calendar" && id !== "messages") || ME.role === "owner") && (!VIEW_ONLY || VIEWER_VIEWS.has(id)) && (!VIEW_FEATURE[id] || has(VIEW_FEATURE[id]!));
+// Calendar, Messages and the Market are owner-only (their routes answer the owner only)
+export const viewOn = (id: ViewId) => ((id !== "calendar" && id !== "messages" && id !== "market") || ME.role === "owner") && (!VIEW_ONLY || VIEWER_VIEWS.has(id)) && (!VIEW_FEATURE[id] || has(VIEW_FEATURE[id]!));
 /** Where the OS opens: Command, or the first view this sign-in has (a viewer has no Command). */
 const home = (): ViewId => (viewOn("command") ? "command" : (allViews()[0]?.id ?? "command"));
 export const crewOn = (m: CrewMode) => !CREW_FEATURE[m] || has(CREW_FEATURE[m]!);
@@ -75,6 +75,7 @@ const TOP: { id: ViewId; label: string; key: string }[] = [
   { id: "content", label: "Content", key: "3" },
   { id: "studio", label: "Studio", key: "4" },
   { id: "library", label: "Library", key: "5" },
+  { id: "artifacts", label: "Artifacts", key: "" }, // what the crew makes to play with, try and pick from (src/artifacts)
   { id: "files", label: "Files", key: "6" },
   { id: "office", label: "Office", key: "" }, // documents, spreadsheets, presentations and PDFs (src/office); hidden while the Office switch is off
   { id: "finance", label: "Finance", key: "7" },
@@ -93,7 +94,7 @@ TOP.find((v) => v.id === "command")!.label = LOOK.homeLabel;
 // shown in the bottom group of the activity bar (no ⌘ number)
 // "browser" is the Web view: the self-hosted sites directory + the streamed Chrome (was Browser + Services)
 // "help" is Help: "Where do I…?" answers, click by click, with the how-to videos (views/help); on every OS, in every space
-const BOTTOM: { id: ViewId; label: string }[] = [{ id: "browser", label: "Web" }, { id: "vault", label: "Vault" }, { id: "help", label: "Help" }, { id: "settings", label: "Settings" }];
+const BOTTOM: { id: ViewId; label: string }[] = [{ id: "browser", label: "Web" }, { id: "vault", label: "Vault" }, { id: "help", label: "Help" }, { id: "market", label: "Market" }, { id: "settings", label: "Settings" }];
 placeInto(BOTTOM, addonPlaced("bottom").map(({ key: _key, ...v }) => v), (v) => v.id);
 const EVERY_VIEW = [...TOP, ...BOTTOM.map((v) => ({ ...v, key: "" }))];
 const labelOf = (id: ViewId) => EVERY_VIEW.find((v) => v.id === id)?.label ?? "";
@@ -146,7 +147,8 @@ export function navGroups(p: Prefs, space?: SpaceId | null) {
   const clean = (ids: ViewId[]) => ids.filter((id) => known.has(id) && !seen.has(id) && (seen.add(id), true));
   // Calendar goes under Command; what the layout adds (none on the standard one) goes under Files, unless it was hidden
   const withCalendar = seedAfter({ top: p.navTop, bottom: p.navBottom }, viewOn("calendar") ? ["calendar"] : [], "command");
-  const bar = seedAfter(withCalendar, (LOOK.navAfterFiles as ViewId[]).filter((id) => viewOn(id) && !p.navHidden.includes(id)), "files");
+  const withFiles = seedAfter(withCalendar, (LOOK.navAfterFiles as ViewId[]).filter((id) => viewOn(id) && !p.navHidden.includes(id)), "files");
+  const bar = seedAfter(withFiles, viewOn("market") ? ["market"] : [], "help"); // (a bar arranged before there was a Market: under Help, over Settings)
   const top = clean(bar.top), bottom = clean(bar.bottom);
   for (const v of views()) if (!seen.has(v.id)) { top.push(v.id); seen.add(v.id); }
   for (const v of bottomViews()) if (!seen.has(v.id)) { bottom.push(v.id); seen.add(v.id); }
@@ -358,7 +360,7 @@ function switchDemo(s: State, on: boolean): State {
 // bounce and the app shortcut: "?jot=remind", "?crew=chat&profile=<p>&session=<id>", "?crew=schedules&job=<source>/<id>",
 // "?studio=motion&job=<id>" (or generate / tools / voice / songs), "?view=settings&section=notifications",
 // "?project=<id>&ref=<lasting name>" (a project's page; with "&file=<path>" that file, formatted), "?connected=<id>" (a connected project's page). null: not a link.
-const ADDON_LINKS = CLIENTS.flatMap((c) => c.links ?? []);
+const ADDON_LINKS: NonNullable<AddonClient["links"]> = [...CORE_LINKS, ...CLIENTS.flatMap((c) => c.links ?? [])]; // (and the core's own of the same shape)
 const LINK_KEYS = ["jot", "crew", "profile", "session", "channel", "job", "studio", "view", "section", "school", "page", "family", "help", "project", "ref", "file", "ws", "connected", "person"];
 LINK_KEYS.push(...ADDON_LINKS.map((l) => l.key)); // an add-on's own (test/help.test.ts reads the list above as written)
 function followLink(s: State, q: URLSearchParams): State | null {
@@ -418,6 +420,8 @@ function followLink(s: State, q: URLSearchParams): State | null {
     const section = q.get("section"), person = q.get("person");
     // "?view=messages&person=<id>": that person's thread (a notice's link); "&person=new": Add a person
     if (view === "messages" && person && (person === "new" || /^[A-Za-z0-9_-]{16,64}$/.test(person))) return { ...next, messagesPerson: person };
+    // the Market was a Settings page before it had a button of its own
+    if (view === "settings" && section === "catalog" && viewOn("market")) return reducer(s, { type: "view", view: "market" });
     return view === "settings" && section ? { ...next, settingsPage: section.slice(0, 40) } : next;
   }
   return null;

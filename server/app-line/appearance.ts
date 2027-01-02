@@ -17,22 +17,7 @@ const appTokens: Record<string, string> = {
   "line": "app-hairline", "line-2": "border", "text": "text", "text-2": "text-body", "text-3": "text-muted",
   "text-4": "app-faint", "signal": "accent", "alert": "danger",
 };
-function section(css: string, selector: RegExp) {
-  const values: Record<string, string> = {};
-  for (const match of css.matchAll(selector)) {
-    for (const p of match[1].matchAll(/--([\w-]+)\s*:\s*([^;{}]+)\s*;?/g)) values[p[1]] = p[2].trim();
-  }
-  return values;
-}
-function resolveTokens(values: Record<string, string>) {
-  function value(name: string, parents: Set<string>): string {
-    if (parents.has(name)) return "";
-    const next = new Set(parents).add(name);
-    return (values[name] ?? "").replace(/var\(\s*--([\w-]+)(?:,\s*([^()]+))?\s*\)/g,
-      (_, ref: string, fallback?: string) => value(ref, next) || fallback?.trim() || "");
-  }
-  return Object.fromEntries(Object.keys(values).map((name) => [name, value(name, new Set())]));
-}
+export { lookTokens, resolveTokens } from "../skin.ts";
 function colors(values: Record<string, string>) {
   return Object.fromEntries(Object.entries(appTokens).flatMap(([css, token]) => /^#[0-9a-f]{3,8}$/i.test(values[css] ?? "") ? [[token, values[css]]] : []));
 }
@@ -43,12 +28,10 @@ export function theme(): Theme {
   if (!current) return { mode: "auto", skin: null };
   let css = "";
   if (current.css) {
-    try { css = readFileSync(join(current.dir, "skin.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""); }
+    try { css = readFileSync(join(current.dir, "skin.css"), "utf8"); }
     catch { /* The skin's remaining settings still apply. */ }
   }
-  const shared = section(css, /:root\s*\{([^{}]*)\}/g);
-  const dark = resolveTokens({ ...shared, ...section(css, /:root\[data-theme=["']?dark["']?\]\s*\{([^{}]*)\}/g) });
-  const light = resolveTokens({ ...shared, ...section(css, /:root\[data-theme=["']?light["']?\]\s*\{([^{}]*)\}/g) });
+  const { dark, light } = skin.lookTokens(css);
   const radius = current.radius.md ?? dark["radius-md"] ?? "0";
   return {
     mode: current.defaultTheme === "dark" || current.defaultTheme === "light" ? current.defaultTheme : "auto",

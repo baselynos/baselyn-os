@@ -148,6 +148,13 @@ The example skin has a dozen such rules: side rows inset from the panel edge, th
 selected state, rounded scrollbars. Class names aren't a frozen API, so keep this part small and check it after an
 update.
 
+### A skin for the Market
+
+One that somebody else gets from the Market is colors, corners and lettering, and nothing else: tokens on `:root` and
+`:root[data-theme="light"]`, each color written out (no `var()`), fonts people already have, and words that can be read in
+both looks. No rules of its own, no pictures, no sizes and no layers. The Market writes the file again from what it read,
+and an OS checks that form once more before it installs one that isn't ours (`plainSkinErrors`, `server/skin.ts`).
+
 ### Glass
 
 Browsers don't agree on bending what is *behind* an element, so a glass pane paints its own copy of the wallpaper, lined up
@@ -226,7 +233,7 @@ the example skin's `skin.json`.
 
 ## Catalog skins & security
 
-- Skins installed from **Settings → Add-ons & Skins** live in `data/skins/<id>/` with a `.catalog-meta.json` marker and switch live without restarting the server. The ids `host`, `builtin`, and `default` are reserved.
+- Skins installed from the **Market** live in `data/skins/<id>/` with a `.catalog-meta.json` marker and switch live without restarting the server. The ids `host`, `builtin`, and `default` are reserved.
 - Before a single byte is written to disk, the catalog installer verifies every file's SHA-256 and the bundle digest against the pinned 40-character commit, and rejects any outside address in CSS or SVG (`url()`, `src()`, `image-set()`, `image()`, `@import`, `@font-face`, scripts, event handlers, SMIL animation elements, external `href`/`src`). Served SVGs also carry `Content-Security-Policy: default-src 'none'; ...; sandbox`.
 - Commit pins and checksums are only as trustworthy as whoever can write to `baselynos/os-catalog@main` (or the custom HTTPS catalog you configure). Keep in mind that even without network requests, an active skin's CSS still styles the login page and app UI, so only install skins from sources you trust.
 - A catalog **template** (setup recipe, see `addons/README.md`) can bring a look with it. It names the look by the exact commit and checksum of the look's own catalog entry, the look goes through the same checks before anything is written, and a look you added by hand under the same id is never replaced.

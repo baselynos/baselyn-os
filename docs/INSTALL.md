@@ -122,7 +122,7 @@ stays what the config says and shows as locked.
 | `spotify` | The Spotify bar | |
 | `notifications` | The bell, banners and push | |
 | `appLine` | Phones: the Baselyn app, connected to this OS (**off** unless switched on) | |
-| `appLinks` | App Links: links your agents send open in the Baselyn app when tapped on a phone, in any app (**off** unless switched on; a phone needs an app that knows them, or it lands in its browser) | `appLine` |
+| `appLinks` | App Links: links your agents send open in the Baselyn app when tapped on a phone, in any app. Set to neither, it comes on **by itself** when the owner goes online for Messages through baselynos.app (Message Privacy says so) and a paired phone's app opens the links, and goes off again with Local; `true` or `false` here, or the owner's own choice in Settings, settles it ([ONLINE.md](ONLINE.md)) | `appLine` |
 | `demo` | The demo-mode switch | |
 | `review` | The overnight review on Command: each morning at `review.at` (default `"05:30"`), what's broken or wants a look | |
 

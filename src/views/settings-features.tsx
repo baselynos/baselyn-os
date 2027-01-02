@@ -25,6 +25,7 @@ const SAYS: Record<string, string> = {
   approvals: "Off: what your agents wait on you to OK can't be answered from the OS.",
   terminal: "Real shells on this machine.",
   appLine: "Lets phones you approve reach this OS.",
+  appLinks: "The links pass through baselynos.app. It isn't sent whose OS they're for or what they open.",
   desktopLine: "Lets approved agents use their own tabs in the owner's desktop browser.",
 };
 
@@ -65,7 +66,7 @@ export function FeatureSettings() {
             {defs.map((f) => {
               const set = st.settings[f.id], locked = st.locked.includes(f.id), waits = !!f.needs && !st.features[f.needs];
               const says = SAYS[f.id] ?? f.says ?? "";
-              const why = locked ? "Locked in this OS's config." : waits ? `Needs ${label(f.needs!)}${set ? ": comes back on with it" : ""}.` : "";
+              const why = locked ? "Locked in this OS's config." : waits ? `Needs ${label(f.needs!)}${set ? ": comes back on with it" : ""}.` : set && st.byItself?.includes(f.id) ? "On by itself, because you're online for Messages." : "";
               return (
                 <Row key={f.id} className={set && !waits ? undefined : "is-off"} label={f.label} hint={f.description} state={[says, why].filter(Boolean).join(" ") || undefined}>
                   <Switch label={`${f.label}: ${set ? "on" : "off"}`} checked={set} waits={waits} disabled={locked || busy !== null} title={locked ? "Managed in this OS's server settings" : set ? "Switch off" : "Switch on"} onChange={() => void flip(f, !set)} />

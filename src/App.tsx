@@ -25,7 +25,8 @@ import { endDemoFeatures, featureRev, OWNER_INBOX, setFeatures, SKIN, subscribeF
 import type { FeaturesState } from "./lib/instance-defs";
 import { api } from "./lib/api";
 import { ErrorBoundary } from "./components/error-boundary";
-import { IconButton } from "./components/ui";
+import { SkinTrial, applyTrial, type Trial } from "./lib/skin-trial";
+import { Button, IconButton } from "./components/ui";
 import { SideFrame } from "./components/SideSection";
 import { LOOK } from "./lib/layout";
 import { useFocusViews } from "./lib/focus-views";
@@ -42,6 +43,7 @@ function ProjectWindows() {
 
 function Shell() {
   const { s, d } = useStore();
+  const [trial, wear] = useState<Trial | null>(null);
   const tab = s.tabs.find((t) => t.id === s.active) ?? s.tabs[0];
   const label = allViews().find((v) => v.id === s.view)?.label ?? "";
   useFocusViews(s.view, s.sideOpen, (open) => d({ type: "side", open }));
@@ -63,9 +65,13 @@ function Shell() {
   useEffect(() => {
     const root = document.documentElement;
     const mq = matchMedia("(prefers-color-scheme: light)");
+    const mode = trial?.theme ?? s.prefs.theme;
+    let undo: (() => void) | undefined;
     const apply = () => {
-      const theme = s.prefs.theme === "system" ? (mq.matches ? "light" : "dark") : s.prefs.theme;
+      const theme = mode === "system" ? (mq.matches ? "light" : "dark") : mode;
       root.dataset.theme = theme;
+      undo?.();
+      if (trial) undo = applyTrial(trial[theme]);
       // a skin's own bar colour per theme (the phone's status bar, the installed app's title bar)
       const tc = SKIN?.themeColor?.[theme];
       if (tc) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tc);
@@ -73,10 +79,9 @@ function Shell() {
     apply();
     root.dataset.density = s.prefs.density;
     root.dataset.motion = s.prefs.motion;
-    if (s.prefs.theme !== "system") return;
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [s.prefs.theme, s.prefs.density, s.prefs.motion]);
+    if (mode === "system") mq.addEventListener("change", apply);
+    return () => { mq.removeEventListener("change", apply); undo?.(); };
+  }, [trial, s.prefs.theme, s.prefs.density, s.prefs.motion]);
 
   // Settings → Appearance → Fit more on a small iPad: on or off at once, no reload (the early script, lib/ipad-fit.ts)
   useEffect(() => { window.__bwosFit?.use(s.prefs.fitSmallIpad !== false); }, [s.prefs.fitSmallIpad]);
@@ -85,8 +90,8 @@ function Shell() {
   // any place the side panels open: a tab, a mode, a chat or room, a Settings page, a folder, a Help answer…
   const phone = usePhone();
   // Crew on a computer is its own page with its own list of chats (views/crew/): the shell draws no side panel beside it,
-  // and ⌘B hides that list instead
-  const wide = s.view === "agents" && !phone;
+  // and ⌘B hides that list instead. The Market is a shop window: the whole width, and no panel anywhere.
+  const wide = s.view === "market" || (s.view === "agents" && !phone);
   useEffect(() => {
     if (s.sideOpen && isPhone()) d({ type: "side", open: false });
   }, [s.active, s.contentMode, s.jotMode, s.studioMode, s.studioTool, s.studioDraft?.nonce, s.motionJob,
@@ -134,7 +139,7 @@ function Shell() {
       const inTerm = (e.target as HTMLElement)?.closest?.(".term, canvas");
       if (k === "k") { e.preventDefault(); d({ type: "palette", open: !s.palette }); }
       else if (k === "j" && e.shiftKey) { e.preventDefault(); d({ type: "jot", open: !s.jotOpen }); } // ⌘⇧J: jot something (⌘J stays the terminal)
-      else if (k === "b" && !inTerm) { e.preventDefault(); d({ type: "side", open: !s.sideOpen }); }
+      else if (k === "b" && !inTerm) { e.preventDefault(); if (s.view !== "market") d({ type: "side", open: !s.sideOpen }); }
       else if (k === "j") { e.preventDefault(); d({ type: "bottom", open: !s.bottomOpen }); }
       else if (/^[1-9]$/.test(k) && !inTerm && !(e.target as HTMLElement)?.closest?.("canvas")) {
         const v = navItems(s.prefs, s.space).top.find((x) => x.key === k); // ⌘N follows your sidebar order (the open space's)
@@ -163,13 +168,14 @@ function Shell() {
           {/* the notices' band: outside what the panel covers, so one that comes in while it's open is still seen and reached */}
           <NotifyStrip />
           <OpenInApp />
+          {trial && <div className="banner mk-trial" role="status"><span className="grow">Trying {trial.name} in this window</span><Button onClick={() => wear(null)}>Take It Off</Button></div>}
           {/* while the panel covers it on a phone, the page behind can't be reached by keyboard or screen reader */}
-          <div className="center-body" inert={phone && s.sideOpen ? true : undefined}>
+          <div className="center-body" inert={phone && s.sideOpen && !wide ? true : undefined}>
             {!s.bottomMax && <AreaTabs />}
             {!s.bottomMax && <OpenBar />}
             {!s.bottomMax && (
               <div className={`editor ${isFlush(tab) ? "flush" : ""}`} key={tab?.id}>
-                {tab && <ErrorBoundary><Editor tab={tab} /></ErrorBoundary>}
+                {tab && <ErrorBoundary><SkinTrial.Provider value={{ trial, wear }}><Editor tab={tab} /></SkinTrial.Provider></ErrorBoundary>}
               </div>
             )}
             {s.bottomOpen && <BottomPanel />}

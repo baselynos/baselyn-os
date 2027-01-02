@@ -81,7 +81,22 @@ const addonAbsent = (): FeatureKey[] => (ADDON_DEFS as readonly AddonDef[]).flat
 type Seats = { members: () => string[]; keep: () => boolean };
 let seats: Seats = { members: () => [], keep: () => false };
 let absent = [...absentHere(), ...addonAbsent()];
-let now = present(effective(featureSettings(config.featureDefaults, saved, locked)), absent);
+// A switch that decides for itself until the owner (or the config) says: App Links comes on when the owner goes online for
+// Messages (server/online.ts). The owner's own choice always wins, on or off, and is kept even where it's the default.
+const follows = new Map<FeatureKey, () => boolean>();
+const undecided = (k: FeatureKey, choices: FeatureChoices) => follows.has(k) && !(k in choices) && !(k in config.featureDefaults) && !locked.includes(k);
+function settingsOf(choices: FeatureChoices): Features {
+  const s = featureSettings(config.featureDefaults, choices, locked);
+  for (const [k, wanted] of follows) if (undecided(k, choices)) s[k] = wanted();
+  return s;
+}
+export function follow(k: FeatureKey, wanted: () => boolean) { follows.set(k, wanted); recount(); }
+/** Is this switch deciding for itself right now (nobody has set it)? */
+export const byItself = (k: FeatureKey) => undecided(k, saved);
+/** Who settled this switch: the config (or a lock), the owner in Settings, nobody (`itself`, or where it starts). */
+export const setBy = (k: FeatureKey): "config" | "owner" | "itself" | "default" =>
+  locked.includes(k) ? "config" : k in saved ? "owner" : k in config.featureDefaults ? "config" : follows.has(k) ? "itself" : "default";
+let now = present(effective(settingsOf(saved)), absent);
 
 /** What's absent, worked out again: after a connected AI is added or removed (server/connectors.ts onChange) or a room
  *  archived, and once at start with `next`: the room members beyond the Hermes agents (their ids) and whether rooms
@@ -90,7 +105,7 @@ let now = present(effective(featureSettings(config.featureDefaults, saved, locke
 export function recount(next?: Seats) {
   if (next) seats = next;
   absent = [...absentHere(), ...addonAbsent()];
-  now = present(effective(featureSettings(config.featureDefaults, saved, locked)), absent);
+  now = present(effective(settingsOf(saved)), absent);
   changed();
 }
 
@@ -111,7 +126,7 @@ export const off = (pathname: string) => featureOff(pathname, now);
 export { FEATURE_OFF };
 
 export function state(): FeaturesState {
-  return { features: all(), settings: featureSettings(config.featureDefaults, saved, locked), defaults, locked, absent: [...absent], registry: FEATURE_REGISTRY };
+  return { features: all(), settings: settingsOf(saved), byItself: FEATURE_KEYS.filter(byItself), defaults, locked, absent: [...absent], registry: FEATURE_REGISTRY };
 }
 
 /** What set(input) would keep, without keeping it: the next choices and data/features.json's text, changed from `base`
@@ -127,7 +142,7 @@ export function planSet(input: unknown, base: FeatureChoices = saved): { next: F
     if (typeof v !== "boolean") throw fail(400, `${k} must be true or false`);
     if (locked.includes(k)) throw fail(409, `${FEATURE_REGISTRY.find((f) => f.id === k)!.label} is locked on this OS. It can be changed in the server settings.`);
     if (absent.includes(k) && v) throw fail(409, `${FEATURE_REGISTRY.find((f) => f.id === k)!.label} isn't on this OS: ${ABSENT_WHY[k] ?? "nothing here runs it"}`);
-    if (v === defaults[k]) delete next[k]; else next[k] = v;
+    if (v === defaults[k] && !follows.has(k)) delete next[k]; else next[k] = v;
   }
   return { next, text: JSON.stringify(Object.fromEntries(FEATURE_KEYS.filter((k) => k in next).map((k) => [k, next[k]])), null, 2) + "\n" };
 }
@@ -143,7 +158,7 @@ export const onDisk = (): FeatureChoices => load();
  *  running OS has what's on disk. */
 export function reload(): FeaturesState {
   saved = load();
-  now = present(effective(featureSettings(config.featureDefaults, saved, locked)), absent);
+  now = present(effective(settingsOf(saved)), absent);
   timers.wake();
   changed();
   return state();
@@ -152,7 +167,7 @@ export function reload(): FeaturesState {
 /** What would really be on with `next` as the saved choices (nothing is changed): a parent switched on brings back
  *  every area under it that was left on. */
 export function wouldBe(next: FeatureChoices): Features {
-  return present(effective(featureSettings(config.featureDefaults, next, locked)), absent);
+  return present(effective(settingsOf(next)), absent);
 }
 
 /** Settings → Features: { "<key>": true | false, … }. Only what differs from this install's defaults is kept. Saved
@@ -169,7 +184,7 @@ export function set(input: unknown): FeaturesState {
     renameSync(tmp, FILE);
     return next;
   });
-  now = present(effective(featureSettings(config.featureDefaults, saved, locked)), absent);
+  now = present(effective(settingsOf(saved)), absent);
   timers.wake(); // a loop whose area just came on runs now; one whose area went off stops at its next tick
   changed();
   return state();

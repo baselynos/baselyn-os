@@ -2,6 +2,7 @@
 // to the list, each on a line of its own, so two people adding areas never touch the same line.
 import type { PageDef } from "./kit.ts";
 import approvals from "./approvals.ts";
+import artifacts from "./artifacts.ts";
 import calendar from "./calendar.ts";
 import callDesk from "./call-desk.ts";
 import channels from "./channels.ts";
@@ -10,6 +11,7 @@ import family from "./family.ts";
 import files from "./files.ts";
 import kitchen from "./kitchen.ts";
 import library from "./library.ts";
+import market from "./market.ts";
 import motion from "./motion.ts";
 import music from "./music.ts";
 import office from "./office.ts";
@@ -29,6 +31,7 @@ import web from "./web.ts";
 
 export const PAGES: readonly PageDef[] = [
   approvals,
+  artifacts,
   calendar,
   callDesk,
   channels,
@@ -37,6 +40,7 @@ export const PAGES: readonly PageDef[] = [
   files,
   kitchen,
   library,
+  market,
   motion,
   music,
   office,

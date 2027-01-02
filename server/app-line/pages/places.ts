@@ -17,9 +17,9 @@ export const PLACES: readonly FeatureKey[] = [
   // Crew
   "crew", "rooms", "channels", "skills", "approvals", "usage", "recap", "schedules",
   // Make
-  "content", "music", "studio", "imageTools", "motion", "voice", "songs", "video", "library",
+  "content", "music", "studio", "imageTools", "motion", "voice", "songs", "video", "library", "artifacts",
   // System
-  "files", "web", "review",
+  "files", "web", "market", "review",
 ];
 
 /** Switches, not places, and why. Never listed on a phone. */
@@ -74,11 +74,11 @@ const ON: Record<Shelf, readonly string[]> = {
   Work: ["calendar", "projects", "finance"],
   Crew: ["crew", "rooms", "channels", "skills", "approvals", "usage", "recap", "schedules", "review"],
   Content: ["content", "studio", "imageTools", "motion", "voice", "songs", "video"],
-  Files: ["files", "library", "office"],
+  Files: ["files", "library", "office", "artifacts"],
   Notes: ["jot", "pages"],
   Sales: ["callDesk", "phone"],
   "Family and School": ["family", "kitchen", "school"],
-  More: ["music", "web"],
+  More: ["music", "web", "market"],
 };
 // an add-on's place: with its sidebar view's group (one that stands alone there is Work), a Crew page with Crew, a tab
 // inside Family with Family

@@ -26,7 +26,6 @@ import { SpacesSettings } from "./settings-spaces";
 import { PhonesSettings } from "./settings-phones";
 import { TrainingSettings } from "./settings-training";
 import { StudioButton, StudioHint } from "../studio/Studio";
-import { CatalogSettings } from "./settings-catalog";
 import { UpdatesSettings } from "./settings-updates";
 import { ConnectorSettings } from "./settings-connectors";
 import { AiAccessSettings } from "./settings-ai-access";
@@ -38,7 +37,7 @@ import { FEATURE_REGISTRY, type FeatureKey } from "../lib/instance-defs";
 import "./settings.css";
 
 // needs: only while that area is on. where: what the page's kicker says about where its choices are kept.
-type PageId = "appearance" | "sidebar" | "spaces" | "startup" | "crew" | "voice" | "features" | "signins" | "aiAccess" | "connectors" | "sharing" | "signing" | "notifications" | "phones" | "school" | "training" | "catalog" | "updates" | "advanced";
+type PageId = "appearance" | "sidebar" | "spaces" | "startup" | "crew" | "voice" | "features" | "signins" | "aiAccess" | "connectors" | "sharing" | "signing" | "notifications" | "phones" | "school" | "training" | "updates" | "advanced";
 type GroupId = "look" | "areas" | "ai" | "phones" | "accounts" | "system";
 const HERE = "saved in this browser", SERVER = "kept on the server, for every device";
 // Six groups, a few pages in each (2026-12-24: seventeen in one list was too much): the side panel picks the
@@ -57,7 +56,6 @@ const PAGES: { id: PageId; group: GroupId; label: string; where: string; needs?:
   { id: "features", group: "areas", label: "Features", where: SERVER },
   { id: "spaces", group: "areas", label: "Spaces", where: SERVER, needs: "spaces" }, // which tabs each space shows; upload names (settings-spaces.tsx)
   { id: "school", group: "areas", label: "School", where: SERVER, needs: "school" },
-  { id: "catalog", group: "areas", label: "Add-ons & Skins", where: "this OS", owner: true },
   { id: "crew", group: "ai", label: "Crew", where: HERE }, // how a chat sends; Studio's prompt helper
   { id: "voice", group: "ai", label: "Voice", where: "voice mode in this browser, voices on the server", needs: "crew" }, // replies read aloud, and calls
   { id: "aiAccess", group: "ai", label: "AI Access", where: SERVER, owner: true }, // Scoped keys & Remote MCP for ChatGPT, Grok, Claude (works even without Crew/Hermes)
@@ -103,7 +101,8 @@ function FindSetting() {
   const [at, setAt] = useState(0);
   const names = new Map(GROUPS.map((g) => [g.id, g.label]));
   const found = findSettings(q, pages().map((x) => ({ id: x.id, label: x.label, where: names.get(x.group)! })),
-    FEATURE_REGISTRY.filter((f) => !ABSENT.includes(f.id)).map((f) => ({ label: f.label, page: "features", also: "switch on off area" })), ME.role === "owner");
+    [...FEATURE_REGISTRY.filter((f) => !ABSENT.includes(f.id) && f.id !== "market").map((f) => ({ label: f.label, page: "features", also: "switch on off area" })),
+      { label: "Market", ...(has("market") ? { page: "appearance", also: "add-ons skins setups templates store catalog install" } : { page: "features", also: "switch on off area" }), owner: true }], ME.role === "owner");
   const go = (x: Found) => { setQ(""); d({ type: "settingsPage", page: x.page }); if (x.row) markRow(x.near ?? x.label); };
   return (
     <div className="set-find" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setQ(""); }}>
@@ -262,6 +261,9 @@ export function SettingsMain() {
 
       {page.id === "appearance" && <div className="panel set-panel">
         {ME.role === "owner" && <Row label="Skin Studio" hint={<StudioHint />}><StudioButton short /></Row>}
+        {ME.role === "owner" && has("market") && <Row label="Market" hint="Skins, add-ons and setups for this OS.">
+          <Button onClick={() => d({ type: "view", view: "market" })}>Open</Button>
+        </Row>}
         {ME.role === "owner" && <AgentPictureRow />}
         <Row label="Theme" hint={SKIN ? "Dark or light. System follows your device." : "Night Ops dark, or the bone-paper light theme. System follows your Mac."}>
           <Seg value={p.theme} onChange={(theme) => set({ theme })} options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "System" }]} />
@@ -356,7 +358,6 @@ export function SettingsMain() {
       {page.id === "notifications" && <div className="set-stack"><NotifySettings /></div>}
       {page.id === "school" && <SchoolSettings />}
       {page.id === "training" && <TrainingSettings />}
-      {page.id === "catalog" && <CatalogSettings studio={<StudioButton />} />}
       {page.id === "updates" && <UpdatesSettings />}
       {page.id === "aiAccess" && <AiAccessSettings />}
       {page.id === "connectors" && <ConnectorSettings />}

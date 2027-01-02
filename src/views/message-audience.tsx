@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole, Smartphone } from "lucide-react";
 import { Switch } from "../components/ui";
 import type { Network } from "../lib/messages";
 import "./message-audience.css";
@@ -11,11 +11,11 @@ const modes = {
   public: { title: "Public profile", search: "Visible", requests: "Ask first", picture: "Visible in search" },
 } as const;
 
-export function MessageAudience({ value, disabled, canConnect = true, name, handle, avatar, photo, editor, children, onChange }: {
-  value: Mode; disabled: boolean; canConnect?: boolean; name: string; handle: string; avatar?: ReactNode; photo?: string;
+export function MessageAudience({ value, disabled, canConnect = true, appLinks, saves = "Save", account, name, handle, avatar, photo, editor, children, onChange }: {
+  value: Mode; disabled: boolean; canConnect?: boolean; appLinks?: Network["appLinks"]; saves?: string; account?: boolean; name: string; handle: string; avatar?: ReactNode; photo?: string;
   editor?: ReactNode; children?: ReactNode; onChange: (mode: Mode) => void;
 }) {
-  const online = value !== "local";
+  const online = value !== "local"; // (appLinks: a save from here is the yes to App Links too. account: they've been online, so the mailbox knows them)
   const info = modes[value];
   return <div className="msg-audience">
     <label className="msg-preference">
@@ -43,7 +43,12 @@ export function MessageAudience({ value, disabled, canConnect = true, name, hand
     </div>
     <div className="ma-hint"><LockKeyhole size={16} aria-hidden />
       <span>{online ? "Your chats stay private. The relay sees names, contacts and delivery times." + (photo ? " It stores a small copy of your photo." : "")
+        : account ? "Local stops online chats and hides you from search. Your account stays in the mailbox until you delete it. Direct invites still work."
         : "Local keeps your profile on this OS. Direct invites still work."}</span>
     </div>
+    {appLinks && <div className="ma-hint"><Smartphone size={16} aria-hidden />
+      <span>{online ? (appLinks.said ? "App Links comes with it" : `${saves} and App Links comes on too`) + ", once a phone with a new enough app is connected: links your agents send open in the app. They start at baselynos.app, which isn’t sent whose they are or what they open. You can turn it off in Settings → Features."
+        : "Go online and links your agents send open in the app on your phone, too."}</span>
+    </div>}
   </div>;
 }

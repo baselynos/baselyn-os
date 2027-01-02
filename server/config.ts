@@ -225,7 +225,7 @@ type RawConfig = {
   crew?: { complete?: CompleteRaw & { fallback?: CompleteRaw & { on?: boolean } } };
   // The layout template the OS starts on (src/lib/layouts.ts): "standard" (the default).
   layout?: string;
-  // Add-ons & Skins catalog (server/catalog.ts, Settings → Add-ons & Skins): repo or raw catalog.json URL/path.
+  // Add-ons & Skins catalog (server/catalog.ts, the Market): repo or raw catalog.json URL/path.
   // allowAddonInstalls: off by default while staged builds and updater-safe add-on lists are finished (skins always work).
   catalog?: { url?: string; repo?: string; branch?: string; allowAddonInstalls?: boolean };
   // Spaces (src/lib/spaces.ts): on another person's OS they're off unless this is true (the owner's own OS always has them)

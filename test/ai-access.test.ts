@@ -14,6 +14,8 @@ test("Every CATALOG action is explicitly scoped (or explicitly env-only) so noth
     "family.note", "family.kitchen", "secrets.ask", "secrets.close", "secrets.list",
     "browser.status", "browser.open", "browser.tabs", "browser.read", "browser.screenshot", "browser.close",
     "usage.save",
+    // Artifacts (server/artifacts.ts): pages that run on the owner's screens come from the owner's own crew
+    "artifacts.list", "artifacts.get", "artifacts.make", "artifacts.update",
   ]);
   const unmapped = CATALOG.filter((a) => !envOnlyAllowed.has(a.name) && scopeOfAction(a) === null).map((a) => `${a.name} (${a.path})`);
   assert.deepEqual(unmapped, [], `Unmapped CATALOG actions must be mapped in server/ai-access.ts: ${unmapped.join(", ")}`);

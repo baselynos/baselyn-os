@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stack It</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1d1b3a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:ui-rounded,-apple-system,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;inset:18px 20px auto;display:flex;justify-content:space-between;color:#fff;pointer-events:none}
+#score{font-weight:800;font-size:clamp(52px,16vmin,92px);line-height:1;letter-spacing:-.03em}
+#best{font-weight:700;font-size:16px;padding:8px 14px;border-radius:99px;background:#ffffff24;height:max-content}
+#say{position:fixed;inset:24% 24px auto;text-align:center;color:#fff;font-weight:700;font-size:clamp(20px,5.4vmin,30px);transition:opacity .25s;pointer-events:none;text-wrap:balance}
+#say small{display:block;margin-top:6px;font-weight:600;font-size:16px;opacity:.75}
+</style></head><body>
+<canvas id="c"></canvas><div class="top"><div id="score" aria-live="polite">0</div><div id="best"></div></div><div id="say"></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),$=i=>document.getElementById(i);
+const SETS=[[12,'#2b1f4d','#f0a58a'],[205,'#132a4a','#8fd3e8'],[158,'#10324a','#c4e6c4'],[284,'#241a4a','#f2b6c9'],[38,'#1c3a4d','#f4d9a0']];let set=SETS[Math.random()*5|0];let W,H,U,best=+(localStorage.getItem('best')||0),tower,now,bits,cam,on,over,hue,lean,combo,t0=0;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,D=.34,HI=.13;
+function fit(){const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*r;c.height=H*r;g.setTransform(r,0,0,r,0,0);U=Math.min(W*.36,H*.3)}
+function reset(){set=SETS[(SETS.indexOf(set)+1)%5];document.body.style.backgroundColor=set[1];hue=set[0];tower=[{x:0,z:0,w:1,d:1}];bits=[];cam=0;lean=0;combo=0;over=false;next()}
+function next(){const b=tower.at(-1),a=tower.length%2;now={x:a?-1.7:b.x,z:a?b.z:-1.7,w:b.w,d:b.d,a,v:1}}
+const colour=(n,l,s=68)=>`hsl(${(hue+Math.sin(n*.16)*34+360)%360} ${s}% ${l}%)`;
+const P=(x,y,z)=>[W/2+(x-z)*U*.86,H*.62+(x+z)*U*.5-(y-cam)*U];
+function block(b,n,y,h=HI,fade=1){const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2,f=(l,s)=>{g.fillStyle=colour(n,l,s)},q=p=>{g.beginPath();p.forEach((v,i)=>i?g.lineTo(...P(...v)):g.moveTo(...P(...v)));g.closePath();g.fill()};
+ g.globalAlpha=fade;const lo=y-h;f(44);q([[x0,y,z1],[x1,y,z1],[x1,lo,z1],[x0,lo,z1]]);f(34);q([[x1,y,z0],[x1,y,z1],[x1,lo,z1],[x1,lo,z0]]);f(66,74);q([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]);g.globalAlpha=1}
+let ac;function ding(k,bad){try{ac??=new (window.AudioContext||webkitAudioContext)();ac.resume();const o=ac.createOscillator(),v=ac.createGain(),s=[0,2,4,7,9],n=s[k%5]+12*Math.min(2,k/5|0);o.type=bad?'triangle':'sine';o.frequency.value=(bad?130:330)*2**(n/12);v.gain.setValueAtTime(.18,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.5);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+.5)}catch{}}
+function drop(){if(over||!on){on=true;reset();show();return}
+ const b=tower.at(-1),k=now.a?'x':'z',s=now.a?'w':'d',off=now[k]-b[k],left=b[s]-Math.abs(off);
+ if(left<=.02){over=true;bits.push({...now,y:tower.length*HI,v:0,n:tower.length});best=Math.max(best,tower.length-1);localStorage.setItem('best',best);ding(0,true);show();return}
+ if(Math.abs(off)<.035){now[k]=b[k];combo++;if(combo>=3&&b[s]<1){now[s]=Math.min(1,b[s]+.05)}ding(combo)}
+ else{combo=0;const cut={...now,[s]:Math.abs(off),[k]:b[k]+Math.sign(off)*(b[s]/2+Math.abs(off)/2),y:tower.length*HI,v:0,n:tower.length};bits.push(cut);now[s]=left;now[k]=b[k]+off/2;ding(0)}
+ tower.push({x:now.x,z:now.z,w:now.w,d:now.d});next();show()}
+function show(){$('score').textContent=tower.length-1;$('best').textContent='Best '+best;const s=$('say');s.style.opacity=!on||over?1:0;
+ s.innerHTML=!on?'Tap to stack<small>Line it up. What hangs over falls off.</small>':over?(tower.length-1>=best&&best>0?'New best!':'It got away')+'<small>Tap to go again</small>':''}
+function draw(t){const dt=Math.min(.033,(t-t0)/1000||0);t0=t;const n=tower.length;
+ cam+=((Math.max(0,n-4))*HI-cam)*Math.min(1,dt*6);
+ const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,set[1]);sky.addColorStop(1,set[2]);g.fillStyle=sky;g.fillRect(0,0,W,H);
+ block({x:0,z:0,w:1,d:1},0,0,4);for(let i=Math.max(0,n-22);i<n;i++)block(tower[i],i,i*HI);
+ if(on&&!over){const k=now.a?'x':'z',sp=1.15+Math.min(1.5,n*.022);now[k]+=now.v*sp*dt;if(Math.abs(now[k])>1.7){now[k]=1.7*Math.sign(now[k]);now.v*=-1}block(now,n,n*HI)}
+ bits=bits.filter(b=>b.y>cam-4);for(const b of bits){b.v-=dt*(calm?20:9);b.y+=b.v*dt;block(b,b.n,b.y,HI,Math.max(0,1-(-b.v/9)))}
+ requestAnimationFrame(draw)}
+addEventListener('resize',fit);addEventListener('pointerdown',e=>{e.preventDefault();drop()});addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)drop()}});
+fit();reset();show();requestAnimationFrame(draw);
+</script></body></html>

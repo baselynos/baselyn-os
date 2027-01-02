@@ -1,4 +1,4 @@
-// Zero-hosting Add-ons & Skins Catalog (Settings → Add-ons & Skins).
+// Zero-hosting Add-ons & Skins Catalog (the Market).
 //
 // Security model:
 //   - Every catalog entry MUST pin an exact 40-char git commit SHA (never a branch name or "latest") plus per-file
@@ -61,6 +61,7 @@ import {
   readTxn, recoverLocked, rollbackTxn, STAGE_REL, takeChangeLock, tidyAfterChanges, writeLast,
 } from "./catalog-txn.ts";
 import { startedThroughBoot, startPaths } from "./catalog-boot.ts";
+import { NO_SHOP, parseShop, picture, shopPrice, shopView, type Shop, type ShopView } from "./catalog-shop.ts";
 import { childEnv, secret } from "./child-env.ts";
 import { config, DATA, ROOT, UNIT } from "./config.ts";
 import { DATA_BUSY, DataBusy, dataBusy, withDataWrite } from "./data-change.ts";
@@ -169,9 +170,12 @@ export type CatalogDocument = {
   skins: CatalogSkinEntry[];
   addons: CatalogAddonEntry[];
   templates: CatalogTemplateEntry[];
+  /** the Market's words and pictures (server/catalog-shop.ts): prices may restrict an install */
+  shop: Shop;
 };
 
 export type CatalogSkinItem = {
+  preview?: string;
   catalogUrl?: string;
   id: string;
   name: string;
@@ -287,6 +291,7 @@ export type CatalogResponse = {
   skins: CatalogSkinItem[];
   addons: CatalogAddonItem[];
   templates: CatalogTemplateItem[];
+  shop: ShopView;
   canInstallAddons: boolean;
   whyNoAddons: string | null;
   lastAddonChange: AddonChange | null;
@@ -620,7 +625,7 @@ export function parseCatalogDocument(raw: unknown): CatalogDocument {
         if (seenSkinIds.has(cleanId)) throw new Error(`Duplicate skin id "${cleanId}" in catalog.`);
         seenSkinIds.add(cleanId);
       }
-      if (!skin.isCatalogSkinId(s.id)) continue;
+      if (!skin.isCatalogSkinId(s.id) || shopPrice(obj.shop, `skin:${s.id}`) === null) continue;
       const folder = safeFolderPath(s.path);
       if (!folder || typeof s.name !== "string" || !s.name.trim()) continue;
       const commit = typeof s.commit === "string" ? s.commit.trim().toLowerCase() : "";
@@ -657,7 +662,7 @@ export function parseCatalogDocument(raw: unknown): CatalogDocument {
         if (seenAddonIds.has(cleanId)) throw new Error(`Duplicate add-on id "${cleanId}" in catalog.`);
         seenAddonIds.add(cleanId);
       }
-      if (typeof a.id !== "string" || !skin.SKIN_ID_RE.test(a.id)) continue;
+      if (typeof a.id !== "string" || !skin.SKIN_ID_RE.test(a.id) || shopPrice(obj.shop, `addon:${a.id}`) === null) continue;
       const folder = safeFolderPath(a.path);
       if (!folder || typeof a.name !== "string" || !a.name.trim()) continue;
       const commit = typeof a.commit === "string" ? a.commit.trim().toLowerCase() : "";
@@ -694,7 +699,7 @@ export function parseCatalogDocument(raw: unknown): CatalogDocument {
         seenTemplateIds.add(cleanId);
       }
       const parsed = parseTemplate(t);
-      if (parsed) templates.push(parsed);
+      if (parsed && shopPrice(obj.shop, `setup:${parsed.id}`) !== null) templates.push(parsed);
     }
   }
   return {
@@ -703,6 +708,7 @@ export function parseCatalogDocument(raw: unknown): CatalogDocument {
     skins,
     addons,
     templates,
+    shop: parseShop(obj.shop, (kind, id) => (kind === "skin" ? skins : kind === "addon" ? addons : templates).some((x) => x.id === id)),
   };
 }
 
@@ -914,7 +920,7 @@ async function loadCatalog(refresh: boolean, localOnly = false): Promise<{ src: 
     return {
       src: null,
       sourceLabel: "Invalid catalog address",
-      doc: { version: 1, skins: [], addons: [], templates: [] },
+      doc: { version: 1, skins: [], addons: [], templates: [], shop: NO_SHOP },
       fetchedAt: null,
       offline: true,
       error: e instanceof FenceError ? e.message : "Catalog address is invalid.",
@@ -923,7 +929,7 @@ async function loadCatalog(refresh: boolean, localOnly = false): Promise<{ src: 
   const cached = memoryCache?.source === src.label ? memoryCache : readDiskCache();
   const cacheUsable = cached && cached.source === src.label ? cached : null;
   if (localOnly && src.kind !== "local")
-    return { src, sourceLabel: src.label, doc: cacheUsable?.doc ?? { version: 1, skins: [], addons: [], templates: [] }, fetchedAt: cacheUsable?.fetchedAt ?? null, offline: true, error: null };
+    return { src, sourceLabel: src.label, doc: cacheUsable?.doc ?? { version: 1, skins: [], addons: [], templates: [], shop: NO_SHOP }, fetchedAt: cacheUsable?.fetchedAt ?? null, offline: true, error: null };
   if (!refresh && src.kind !== "local" && cacheUsable && Date.now() - Date.parse(cacheUsable.fetchedAt) < CACHE_FRESH_MS) {
     return { src, sourceLabel: src.label, doc: cacheUsable.doc, fetchedAt: cacheUsable.fetchedAt, offline: false, error: null };
   }
@@ -948,7 +954,7 @@ async function loadCatalog(refresh: boolean, localOnly = false): Promise<{ src: 
     return {
       src,
       sourceLabel: src.label,
-      doc: { version: 1, skins: [], addons: [], templates: [] },
+      doc: { version: 1, skins: [], addons: [], templates: [], shop: NO_SHOP },
       fetchedAt: null,
       offline: true,
       error: fenceMsg ?? "Could not load the online catalog. Check this OS's internet connection, or ask whoever runs it to check its catalog settings.",
@@ -1011,6 +1017,12 @@ type LocalAddonMeta = {
   sha256?: string;
 };
 
+/** An add-on that came with the branch has no card of its own: it goes by its first area's name and line. */
+function branchWords(id: string, plain: string) {
+  const area = (ADDON_DEFS as readonly AddonDef[]).find((d) => d.id === id)?.features?.[0];
+  return { name: area?.label ?? id, description: area?.description ?? plain };
+}
+
 function scanLocalAddons(): Map<string, LocalAddonMeta> {
   const map = new Map<string, LocalAddonMeta>();
   const root = repoRoot();
@@ -1047,9 +1059,8 @@ function scanLocalAddons(): Map<string, LocalAddonMeta> {
       }
       map.set(entry.name, {
         id: entry.name,
-        name: entry.name,
+        ...branchWords(entry.name, "Installed on this OS branch."),
         version: "branch",
-        description: "Installed on this OS branch.",
         author: "",
         category: "Branch",
         official: false,
@@ -1064,9 +1075,8 @@ function scanLocalAddons(): Map<string, LocalAddonMeta> {
     if (!map.has(def.id)) {
       map.set(def.id, {
         id: def.id,
-        name: def.id,
+        ...branchWords(def.id, "Loaded on this OS branch."),
         version: "branch",
-        description: "Loaded on this OS branch.",
         author: "",
         category: "Branch",
         official: false,
@@ -1165,6 +1175,7 @@ async function buildCatalogView(forceRefresh: boolean, templatePlans = true, loc
       official: sourceOfficial && entry.official === true,
       commit: entry.commit,
       sha256: entry.sha256,
+      preview: `/os/api/catalog/skins/${entry.id}/preview?v=${entry.sha256}`,
       defaultTheme: entry.defaultTheme ?? local?.defaultTheme ?? null,
       swatches: entry.swatches ?? local?.swatches ?? [],
       tags: entry.tags ?? [],
@@ -1288,6 +1299,7 @@ async function buildCatalogView(forceRefresh: boolean, templatePlans = true, loc
     skins,
     addons,
     templates,
+    shop: shopView(doc.shop),
     canInstallAddons: cap.canInstallAddons,
     whyNoAddons: cap.whyNoAddons,
     lastAddonChange: lastAddonChange(),
@@ -1310,6 +1322,21 @@ export function list(viewFor: ViewFor = {}): Promise<CatalogResponse> {
 /** POST /os/api/catalog/refresh: explicitly refresh the catalog cache from the remote source (owner + CSRF protected). */
 export function refresh(viewFor: ViewFor = {}): Promise<CatalogResponse> {
   return buildCatalogView(true, viewFor.templatePlans !== false);
+}
+
+/** One of the Market's pictures (GET /os/api/catalog/picture/…), by what it shows and its place in the row. Null: no such picture. */
+export async function shopPicture(kind: string, id: string, n: string): Promise<Buffer | null> {
+  const { src, doc } = await loadCatalog(false);
+  return src ? picture(doc.shop, kind, id, n, join(DATA, "catalog-pictures"), (path, max, commit) => fetchSourceFile(src, path, max, commit)) : null;
+}
+
+/** A read-only preview of the version on the card. Verify it in memory, without staging or activating it. */
+export async function previewSkin(id: string, sha256: string | null) {
+  const { src, doc } = await loadCatalog(false, true);
+  const entry = doc.skins.find((x) => x.id === id && x.sha256 === sha256);
+  if (!src || !entry) return null;
+  const checked = await verifySkinDownload(src, entry);
+  return checked.ok ? skin.plainSkinPreview(checked.buffers) : null;
 }
 
 /** A view without the templates' plans (for a caller who can't look a setup over; see list). */
@@ -1383,12 +1410,13 @@ function sweepStaleSkinTemps(root: string): void {
 }
 
 /** Why a downloaded skin or add-on was refused (the detail goes to the server's log only). */
-type Refusal = "mismatch" | "size" | "textSize" | "unsafe" | "download" | "lint" | "manifest";
+type Refusal = "mismatch" | "size" | "textSize" | "unsafe" | "plain" | "download" | "lint" | "manifest";
 
 const SKIN_REFUSED: Record<Refusal, string> = {
   mismatch: "This skin's download did not match its verified checksum, so nothing was installed.",
   size: "This skin was refused because one of its files is too large.",
   textSize: "This skin was refused because one of its style or icon files is too large.",
+  plain: "This skin was refused because it changes more than colors, corners and lettering.",
   unsafe: "This skin was refused because it tries to load something from outside its own folder or contains disallowed markup.",
   download: "This skin could not be downloaded and verified, so nothing was installed.",
   lint: "This skin could not be downloaded and verified, so nothing was installed.",
@@ -1400,6 +1428,7 @@ const PIECE_REFUSED: Record<Refusal, string> = {
   mismatch: "didn't match its verified checksum when it was downloaded",
   size: "has a file that's too large",
   textSize: "has a style or icon file that's too large",
+  plain: "changes more than colors, corners and lettering",
   unsafe: "tries to load something from outside your OS or holds markup a look may not have",
   download: "couldn't be downloaded and checked",
   lint: "has code that reads your OS's settings or starts programs in a way add-ons may not",
@@ -1435,6 +1464,12 @@ async function verifySkinDownload(src: SourceSpec, entry: CatalogSkinEntry): Pro
   if (memErrors.length) {
     console.warn(`bwos: catalog skin "${entry.id}" refused: ${skin.sanitizeLogText(memErrors.join("; "))}`);
     return { ok: false, reason: memErrors.some((m) => /exceeds 256 KB limit/i.test(m)) ? "textSize" : "unsafe" };
+  }
+  // One that somebody else made, off the official list: colors, corners and lettering only. (Your own list is your own say.)
+  const more = isOfficialCatalogSource(src) && !entry.official ? skin.plainSkinErrors(buffers) : [];
+  if (more.length) {
+    console.warn(`bwos: catalog skin "${entry.id}" refused: ${skin.sanitizeLogText(more.join("; "))}`);
+    return { ok: false, reason: "plain" };
   }
   return { ok: true, buffers };
 }
@@ -1561,11 +1596,12 @@ export async function installSkin(
     }
     if (!loaded.src) return { ok: false, status: 400, error: loaded.error ?? "Catalog address is invalid." };
     if (loaded.offline && isCacheTooOldForInstall(loaded.fetchedAt)) {
-      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the catalog while online before installing." };
+      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the Market while online before installing." };
     }
     if (!entry) return { ok: false, status: 404, error: `Skin "${id}" was not found in the catalog.` };
+    if (loaded.doc.shop.items[`skin:${id}`]?.price) return { ok: false, status: 409, error: "Selling isn't open yet." };
     if (entry.commit !== cleanCommit || !hashesEqual(entry.sha256, cleanSha256)) {
-      return { ok: false, status: 409, error: "This skin changed in the catalog since you opened it. Refresh the catalog and try again." };
+      return { ok: false, status: 409, error: "This skin changed in the catalog since you opened it. Refresh the Market and try again." };
     }
 
     const src = loaded.src;
@@ -2068,9 +2104,10 @@ export async function installAddon(
       return { ok: false, status: 403, error: OFFICIAL_ONLY };
     }
     if (loaded.offline && isCacheTooOldForInstall(loaded.fetchedAt)) {
-      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the catalog while online before installing." };
+      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the Market while online before installing." };
     }
-    if (!entry) return { ok: false, status: 404, error: "That add-on isn't in the catalog. Refresh the catalog and try again." };
+    if (!entry) return { ok: false, status: 404, error: "That add-on isn't in the catalog. Refresh the Market and try again." };
+    if (loaded.doc.shop.items[`addon:${id}`]?.price) return { ok: false, status: 409, error: "Selling isn't open yet." };
     if (!entry.official) {
       return { ok: false, status: 403, error: OFFICIAL_ONLY };
     }
@@ -2079,7 +2116,7 @@ export async function installAddon(
       return {
         ok: false,
         status: 409,
-        error: "This add-on changed in the catalog since you opened it. Refresh the catalog and review it again before installing.",
+        error: "This add-on changed in the catalog since you opened it. Refresh the Market and review it again before installing.",
       };
     }
 
@@ -2180,7 +2217,7 @@ const NOT_LISTED = "This piece isn't in the catalog the way this setup names it,
 const NOT_OFFICIAL_ADDON = "This add-on isn't an official Bruce Works add-on from the official catalog, so it's skipped.";
 const RUNS_CODE = "Runs code inside your OS's server and screens.";
 const LOOK_TOUCHES = "Changes colors, type and the look only. Checked so it can't load anything from outside your OS.";
-const TEMPLATE_GONE = "That setup isn't in the catalog any more. Refresh the catalog and try again.";
+const TEMPLATE_GONE = "That setup isn't in the catalog any more. Refresh the Market and try again.";
 const TEMPLATE_NOT_BOOTED = "Your OS was started in a way that skips its safety step for changes, so setups can't be installed until it's started the usual way. Nothing on your OS was changed.";
 const LOOK_CHANGED_UNDERNEATH = "The look it uses changed on your OS while it was being checked, so nothing was changed. Look it over again and install it.";
 const CHANGED_UNDERNEATH = "Your feature switches or chosen look changed while it was being checked, so nothing was changed. Look it over again and install it.";
@@ -2245,7 +2282,7 @@ function buildTemplatePlan(t: CatalogTemplateEntry, ctx: PlanContext): TemplateP
     const listed = ctx.doc.skins.find((s) => s.id === ref.id);
     const base = { kind: "skin" as const, id: ref.id, name: listed?.name ?? prettySlug(ref.id), author: authorOf(listed?.author, sourceOfficial && listed?.official === true), touches: LOOK_TOUCHES, runsCode: false };
     const dir = join(skin.skinsDir(), ref.id);
-    if (!listed || listed.commit !== ref.commit || !hashesEqual(listed.sha256, ref.sha256)) {
+    if (!listed || ctx.doc.shop.items[`skin:${ref.id}`]?.price || listed.commit !== ref.commit || !hashesEqual(listed.sha256, ref.sha256)) {
       pieces.push({ ...base, status: "unavailable", note: NOT_LISTED });
     } else if (pathExists(dir) && !skin.hasCatalogMeta(dir)) {
       pieces.push({ ...base, status: "unavailable", note: "A look with this name was added by hand on this OS, so the setup leaves it as it is." });
@@ -2284,7 +2321,7 @@ function buildTemplatePlan(t: CatalogTemplateEntry, ctx: PlanContext): TemplateP
       kind, id: ref.id, name: listed?.name ?? prettySlug(ref.id), author: authorOf(listed?.author, official),
       touches: listed?.permissions?.length ? listed.permissions.join("; ") : RUNS_CODE, runsCode: false,
     };
-    if (!listed || !pinned) { pieces.push({ ...base, status: "unavailable", note: NOT_LISTED }); continue; }
+    if (!listed || !pinned || ctx.doc.shop.items[`addon:${ref.id}`]?.price) { pieces.push({ ...base, status: "unavailable", note: NOT_LISTED }); continue; }
     if (!official) { pieces.push({ ...base, status: "unavailable", note: NOT_OFFICIAL_ADDON }); continue; }
     const local = ctx.localAddons.get(ref.id);
     if (local && local.installedBy !== "catalog") { pieces.push({ ...base, status: "already_installed", note: "Already part of this OS." }); continue; }
@@ -2358,7 +2395,7 @@ async function findTemplate(id: string) {
     loaded = await loadCatalog(true);
     entry = loaded.doc.templates.find((t) => t.id === id);
   }
-  return { loaded, entry };
+  return { loaded, entry: loaded.doc.shop.items[`setup:${id}`]?.price ? undefined : entry };
 }
 
 /** GET /os/api/catalog/templates/:id/plan: a read-only look at every piece a template would install or switch on, who
@@ -2528,11 +2565,11 @@ export async function installTemplate(
     const { loaded, entry } = await findTemplate(id);
     if (!loaded.src) return { ok: false, status: 400, error: loaded.error ?? "Catalog address is invalid." };
     if (loaded.offline && isCacheTooOldForInstall(loaded.fetchedAt)) {
-      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the catalog while online before installing." };
+      return { ok: false, status: 503, error: "The saved catalog copy is more than 24 hours old. Refresh the Market while online before installing." };
     }
     if (!entry) return { ok: false, status: 404, error: TEMPLATE_GONE };
     if (entry.commit !== cleanCommit || !hashesEqual(entry.sha256, cleanSha256)) {
-      return { ok: false, status: 409, error: "This setup changed in the catalog since you opened it. Refresh the catalog and look it over again before installing." };
+      return { ok: false, status: 409, error: "This setup changed in the catalog since you opened it. Refresh the Market and look it over again before installing." };
     }
     name = entry.name;
     const src = loaded.src;

@@ -3,7 +3,7 @@ import type { WebSocket } from "ws";
 import * as features from "../features.ts";
 import { config } from "../config.ts";
 import { revokePhoneInstalls } from "../project-builds.ts";
-import { events, exportFile, fileReceivedUpload, handle, homeDevices, finishUpload, pullChunk, pullRange, pushChunk, removedNotice, uploadOffset, sessionFor, type Session } from "./index.ts";
+import { events, exportFile, fileReceivedUpload, handle, homeDevices, phones, finishUpload, pullChunk, pullRange, pushChunk, removedNotice, uploadOffset, sessionFor, type Session } from "./index.ts";
 import { phoneForward, phoneForwardViews } from "./forwards.ts";
 import { ownerLink } from "./owner-send.ts";
 import { brainLink } from "./brain.ts";
@@ -11,6 +11,7 @@ import { asksLink } from "./line-asks.ts";
 import * as lineFiling from "./line-filing.ts";
 import { filingErrorOf } from "./filing.ts";
 import { CHUNK, MAX_RANGE_CHUNK } from "./files.ts";
+import { knownPhones, phoneGone } from "../online.ts";
 import { errorOf, fail, LineFailure } from "./shared.ts";
 import type { Ev } from "./protocol/messages.ts";
 import type { PushNote } from "./push.ts";
@@ -35,6 +36,12 @@ export function attach(ws: WebSocket, development: boolean, pushAck = false) {
   const filingDoor = development ? undefined : lineFiling.door(send);
   let filings: Promise<unknown> = Promise.resolve();
   const aborted = () => new LineFailure("busy", "That request was interrupted. Try again.");
+  // The line is here (again): a phone removed while it was away is forgotten now, not when somebody next opens Settings.
+  const whoIsPaired = async (again: boolean) => {
+    if (ws.readyState !== ws.OPEN || !knownPhones().length) return;
+    if (!(await phones.snapshot()).connected && again) setTimeout(() => void whoIsPaired(false).catch(() => {}), 15_000).unref();
+  };
+  if (!development) void whoIsPaired(true).catch(() => {});
   // (an event can be worked out per phone: `ev` a function of the phone's session, index.ts emitEach)
   const announce = (ev: Ev | ((session: Session) => Ev | undefined), recipient?: string) => {
     if (!features.on("appLine")) return;
@@ -125,7 +132,7 @@ export function attach(ws: WebSocket, development: boolean, pushAck = false) {
       if (asks && frame.t === "agent.asks") { asks.asks(frame); return; }
       if (asks && frame.t === "agent.answer.result") { asks.result(frame); return; }
       if (owner && frame.t === "cancel" && id) { requests.get(id)?.abort(aborted()); return; }
-      if (!development && frame.t === "cancel" && typeof frame.device === "string") { cancel(frame.device); return; }
+      if (!development && frame.t === "cancel" && typeof frame.device === "string") { cancel(frame.device); phoneGone(frame.device); return; } // (it was removed, on a phone or here)
       if (pending > 64) fail("busy", "Your OS is busy. Try again in a moment.");
       if (!development && frame.t === "chat.forward" && id) {
         send({ id, saved: features.on("crew") && phoneForward(frame) });

@@ -135,9 +135,11 @@ What each area's `fact()` and `page()` touch today (2026-11-27; keep it true whe
 | Kitchen | the kitchen file (on a family copy: what came over, and the changes on their way) | the same, through `kitchen-side.ts` (`kitchen.peek`: no calendar read, no weeks made, nothing written) | buttons only: the same changes the OS's own Kitchen buttons make (on a copy: queued for the owner's OS) |
 | Files | the config | the workspace's folders, an entry at a time | nothing |
 | Library, Studio, Video, Motion, Voice | the last walk (one older than 5 minutes is walked again in the background) | the last walk of the Library, in slices; no `tree()`, no capture sweep | a small picture is made in the OS's thumbnail folder when the phone opens one |
+| Artifacts | the shelf's index, as kept in memory | the same, a page's own file, and what was saved in it | what the player sends: what was done in a page, a pin, Put Away, Start Over |
 | Office | the recent list (it looks whether each file is still there) | the same | nothing |
 | Pages, School | their own database | the same | nothing (School's module is only loaded where School is on) |
 | Projects | the kept count of active projects | project folders an entry at a time, the handoff note, the project work and portal stores, Jot, the project chats file, and the owner's icon picks if the phone draws them | owner buttons use the same project work and portal modules as the desktop. Uploads, file notes and fact approvals begin with a button press |
+| Market | the saved list of skins, add-ons and setups, and which are on this OS (`catalog.localCatalog`) | the same | buttons: Look for New asks for the list, Get and Use and Update fetch a skin (face or fingerprint first), Use and Go Back switch the look. A picture this OS has not kept yet is fetched once, by its checksum, when the phone opens it |
 | Overnight review | the review as last made | the same | nothing (no review is made) |
 | Schedules | the jobs as last listed | the same, and one job's kept runs | lists this computer's timers and crontab through a shell (`systemctl list-timers`, `crontab -l`: read-only, at most every 30 seconds), as the OS's own Schedules does |
 | Skills | the kept reading | each agent's skills folder, an agent at a time, in the background | nothing |
@@ -178,6 +180,8 @@ for that area, and call the same server function that click calls, so its rules 
   fingerprint first, for anything the OS itself guards.
 - `ask: { hint }` brings typed words as `act.text`: check them (`words(act.text, 500, "Enter a shorter name.")`) before use.
 - Refuse in plain words with `fail("failed", "…")`. Read-only is fine where a write is risky.
+
+**One of the app's own screens** (Artifacts' player: `artifacts.ts`) asks while it's open through `calls` in `definePage`: `{ can, run }` by act id, answered with `data` alone. No button offers them, so the kit checks nothing but `can`: the handler checks the path, the words and the files.
 
 ## Words
 

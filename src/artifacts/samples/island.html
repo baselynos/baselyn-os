@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Little Island</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0e8;font-family:ui-rounded,-apple-system,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}canvas:active{cursor:grabbing}
+.bar{position:fixed;inset:auto 0 max(18px,env(safe-area-inset-bottom));margin:auto;width:min(380px,calc(100% - 40px));display:flex;gap:14px;align-items:center;padding:12px 18px;box-sizing:border-box;border-radius:99px;background:#ffffffd9;color:#173b46;font-weight:700;font-size:15px}
+.bar input{flex:1;min-width:0;height:28px;accent-color:#e08a1e}
+#hint{position:fixed;inset:20px 0 auto;text-align:center;color:#fff;font-weight:700;font-size:17px;text-shadow:0 1px 6px #0006;transition:opacity .5s;pointer-events:none}
+</style></head><body>
+<canvas id="c" aria-label="A small island in the sea. Drag to look around, pinch to come closer."></canvas><div id="hint">Drag to look around</div>
+<label class="bar"><span id="when">Noon</span><input id="day" type="range" min="0" max="100" value="45" aria-label="Time of day"></label>
+<script>
+const c=document.getElementById('c'),gl=c.getContext('webgl',{antialias:true}),$=i=>document.getElementById(i);
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,hash=(x,z)=>{const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s)};
+const noise=(x,z)=>{const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,f=t=>t*t*(3-2*t),m=(a,b,t)=>a+(b-a)*t;return m(m(hash(i,j),hash(i+1,j),f(u)),m(hash(i,j+1),hash(i+1,j+1),f(u)),f(v))};
+const high=(x,z)=>{const r=Math.hypot(x,z*1.12),n=noise(x*.55+9,z*.55+3)*1.1+noise(x*1.4,z*1.4)*.35;return Math.max(-1.2,(1-(r/4.3)**2)*1.7+n-.85)*(r<1.7?1+.55*(1-r/1.7):1)};
+const V=[];const tri=(a,b,d,col,sway=0)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const l=Math.hypot(...n)||1;n=n.map(v=>v/l);for(const p of[a,b,d])V.push(...p,...n,...col,sway)};
+const N=54,S=11/N,at=(i,j)=>{const x=-5.5+i*S+(hash(i,j)-.5)*S*.6,z=-5.5+j*S+(hash(j+7,i)-.5)*S*.6;return[x,high(x,z),z]};
+const land=y=>{const k=(hash(y*31,y*17)-.5)*.05;return y<.14?[.93+k,.84+k,.62+k]:y<1.15?[.42+k,.68+k,.33+k]:y<1.7?[.33+k,.55+k,.3+k]:[.62+k,.6+k,.58+k]};
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){const a=at(i,j),b=at(i+1,j),d=at(i,j+1),e=at(i+1,j+1);for(const t of[[a,d,b],[b,d,e]]){const y=(t[0][1]+t[1][1]+t[2][1])/3;if(y>-1.1)tri(...t,land(y))}}
+function cone(x,y,z,r,h,k,col,sway,top=0){for(let i=0;i<k;i++){const a=i/k*6.2832,b=(i+1)/k*6.2832,p=[x+Math.cos(a)*r,y,z+Math.sin(a)*r],q=[x+Math.cos(b)*r,y,z+Math.sin(b)*r];if(top){const s=[x+Math.cos(a)*top,y+h,z+Math.sin(a)*top],t=[x+Math.cos(b)*top,y+h,z+Math.sin(b)*top];tri(p,s,q,col,sway);tri(q,s,t,col,sway);tri(s,[x,y+h,z],t,col,sway)}else tri(p,[x,y+h,z],q,col,sway)}}
+for(let i=0,n=0;i<900&&n<74;i++){const x=(rnd()-.5)*8,z=(rnd()-.5)*8,y=high(x,z);if(y<.3||y>1.45||Math.hypot(x-1.2,z-1.5)<.75)continue;n++;const s=.7+rnd()*.6,g=.02+rnd()*.12;cone(x,y-.05,z,.045*s,.2*s,5,[.42,.3,.2],0,.035*s);for(let k=0;k<3;k++)cone(x,y+(.12+k*.17)*s,z,(.24-k*.06)*s,.3*s,7,[.15+g,.42+g,.27+g*.5],.25+k*.25)}
+{const x=1.2,z=1.5,y=high(x,z)-.05,w=.34,box=(x0,y0,z0,x1,y1,z1,col)=>{const q=(a,b,d,e)=>{tri(a,b,d,col);tri(a,d,e,col)};q([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]);q([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]);q([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]);q([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]);q([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0])};
+ box(x-w,y-.3,z-w*.8,x+w,y+.4,z+w*.8,[.95,.91,.84]);box(x-.07,y,z+w*.8,x+.07,y+.24,z+w*.8+.015,[.55,.3,.2]);box(x+.14,y+.14,z+w*.8,x+.26,y+.26,z+w*.8+.015,[2,1.6,.7]);box(x-.26,y+.14,z+w*.8,x-.14,y+.26,z+w*.8+.015,[2,1.6,.7]);
+ const r=[.78,.32,.24],a=[x-w-.05,y+.38,z+w*.8+.07],b=[x+w+.05,y+.38,z+w*.8+.07],d=[x+w+.05,y+.38,z-w*.8-.07],e=[x-w-.05,y+.38,z-w*.8-.07],t=[x-w-.05,y+.7,z],u=[x+w+.05,y+.7,z];tri(a,b,u,r);tri(a,u,t,r);tri(d,e,t,r);tri(d,t,u,r);tri(b,d,u,[.95,.91,.84]);tri(e,a,t,[.95,.91,.84])}
+const nLand=V.length/10;for(let i=0;i<60;i++)for(let j=0;j<60;j++){const s=.74,x=-22.2+i*s,z=-22.2+j*s;for(const t of[[[x,0,z],[x,0,z+s],[x+s,0,z]],[[x+s,0,z],[x,0,z+s],[x+s,0,z+s]]])tri(...t,[.16,.55,.68])}
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},p=gl.createProgram();
+gl.attachShader(p,sh(gl.VERTEX_SHADER,`attribute vec3 a,n,k;attribute float w;uniform mat4 m;uniform float t;uniform mediump float sea;varying vec3 N,K,Q;void main(){vec3 q=a;if(sea>.5){q.y=sin(q.x*1.7+t)*.05+cos(q.z*1.4+t*.8)*.05;N=normalize(vec3(-cos(a.x*1.7+t)*.14,1.,sin(a.z*1.4+t*.8)*.12));}else{q.x+=sin(t*1.6+a.x*3.+a.z*2.)*.035*w;N=n;}Q=q;K=k;gl_Position=m*vec4(q,1.);}`));
+gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 N,K,Q;uniform vec3 sun,lit,sky,eye;uniform float sea,night;void main(){vec3 n=normalize(N);float d=max(dot(n,sun),0.);vec3 k=K;float glow=step(1.2,K.r);if(glow>.5)k=mix(vec3(.5,.62,.68),vec3(1.25,.95,.45),night);vec3 col=glow>.5?k:k*(lit*d+sky*(.55+.3*n.y));vec3 v=normalize(eye-Q);if(sea>.5){float f=pow(1.-max(dot(n,v),0.),3.);col=mix(col,sky*1.15,f*.7)+lit*pow(max(dot(reflect(-sun,n),v),0.),60.)*.8;}float fog=smoothstep(9.,17.,length(Q.xz));gl_FragColor=vec4(mix(col,sky,fog),1.);}`));
+gl.linkProgram(p);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.STATIC_DRAW);
+[['a',3,0],['n',3,12],['k',3,24],['w',1,36]].forEach(([n,s,o])=>{const l=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,s,gl.FLOAT,false,40,o)});
+const U=n=>gl.getUniformLocation(p,n),mul=(a,b)=>{const o=[];for(let i=0;i<4;i++)for(let j=0;j<4;j++)o[i*4+j]=a[j]*b[i*4]+a[4+j]*b[i*4+1]+a[8+j]*b[i*4+2]+a[12+j]*b[i*4+3];return o};
+let yaw=.7,up=.42,far=10.5,vy=.12,held=new Map(),pinch=0,shown='',day=+(localStorage.getItem('day')||45);const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('day').value=day;$('day').oninput=e=>{day=+e.target.value;localStorage.setItem('day',day);name()};const name=()=>{$('when').textContent=day<18?'Sunrise':day<38?'Morning':day<58?'Noon':day<76?'Evening':'Night';$('when').style.width='66px'};name();
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);held.set(e.pointerId,[e.clientX,e.clientY]);vy=0;$('hint').style.opacity=0};
+c.onpointermove=e=>{const h=held.get(e.pointerId);if(!h)return;if(held.size===1){vy=-(e.clientX-h[0])*.006;yaw+=vy;up=Math.min(1.35,Math.max(.12,up+(e.clientY-h[1])*.005))}held.set(e.pointerId,[e.clientX,e.clientY]);if(held.size===2){const[a,b]=[...held.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)far=Math.min(16,Math.max(5,far*pinch/d));pinch=d}};
+c.onpointerup=c.onpointercancel=e=>{held.delete(e.pointerId);pinch=0};c.onwheel=e=>{e.preventDefault();far=Math.min(16,Math.max(5,far*(1+e.deltaY*.001)))};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')yaw-=.1;if(e.key==='ArrowRight')yaw+=.1;if(e.key==='ArrowUp')up=Math.min(1.35,up+.06);if(e.key==='ArrowDown')up=Math.max(.12,up-.06)});
+function draw(ms){const t=ms/1000,r=Math.min(devicePixelRatio||1,2),W=innerWidth*r|0,H=innerHeight*r|0;if(c.width!==W||c.height!==H){c.width=W;c.height=H;gl.viewport(0,0,W,H)}
+ if(!held.size){yaw+=calm?0:vy*(Math.abs(vy)>.02?1:0)+.0011;vy*=.93}
+ const a=(day/100)*3.6-.2,el=Math.sin(a),night=Math.min(1,Math.max(0,.35-el)*3),low=Math.max(0,1-Math.abs(el-.25)*2.6),sun=(()=>{const v=[Math.cos(a)*.8,Math.max(.22,Math.abs(el)),.5],l=Math.hypot(...v);return v.map(x=>x/l)})();
+ let sky=mix3([.56,.82,.91],[.05,.09,.2],night);sky=mix3(sky,[.98,.66,.48],low*.55*(1-night*.7));const lit=mix3(mix3([.8,.74,.64],[1,.56,.32],low*.8),[.2,.27,.45],night);
+ const top=`rgb(${sky.map(v=>Math.round(Math.min(1,v)*255))})`;if(top!==shown)document.body.style.backgroundColor=shown=top;
+ gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+ const dist=far*Math.min(2,Math.max(1,1.06*H/W)),eye=[Math.sin(yaw)*Math.cos(up)*dist,Math.sin(up)*dist+.4,Math.cos(yaw)*Math.cos(up)*dist],f=1/Math.tan(.42),n=.1,z=60,z3=(l=>eye.map((v,i)=>(v-[0,.4,0][i])/l))(Math.hypot(eye[0],eye[1]-.4,eye[2])),x3=(v=>{const l=Math.hypot(...v);return v.map(k=>k/l)})([z3[2],0,-z3[0]]),y3=[z3[1]*x3[2]-z3[2]*x3[1],z3[2]*x3[0]-z3[0]*x3[2],z3[0]*x3[1]-z3[1]*x3[0]],dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2];
+ const view=[x3[0],y3[0],z3[0],0,x3[1],y3[1],z3[1],0,x3[2],y3[2],z3[2],0,-dot(x3,eye),-dot(y3,eye),-dot(z3,eye),1],proj=[f*H/W,0,0,0,0,f,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0];
+ gl.uniformMatrix4fv(U('m'),false,mul(proj,view));gl.uniform1f(U('t'),calm?0:t);gl.uniform3fv(U('sun'),sun);gl.uniform3fv(U('lit'),lit);gl.uniform3fv(U('sky'),sky);gl.uniform3fv(U('eye'),eye);gl.uniform1f(U('night'),night);
+ gl.uniform1f(U('sea'),0);gl.drawArrays(gl.TRIANGLES,0,nLand);gl.uniform1f(U('sea'),1);gl.drawArrays(gl.TRIANGLES,nLand,V.length/10-nLand);requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script></body></html>

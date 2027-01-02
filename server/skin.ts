@@ -538,6 +538,110 @@ export function validateSkinCss(css: string, opts: { dir?: string; allowedFiles?
   return [...new Set(errors)];
 }
 
+// A skin from the Market that isn't one of ours: colors, corners and lettering, and nothing else. The Market's own tidy-up
+// writes every one of them in exactly this form (scripts/plain-skin.mjs in the public list), so this is a second lock: if a
+// sheet with anything more in it ever got on that list, no OS would take it. What each token may hold here is what that
+// file writes, no wider: a color is #rrggbb, a corner is 32px at most, a font is one from its list.
+const PLAIN_COLOR = "#[0-9a-f]{6}", PLAIN_TINT = `(?:${PLAIN_COLOR}|rgba\\(\\d{1,3}, \\d{1,3}, \\d{1,3}, [01](?:\\.\\d{1,3})?\\))`, PLAIN_NUMBER = "-?\\d{1,3}(?:\\.\\d{1,3})?";
+const PLAIN_FONTS = new Set(("Barlow|Barlow Condensed|Big Shoulders Display|IBM Plex Mono|system-ui|sans-serif|serif|monospace|ui-sans-serif|ui-serif|ui-monospace|ui-rounded|-apple-system|BlinkMacSystemFont|Inter|Helvetica Neue|Helvetica|Arial|Arial Narrow|Segoe UI|Roboto|Verdana|Tahoma|Trebuchet MS|"
+  + "Avenir|Avenir Next|Avenir Next Condensed|Futura|Gill Sans|Optima|SF Pro Text|SF Pro Display|SF Pro Rounded|New York|Georgia|Times New Roman|Times|Palatino|Garamond|Baskerville|Charter|Cambria|Didot|Rockwell|SF Mono|Menlo|Monaco|Consolas|Courier New|Courier|Cascadia Code|JetBrains Mono|Fira Code|Source Code Pro").split("|"));
+const shaped = (of: string) => { const r = new RegExp(`^(?:${of})$`); return (v: string) => r.test(v); };
+/** So many pixels, and no more. */
+const upTo = (most: number) => (v: unknown) => { const m = typeof v === "string" ? /^(\d{1,3}(?:\.\d{1,3})?)px$/.exec(v) : null; return !!m && Number(m[1]) <= most; };
+const plainColor = shaped(PLAIN_COLOR), plainTint = shaped(PLAIN_TINT), plainShadow = shaped(`none|${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_TINT}(?:, ${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_NUMBER}px ${PLAIN_TINT}){0,2}`);
+const PLAIN_STOP = `${PLAIN_TINT}(?: \\d{1,3}(?:px|%)?){0,2}`;
+const PLAIN_VALUES = new Map<string, (v: string) => boolean>(([
+  ["bg-0 bg-1 bg-2 bg-3 bg-4 text text-2 text-3 text-4 signal signal-ink signal-text code-accent alert alert-ink alert-text ok viz-1 viz-2 viz-3 logo-b sticky-amber sticky-bone sticky-olive sticky-sky sticky-rose sticky-ink sticky-olive-ink", plainColor],
+  ["line line-2 signal-soft alert-soft logo-ghost", plainTint],
+  ["ui cond mono display", (v) => { const all = v.split(", "); return all.length <= 8 && all.every((f) => PLAIN_FONTS.has(f.replace(/^"([^"]*)"$/, "$1"))); }],
+  ["label-case display-case", shaped("none|uppercase")], ["label-spacing display-spacing", (v) => /^\d(\.\d{1,3})?$/.test(v) && Number(v) <= 2],
+  ["radius-sm radius-md radius-lg", upTo(32)], ["radius-pill", upTo(999)], ["border-w", upTo(3)],
+  ["shadow-1 shadow-2", (v) => plainShadow(v) && [...v.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].every((m) => Math.abs(+m[1]) <= 40 && Math.abs(+m[2]) <= 40 && +m[3] >= 0 && +m[3] <= 80 && Math.abs(+m[4]) <= 20)],
+  ["hazard", shaped(`${PLAIN_TINT}|(?:repeating-)?linear-gradient\\(-?\\d{1,3}deg(?:, ${PLAIN_STOP}){2,8}\\)`)],
+] as [string, (v: string) => boolean][]).flatMap(([names, ok]) => names.split(" ").map((n) => [n, ok] as const)));
+const PLAIN_TWINS: Record<string, string> = { "signal-rgb": "signal", "alert-rgb": "alert", "ok-rgb": "ok" }; // (the same color once more, as numbers)
+const PLAIN_CARD: Record<string, (v: any) => boolean> = {
+  name: (v) => typeof v === "string", defaultTheme: (v) => ["dark", "light", "system"].includes(v),
+  themeColor: (v) => only(v, { dark: shaped("#(?:[0-9a-f]{3}){1,2}"), light: shaped("#(?:[0-9a-f]{3}){1,2}") }), radius: (v) => only(v, { sm: upTo(32), md: upTo(32), lg: upTo(32), pill: upTo(999) }),
+};
+const only = (v: unknown, may: Record<string, (v: any) => boolean>) => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([k, x]) => Object.hasOwn(may, k) && may[k](x));
+/** What a Market skin by somebody else has in it that it can't have. Empty: it's only colors, corners and lettering. */
+export function plainSkinErrors(files: ReadonlyMap<string, Buffer>): string[] {
+  if ([...files.keys()].sort().join() !== "skin.css,skin.json") return ["it can only have a skin.json and a skin.css"];
+  let card: unknown; try { card = JSON.parse(files.get("skin.json")!.toString("utf8")); } catch { return ["skin.json can't be read"]; }
+  if (!only(card, PLAIN_CARD)) return ["skin.json sets more than a name, colors and corners"];
+  const lines = files.get("skin.css")!.toString("utf8").split("\n"); let inside: Map<string, string> | null = null;
+  if (lines.pop() !== "") return ["skin.css isn't in the Market's own form"];
+  for (const [i, line] of lines.entries()) {
+    const set = inside && line.length <= 600 ? /^  --([a-z0-9-]+): ([^;{}\\]+);$/.exec(line) : null;
+    if (inside && set) {
+      const [, token, v] = set, of = PLAIN_TWINS[token] && inside.get(PLAIN_TWINS[token]);
+      if (of ? v === [1, 3, 5].map((n) => parseInt(of.slice(n, n + 2), 16)).join(", ") : PLAIN_VALUES.get(token)?.(v)) { inside.set(token, v); continue; }
+    } else if (!inside && /^:root(\[data-theme="(dark|light)"\])? \{$/.test(line)) { inside = new Map(); continue; } else if (inside && line === "}") { inside = null; continue; }
+    return [`skin.css, line ${i + 1}: more than colors, corners and lettering`];
+  }
+  return inside ? ["skin.css isn't in the Market's own form"] : [];
+}
+
+function section(css: string, selector: RegExp) {
+  const values: Record<string, string> = {};
+  for (const match of css.matchAll(selector)) {
+    for (const one of match[1].split(";")) {
+      const p = one.length > 2000 ? null : /--([\w-]+)\s*:\s*([^;{}]+)/.exec(one); // (nothing a phone draws with is that long, and a very long one only takes time)
+      if (p) values[p[1]] = p[2].trim();
+    }
+  }
+  return values;
+}
+/** Each token worked out once, and never longer than a color or a font needs: tokens that point at each other twice over
+ *  would otherwise double with every step, and a few hundred letters of skin could hold up the whole server. */
+const LONGEST = 400, DEEPEST = 20;
+export function resolveTokens(values: Record<string, string>) {
+  const done = new Map<string, string>();
+  function value(name: string, parents: Set<string>): string {
+    const known = done.get(name);
+    if (known !== undefined) return known;
+    const raw = values[name] ?? "";
+    if (parents.has(name) || parents.size >= DEEPEST || raw.length > LONGEST) return "";
+    const next = new Set(parents).add(name);
+    const out = raw.replace(/var\(\s*--([\w-]+)(?:,\s*([^()]+))?\s*\)/g,
+      (_, ref: string, fallback?: string) => value(ref, next) || fallback?.trim() || "");
+    done.set(name, out.length > LONGEST ? "" : out);
+    return done.get(name)!;
+  }
+  return Object.fromEntries(Object.keys(values).map((name) => [name, value(name, new Set())]));
+}
+/** A style sheet's tokens in the dark and in the light. Quick whatever is in it: one skin can't hold up the server. */
+export function lookTokens(sheet: string) {
+  let css = "";
+  for (let at = 0; at < sheet.length;) { const from = sheet.indexOf("/*", at), to = from < 0 ? -1 : sheet.indexOf("*/", from + 2); css += sheet.slice(at, from < 0 ? undefined : from); at = from < 0 || to < 0 ? sheet.length : to + 2; }
+  const shared = section(css, /:root\s*\{([^{}]*)\}/g);
+  return {
+    dark: resolveTokens({ ...shared, ...section(css, /:root\[data-theme=["']?dark["']?\]\s*\{([^{}]*)\}/g) }),
+    light: resolveTokens({ ...shared, ...section(css, /:root\[data-theme=["']?light["']?\]\s*\{([^{}]*)\}/g) }),
+  };
+}
+
+/** Try It uses the phone's reader (including older official sheets), then the plain skin's allowlist.
+ * What comes out is only what a Market skin may say, each value read by its own strict rule: no selector, address,
+ * picture or font file from the sheet ever reaches the window. */
+export function plainSkinPreview(files: ReadonlyMap<string, Buffer>) {
+  const card = JSON.parse(files.get("skin.json")!.toString("utf8"));
+  const looks = lookTokens(files.get("skin.css")?.toString("utf8") ?? "");
+  const pick = (tokens: Record<string, string>) => {
+    const out: Record<string, string> = {};
+    for (const [name, check] of PLAIN_VALUES) {
+      const value = name.startsWith("radius-") ? card.radius?.[name.slice(7)] ?? tokens[name] : tokens[name];
+      if (typeof value === "string" && check(value)) out[name] = value;
+    }
+    for (const [twin, name] of Object.entries(PLAIN_TWINS)) {
+      if (out[name]) out[twin] = [1, 3, 5].map((n) => parseInt(out[name].slice(n, n + 2), 16)).join(", ");
+    }
+    return out;
+  };
+  return { dark: pick(looks.dark), light: pick(looks.light), theme: card.defaultTheme === "light" ? "light" : card.defaultTheme === "dark" ? "dark" : "system" };
+}
+
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/&#x([0-9a-fA-F]{1,6});?/gi, (_m, hex: string) => {

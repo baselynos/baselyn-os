@@ -21,6 +21,7 @@ import type { AddressState } from "../src/lib/share-addresses.ts";
 import * as connected from "./connected-projects.ts";
 import * as features from "./features.ts";
 import { OWNER, PRODUCT } from "./instance.ts";
+import * as online from "./online.ts";
 import * as schedules from "./schedules.ts";
 import * as timers from "./timers.ts";
 import { CONFLICT_LIMITS, readCachedConflict } from "./update-conflict.ts";
@@ -52,6 +53,8 @@ export type AgentHealth = {
     connected: { total: number; ok: number; offline: number; revoked: number };
   };
   phones: { enabled: boolean; connected: boolean | null; pairedCount: number | null };
+  /** What goes through baselynos.app right now, why, and what the site is and isn't sent (docs/ONLINE.md). */
+  online: online.OnlineReport;
   schedules: {
     enabled: boolean;
     checked: boolean;
@@ -320,6 +323,7 @@ async function build(): Promise<AgentHealth> {
     features: featureCounts(),
     sharing: share,
     phones: phone,
+    online: online.report(),
     schedules: sched,
     timers: loops,
     updates,

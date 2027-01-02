@@ -1,4 +1,4 @@
-// What Settings → Updates and Settings → Add-ons & Skins are told when a request of theirs fails (server/index.ts):
+// What Settings → Updates and the Market are told when a request of theirs fails (server/index.ts):
 // the server decides here, at its edge, which words the owner may see. A message from the OS's own code (a refusal
 // written for the owner: "An OS update is running…") goes out marked `plain: true`, and only a message marked so is
 // shown as it is (src/lib/api.ts, src/lib/plain-error.ts). Anything else (an error nobody wrote for the owner: a file

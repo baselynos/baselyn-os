@@ -10,6 +10,8 @@
 
 /** An add-on's own link the app can open too (lib/addon.ts `links`). */
 export type AppPlace = { key: string; feature: string; max: number; phone?: string };
+/** The core's areas whose link is one key and an id ("?artifact=<id>"): followed, and opened in the app, as an add-on's. */
+export const CORE_LINKS = [{ key: "artifact", view: "artifacts", feature: "artifacts", max: 24, phone: "play/" }] as const;
 
 const APP = "bruceworks://"; // the app's own scheme (its name from before it was called Baselyn)
 export const CARRIER = "https://baselynos.app/open/";

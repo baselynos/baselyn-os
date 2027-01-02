@@ -349,6 +349,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     tip: "One agent is enough for most people. Another one helps when the work or the voice is really different.",
   },
   {
+    id: "artifacts", q: "How do I get a game, a 3D world or a demo made for me?", area: "agent", needs: ["artifacts"], for: ["owner"],
+    view: "artifacts", go: "?view=artifacts", lands: "Artifacts",
+    also: ["Artifacts", "Artifact", "Mini game", "3D world", "Wireframe", "Interactive page", "Demo", "Play"],
+    steps: [
+      { open: "artifacts" },
+      { say: "Ask any of your agents in a chat: “Make me an artifact: a memory game with our cats.”", do: [] },
+      { say: "Tap the link it sends, or open it here. It fills the screen, on the phone too.", do: [{ click: "Cleaning Day: Pick a Look" }] },
+      { say: "Play, tick or pick. What you do in it is remembered, and your crew can read it.", do: [] },
+      { say: "Want it different? Say so in the chat. It comes back as a new version, and [Older Versions] keeps the ones before.", do: [{ css: ".art-play [aria-label=More]" }, { see: "Older Versions" }] },
+    ],
+  },
+  {
     id: "crew-working", q: "What is the crew working on?", area: "agent", needs: ["crew"], view: "agents", go: "?crew=roster",
     also: ["What are the agents doing?", "Is my agent busy?", "Agent status"],
     steps: [
@@ -760,6 +772,16 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Click [Look], then [Appearance] at the top of the page.",
       { say: "Next to [Theme], click [Light], [Dark] or [System].", do: [{ see: "Theme" }, { click: "Light" }, { click: "Dark" }, { see: "System" }] },
     ],
+  },
+  {
+    id: "market", q: "How do I get a new look from the Market?", area: "setup", needs: ["market"], for: ["owner"], view: "market", go: "?view=market", lands: "Latest",
+    also: ["Market", "Skins", "Get a skin", "Add-ons", "Setups", "Change the colors", "Store"],
+    steps: [
+      { open: "market" },
+      { say: "Click a picture to see more of it, and what it can and can't do.", do: [] },
+      { say: "Click [Get and Use] to put a skin on. To go back, open [Yours] and pick Field Manual.", do: [{ see: "Get and Use" }, { click: "Yours" }, { see: "Field Manual" }] },
+    ],
+    tip: "A skin only changes how your OS looks. It can't read anything or run anything.",
   },
   {
     id: "turn-on-an-area", q: "How do I turn an area on or off?", area: "setup", for: ["owner"], view: "settings", go: "?view=settings&section=features", lands: "Features",

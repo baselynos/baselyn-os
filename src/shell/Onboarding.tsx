@@ -65,6 +65,8 @@ type OnboardingStatus = {
   start?: boolean;
   canMessage?: boolean;
   relayReady?: boolean;
+  /** The mailbox whose yes brings App Links too, or null (server/online.ts bringsLinks). */
+  appLinks?: string | null;
   pending: boolean;
   alreadySetUp: boolean;
   product: string;
@@ -377,7 +379,7 @@ export function OnboardingHost() {
         blocks,
         experience,
         applyFeatures,
-        ...(st?.pending && st.canMessage ? { messaging: { mode: messageMode, handle: username, offlineSearch: messageMode === "public", ...(joinCode?.trim() && { joinCode }) } } : {}),
+        ...(st?.pending && st.canMessage ? { messaging: { mode: messageMode, handle: username, offlineSearch: messageMode === "public", ...(st.appLinks && { appLinks: st.appLinks }), ...(joinCode?.trim() && { joinCode }) } } : {}),
         skippedAgent: !st?.hermes.reachable,
       });
       if (res?.features?.features) {
@@ -569,7 +571,7 @@ export function OnboardingHost() {
 
               {st.pending && st.canMessage && <section className="ob-messages" aria-label="Messages">
                 <strong>Messages</strong>
-                <MessageAudience value={messageMode} name={st.owner} handle={username} onChange={setMessageMode} disabled={saving} canConnect={!!st.relayReady}>
+                <MessageAudience value={messageMode} name={st.owner} handle={username} onChange={setMessageMode} disabled={saving} canConnect={!!st.relayReady} appLinks={st.appLinks ? { for: st.appLinks, said: false } : undefined} saves="Finish setup">
                   {messageMode === "local" ? <p>You can go online later in Messages.
                     {!st.relayReady && " This install needs a relay address first."}</p> : <>
                     <label htmlFor="ob-username">Choose a username</label>

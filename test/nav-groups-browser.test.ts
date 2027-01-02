@@ -65,7 +65,7 @@ test("one button for areas that belong together: its tabs, the one you used last
 
   await p.click(act("Files"), "Files");
   await view(p, "files");
-  assert.deepEqual(await tabs(p), ["Files", "Library", "Office"]);
+  assert.deepEqual(await tabs(p), ["Files", "Library", "Office", "Artifacts"]);
   await p.click(areaTab("Library"), "the Library tab");
   await view(p, "library");
   assert.equal(await p.eval(`${act("Files")}.classList.contains("active")`), true, "Files stays lit in Library");

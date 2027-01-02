@@ -136,6 +136,7 @@ import * as kitchenAgent from "./kitchen-agent.ts"; // the household agent's loo
 import * as kitchenAsks from "./kitchen-asks.ts"; // the shopping list, when a person asks the household agent (config family.listAsks)
 import { relayTrusted as familyRelayTrusted, syncTrusted as familyCopyTrusted } from "./family-copy.ts";
 import * as channels from "./channels.ts"; // Crew → Channels: sections, channels, posts and linked chats; agents post in through the agent API
+import * as artifacts from "./artifacts.ts"; // Files → Artifacts: the pages the crew makes to be played with (docs/ARTIFACTS.md)
 import * as asks from "./asks.ts"; // asks: an agent's "go?" or question for the owner, with a phone ping; answered in Command → Needs you
 import * as secretAsks from "./secret-asks.ts"; // the secret card: an agent asks for a key, the owner gives it privately
 import * as agentRoutes from "./agent-routes.ts"; // the agent API's catalog (GET /os/api/agent/actions) and its build-never-destroy routes; scripts/bwos + bwos-mcp read it
@@ -146,7 +147,7 @@ import * as mcpHttp from "./mcp-http.ts";
 import { AI_ACCESS_PRESETS, AI_SCOPES } from "../src/lib/ai-scopes.ts";
 import * as updates from "./updates.ts"; // owner-initiated OS updates (Settings → Updates)
 import { designSkin, setPhoneDefault } from "./skin-studio.ts";
-import * as catalog from "./catalog.ts"; // zero-hosting Add-ons & Skins catalog (Settings → Add-ons & Skins)
+import * as catalog from "./catalog.ts"; // zero-hosting Add-ons & Skins catalog (the Market)
 import { ownerError, ownerFailure } from "./owner-words.ts"; // what those two screens may show of a failure
 import * as onboarding from "./onboarding.ts"; // first-run tactile setup walkthrough (server/onboarding.ts)
 import * as desktopLine from "./desktop-line.ts";
@@ -444,7 +445,11 @@ on("GET", "/os/api/config", (_q, res) => json(res, 200, {
 // approvals: not an /os/api/agent/* route, and a request carrying an Authorization header (an agent key) is refused.
 const OWNER_ONLY = { error: `Agents can't see or change the feature switches. Only ${inst.OWNER} can.` };
 const SIGNINS_OWNER = { error: `Agents can't see the sign-ins. Only ${inst.OWNER} can.` };
-on("GET", "/os/api/features", (req, res) => (req.headers.authorization ? json(res, 403, OWNER_ONLY) : json(res, 200, features.state())));
+on("GET", "/os/api/features", (req, res) => {
+  if (req.headers.authorization) return json(res, 403, OWNER_ONLY);
+  const { byItself, ...state } = features.state(); // (why a switch is on by itself is the owner's own business: a viewer isn't told)
+  json(res, 200, people.personOf(req)?.role === "owner" ? { ...state, byItself } : state);
+});
 // Sign-ins (server/signins.ts): which accounts this OS leans on are signed in, and Test for one. Owner only: agents never see them.
 on("GET", "/os/api/signins", async (req, res, u) => (req.headers.authorization ? json(res, 403, SIGNINS_OWNER) : json(res, 200, await signins.list(req, u.searchParams.get("fresh") === "1"))));
 // Connect a computer (server/connect.ts): the owner's own sign-in makes the setup command and takes a computer off.
@@ -504,6 +509,18 @@ const shownTo = <T extends { catalog: catalog.CatalogResponse }>(req: IncomingMe
 on("GET", "/os/api/catalog", ownerRoute("catalog", async (req, res) => {
   if (!catalogOwner(req, res)) return;
   json(res, 200, await catalog.list(viewFor(req)));
+}));
+on("GET", "/os/api/catalog/skins/:id/preview", ownerRoute("catalog", async (req, res, u, [id]) => {
+  if (!catalogOwner(req, res)) return;
+  const look = await catalog.previewSkin(id, u.searchParams.get("v"));
+  if (!look) return ownerSays(res, 404, "That look isn't available to try right now.", "catalog");
+  json(res, 200, look);
+}));
+on("GET", "/os/api/catalog/picture/:kind/:id/:n", ownerRoute("catalog", async (req, res, _u, [kind, id, n]) => {
+  if (!catalogOwner(req, res)) return;
+  const bytes = await catalog.shopPicture(kind, id, n);
+  if (!bytes) return ownerSays(res, 404, "There's no picture here.", "catalog");
+  res.writeHead(200, { "Content-Type": "image/webp", "Content-Length": bytes.length, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" }).end(bytes);
 }));
 on("POST", "/os/api/catalog/studio/design", ownerRoute("catalog", async (req,res) => {
   if (!catalogOwner(req,res)) return;
@@ -1753,6 +1770,7 @@ spaces.register({ on, json, body });
 asks.register({ on, json, body, agentOf });
 secretAsks.register({ on, json, agentOf });
 channels.register({ on, json, body, agentOf });
+artifacts.register({ on, json, body, agentOf });
 familySync.register({ on, json });
 kitchen.register({ on, json, body });
 kitchenAgent.register({ on, json }); // the household agent's look at Kitchen (read only, both kinds of OS)
@@ -1763,6 +1781,7 @@ registerBlockedPaths([
   ...config.agentBrowserProfiles, // the crew browser's own profile (Camofox's sign-ins): its default, and the config's agentBrowser.profileDir
   join(DATA, "calendar-checkoffs"),
   join(DATA, "school-essays"),
+  artifacts.DIR, // the Artifacts shelf: pages the crew made, and what was done in them
   ...connectors.STORE_PATHS, // Connect an AI's keys (the store and its temp files)
   aiAccess.STORE_DIR, // Scoped AI Access keys & Remote MCP OAuth store (mode-700 directory)
   join(DATA, "ai-access.json"),

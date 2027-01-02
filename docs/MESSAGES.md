@@ -19,6 +19,10 @@ For a private label use More → Add nickname on desktop or Conversation details
 a paired device. Clear the field to restore the profile name. Nicknames stay on the owner’s OS and
 paired screens. Searching conversations checks both names and the current username.
 
+Going online through baselynos.app turns on **App Links** too, once a paired phone's app opens the links, and Local turns
+it off again. Message Privacy says so, and the save that sends back the mailbox it named (`appLinks`) is the owner's yes, kept for that mailbox.
+An owner's own choice in Settings → Features wins. What the site is and isn't sent: [ONLINE.md](ONLINE.md).
+
 Read receipts, online status and last seen are independent. Online activity comes from
 a visible conversation or inbox. Agents have no inbox access. A notification can show the sender and
 kind of item without revealing the contents. Changing a profile does not give anyone project access.
@@ -61,7 +65,9 @@ only to 127.0.0.1 on `MESSAGES_PORT` (4194 by default). Its only source dependen
 publish one plain email address in Message Privacy: who answers for this mailbox. Nothing is shown without it.
 Use a private tunnel to loopback or a TLS reverse proxy on a domain you control. Keep the OS itself private.
 Set `BWOS_MESSAGES_RELAY` in the OS service environment to that exact HTTPS origin, or to the
-tunnel's loopback origin. Leave it unset to disable online enrollment. Never reuse a relay address
+tunnel's loopback origin. An OS that uses a loopback origin also sets `BWOS_MESSAGES_RELAY_NAME` to the mailbox's public
+HTTPS origin: nothing is sent there, it's how the OS knows which mailbox the owner said yes to ([ONLINE.md](ONLINE.md)).
+Leave `BWOS_MESSAGES_RELAY` unset to disable online enrollment. Never reuse a relay address
 with another directory. GET /health returns a minimal status. The signed POST endpoints are /v1/profile,
 /v1/search, /v1/connect, /v1/sync, /v1/wait, /v1/block, /v1/report, /v1/erase and /v1/codes. Each request is signed with the owner OS's existing identity.
 Each signing identity owns its current and former handles. A rename includes the previous handle

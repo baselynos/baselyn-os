@@ -31,6 +31,7 @@ import { ContentError } from "./content-files.ts";
 import { named, OWNER, PRODUCT, STOCK } from "./instance.ts";
 import { ACTIONS as FAMILY_ACTIONS, COPY_ACTIONS as FAMILY_COPY_ACTIONS, envAgent as familyEnvAgent, kitchenAllowed as familyKitchenAllowed, noteAllowed as familyNoteAllowed } from "./family.ts";
 import { ACTIONS as ASK_ACTIONS } from "./asks.ts";
+import { ACTIONS as ARTIFACT_ACTIONS } from "./artifacts.ts";
 import { ACTIONS as CHANNEL_ACTIONS } from "./channels.ts";
 import { ACTIONS as SECRET_ACTIONS } from "./secret-asks.ts";
 import { SERVER_ADDONS } from "../addons/server.ts";
@@ -574,6 +575,7 @@ for (const a of SERVER_ADDONS) CATALOG.push(...(a.actions ?? []));
 // Asks (server/asks.ts): the owner's go on a step, or an answer, when the agent can't wait for an approval
 CATALOG.push(...ASK_ACTIONS);
 CATALOG.push(...CHANNEL_ACTIONS);
+CATALOG.push(...ARTIFACT_ACTIONS);
 // The secret card (server/secret-asks.ts): ask the owner for a key; nothing here ever gives or reads one
 CATALOG.push(...SECRET_ACTIONS);
 // These are discoverable here. Calling them requires a separate desktop browser agent key for this OS.

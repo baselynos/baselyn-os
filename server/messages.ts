@@ -52,6 +52,7 @@ import { keyIn } from "../src/lib/secret-shape.ts";
 import { personOf } from "./people.ts";
 import { type SendOutcome, type SendRefusal, isSendRefusal, refused } from "../src/lib/message-send.ts";
 import * as features from "./features.ts";
+import * as online from "./online.ts";
 import { notify, tell } from "./notify.ts";
 import { nap as napFor } from "./nap.ts";
 import { privateStore } from "./private-store.ts";
@@ -370,7 +371,7 @@ type Link = {
 };
 // vaultMarks: saves to the Vault that are done whose mark is still to be taken out of the agent's .env
 type BlockedPerson = { identity: string; name: string; handle?: string; at: number; pending?: string };
-type Links = { blocked?: BlockedPerson[]; erase?: { handle: string; origin: string }; revoking?:Grant[]; network?:Profile; v: 1; invites: Invite[]; links: Link[]; settings: Overview["settings"]; dropped: number; vaultMarks?: { profile: string; op: string }[] };
+type Links = { blocked?: BlockedPerson[]; erase?: { handle: string; origin: string }; siteYes?: string; revoking?:Grant[]; network?:Profile; v: 1; invites: Invite[]; links: Link[]; settings: Overview["settings"]; dropped: number; vaultMarks?: { profile: string; op: string }[] };
 let linksCache: Links | null = null;
 function loadLinks(): Links {
   if (broken) throw bad(UNREADABLE, 503);
@@ -3222,14 +3223,19 @@ export function register({ on, json, body }: Kit, isOwner: (req: IncomingMessage
   });
   every("messages-carry", "Messages: carrying to linked OSes", 10_000, carry, { first: 0, on: () => features.on("messages"), what: "Keeps one held request open to each OS this one linked to through its invite, and sends what's waiting; tells an open screen when a linked OS stops answering." });
   every("messages-sweep", "Messages: locked notes and keys", 60_000, sweep, { first: 0, what: "Wipes locked notes whose time ran out (switched off too), and makes a new box key every 7 days." });
-  features.onChange(() => { if (!features.on("messages")) stopAll(); });
+  features.onChange(() => { if (!features.on("messages")) { stopAll(); online.setMailbox(undefined); } });
 }
 
 // A directory link uses the same pinned signing key, check words, outbox, encrypted messages,
 // receipts, storage and owner access rules as a direct link. Only the transport is different.
-type Profile = Omit<Network, "connected" | "photos">;
+type Profile = Omit<Network, "connected" | "photos" | "appLinks">;
 const offline: Profile = { handle: "", mode: "local", presence: false, lastSeen: false };
 const profile = (): Profile => loadLinks().network ?? offline;
+/** Has the owner said yes to App Links with this mailbox? A yes given for another one doesn't count here. */
+const saidYes = () => !!loadLinks().siteYes && loadLinks().siteYes === online.mailboxName();
+const answering = () => Date.now() - onlineAt < 45000;
+/** Tells server/online.ts where the owner stands: App Links comes and goes with it. */
+const tellOnline = () => online.setMailbox(!features.on("messages") ? undefined : !["private", "public"].includes(profile().mode) ? null : { name: online.mailboxName(), yes: saidYes(), answering });
 const USERNAME = /^[a-z][a-z0-9_]{2,23}$/;
 const relayOrigin = () => {
   const address = process.env.BWOS_MESSAGES_RELAY;
@@ -3250,11 +3256,13 @@ let onlineAt = 0,
   needsCode = false; // the line is invite only and turned the last save away: every screen asks for the code
 const presence = new Map<string, { online?: boolean; lastSeen?: number }>();
 const contactPhotos = new Map<string, { tag: string; photo: string }>();
+const linksView = (): Network["appLinks"] => { const at = online.bringsLinks(); return at ? { for: at, said: profile().mode !== "local" && saidYes() } : undefined; };
 const networkView = (): Network => ({ ...profile(), blocks: 1,
   ...(profile().safety && { coverOffensive: !!loadLinks().settings.coverOffensive, abuseContact: contactAddress(profile().abuseContact) || undefined }),
   ...(loadLinks().erase && { deletePending: true as const }),
   ...(needsCode && { needsCode: true as const }),
-  editable: true, photos: true, connected: profile().mode !== "local" && Date.now() - onlineAt < 45000 });
+  ...(linksView() && { appLinks: linksView() }),
+  editable: true, photos: true, connected: profile().mode !== "local" && answering() });
 const networkBusy = "Messages can’t reach the relay. Try again in a moment.";
 const networkOnly = "Choose Private or Public in Messages to use the relay.";
 async function relay(op: "profile" | "search" | "connect" | "sync" | "wait" | "report" | "block" | "erase" | "codes", data: unknown, turn: Turn, cancel?: AbortSignal) {
@@ -3376,11 +3384,16 @@ export async function configureNetwork(input: any, turn = turnNow()) {
     change((t) => {
       if (!old.handle && next.handle) t.links.settings.coverOffensive ??= true;
       t.links.network = next;
+      // The yes to App Links is the owner's only from a screen that said it comes too, and only for the mailbox it said
+      // (`appLinks` in the save: what linksView gave it). Local takes it back.
+      if (mode === "local") delete t.links.siteYes;
+      else if (typeof input.appLinks === "string" && input.appLinks === online.bringsLinks()) t.links.siteYes = input.appLinks;
     });
     needsCode = false;
     onlineAt = mode === "local" ? 0 : Date.now();
     pulseAt = 0;
     presence.clear(); contactPhotos.clear();
+    tellOnline();
     changed(null);
     return networkView();
   } finally {
@@ -3586,6 +3599,7 @@ function relayContact(t: Tx, row: any, now: number) {
   }
 }
 async function syncNetwork() {
+  if (!configuring) tellOnline(); // (at start too: the first look at the stored profile is here)
   if (features.on("messages") && loadLinks().erase) return void await finishErase(turnNow());
   if (!features.on("messages") || configuring || syncing) return;
   // A lost reply cannot leave a block only on one side. One retry per ordinary poll,
@@ -3922,6 +3936,7 @@ async function deleteAccount(input: any, turn: Turn) {
     t.links.invites = [];
     for (const l of t.links.links) stopLink(t, l);
     delete t.links.network;
+    delete t.links.siteYes;
     delete t.links.blocked;
   }); // (what was covered in the chats that stay is still covered: the setting stays with them)
   accountGeneration++;
@@ -3930,6 +3945,7 @@ async function deleteAccount(input: any, turn: Turn) {
   presence.clear(); contactPhotos.clear(); uploads.clear();
   onlineAt = pulseAt = wakeAfter = 0;
   ack = [];
+  tellOnline();
   changed(null);
   return await finishErase(turn) ? { deleted: true } : { deletePending: true };
 }

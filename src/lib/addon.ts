@@ -18,6 +18,7 @@ export type AddonFeature<F extends string = string> = {
   needs?: string; // the area it lives inside: off whenever that one is
   after?: string; // the switch it's listed after (else at the end)
   says?: string; // one short line that stays on its row, for one that sends something out, can cost money or lets someone in
+  agents?: string; // one or two sentences every agent reads when it connects, while this is on: when to use it, and what not to do instead
 };
 /** What the server asks an add-on when it starts: is this the owner's own OS (no `instance` block), and the config. */
 export type AbsentCtx = { stock: boolean; config: Record<string, any>; exists: (path: string) => boolean; expand: (path: string) => string };
