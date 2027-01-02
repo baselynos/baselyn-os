@@ -211,7 +211,7 @@ test("the deadline is exclusive even if the menu stayed open. No late request", 
   await page.touchOnly();
   await page.waitFor(el(".msg-back"), "phone layout");
   await page.eval('document.querySelector(".side-scrim")?.click()');
-  // a finger held on the message brings up its time and its two buttons
+  // a finger held on the message brings up its time and its three buttons (React, Send to agent, More)
   const held = async () => {
     await page.longPress(el(last + " .msg-text"));
     await page.waitFor(el(last + "[data-held]"), "the message held");
@@ -227,8 +227,8 @@ test("the deadline is exclusive even if the menu stayed open. No late request", 
       const box = el.matches("button") ? el.getBoundingClientRect() : range.getBoundingClientRect();
       return box.top + box.height / 2;
     });
-    return centres.length === 3 && Math.max(...centres) - Math.min(...centres) <= 2;
-  })()`), "its time and both buttons share a centre line");
+    return centres.length === 4 && Math.max(...centres) - Math.min(...centres) <= 2;
+  })()`), "its time and its buttons share a centre line");
   assert.ok(await page.eval(`(() => {
     const step = ${el(last + " .msg-meta .msg-out")}, acts = ${el(last + " .msg-acts")}.getBoundingClientRect(), at = step?.getBoundingClientRect();
     return !!step?.textContent && at.height > 0 && (at.top >= acts.bottom - 1 || at.bottom <= acts.top + 1 || at.left >= acts.right - 1 || at.right <= acts.left + 1);
@@ -245,7 +245,7 @@ test("the deadline is exclusive even if the menu stayed open. No late request", 
 });
 
 test("with no buttons on a message, the keyboard still reaches its time and how far it got", { skip }, async t => {
-  // Crew off: no Send to agent. What an answer and a shared skin have left is the skin's own dots, while Undo lasts.
+  // Crew off: no Send to agent. Their OS from before reactions: no React. What an answer and a shared skin have left is the skin's own dots, while Undo lasts.
   assert.equal((await a.api.put("/os/api/features", { crew: false })).status, 200);
   try {
     const ask = (await b.api.post(path() + "/ask", { title: "Which pier?", choices: ["North", "South"] })).data.item.id;
@@ -255,7 +255,8 @@ test("with no buttons on a message, the keyboard still reaches its time and how 
     await seed("See you there.");
     const answer = (await a.api.get(path())).data.items.find((x: any) => x.kind === "answer" && x.dir === "out").id;
     await until(async () => (await item(a, link, answer)).out.state, state => state === "delivered", "the answer delivered");
-    const page = await open(t, a);
+    const page = await open(t, a, `{ const real = window.fetch; window.fetch = async (...x) => { const r = await real(...x); if (!/\\/os\\/api\\/messages/.test(String(x[0]?.url ?? x[0]))) return r;
+      return new Response((await r.text()).replaceAll('"reacts":true', '"reacts":false'), { status: r.status, headers: r.headers }); }; }`);
     await page.front();
     const rowOf = (id: string) => el(`[data-message-row="${id}"]`);
     // Tab from the chat's top to its box: what each message's stop beside it says, and whether it can be seen there

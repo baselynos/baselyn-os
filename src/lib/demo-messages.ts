@@ -10,7 +10,7 @@ export const DEMO_PEOPLE_IDS = [DEMO_ROBIN, DEMO_SAM];
 
 const person = (p: Partial<PersonView> & Pick<PersonView, "id" | "name">): PersonView => ({
   state: "active", role: "caller", checked: false, checkedAt: null, unread: 0, lastAt: null, last: null, theirReceipts: true, waiting: 0,
-  host: null, away: null, unconfirmed: null, mismatch: null, ...p,
+  host: null, away: null, unconfirmed: null, mismatch: null, reacts: true, ...p,
 });
 
 function robin(): { person: PersonView; items: ItemView[] } {
@@ -18,11 +18,11 @@ function robin(): { person: PersonView; items: ItemView[] } {
     { seq: 1, id: "demo-r-msg-000001", dir: "out", at: mins(26 * 60), kind: "text", text: "Hi Robin! This is the OS I told you about. Messages here go straight from mine to yours.", out: { state: "delivered", deliveredAt: mins(26 * 60), readAt: mins(25 * 60) } },
     { seq: 2, id: "demo-r-msg-000002", dir: "in", at: mins(25 * 60), kind: "text", text: "Got it. Here's the walkthrough I mentioned: https://videos.example/watch?v=demo1 and the slides are at https://slides.example/kitchen-remodel", links: [{ url: "https://videos.example/watch?v=demo1", youtube: null }, { url: "https://slides.example/kitchen-remodel", youtube: null }], mine: { openedAt: mins(24 * 60) } },
     { seq: 3, id: "demo-r-msg-000003", dir: "in", at: mins(24 * 60), kind: "text", text: "And this one is short, worth two minutes: https://www.youtube.com/watch?v=aaaaaaaaaaa", links: [{ url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", youtube: "aaaaaaaaaaa" }], mine: { watchedAt: mins(23 * 60) } },
-    { seq: 4, id: "demo-r-msg-000004", dir: "out", at: mins(23 * 60), kind: "text", text: "Watched it. The cabinet trick at the end is clever.", out: { state: "delivered", deliveredAt: mins(23 * 60), readAt: mins(22 * 60) } },
+    { seq: 4, id: "demo-r-msg-000004", dir: "out", at: mins(23 * 60), kind: "text", text: "Watched it. The cabinet trick at the end is clever.", reactions: { theirs: "😂" }, out: { state: "delivered", deliveredAt: mins(23 * 60), readAt: mins(22 * 60) } },
     { seq: 5, id: "demo-r-msg-000005", dir: "in", at: mins(95), kind: "locked", locked: { label: "The shop's Wi-Fi", opens: 1, opensLeft: 1, expiresAt: mins(-22 * 60), state: "sealed", openedAt: [] } },
     { seq: 6, id: "demo-r-msg-000006", dir: "in", at: mins(90), kind: "ask", ask: { title: "OK to order the oak shelves?", detail: "Two at 36 inches. Delivery Thursday.", choices: ["Approve", "Not yet"], answer: null } },
     { seq: 7, id: "demo-r-msg-000009", dir: "in", at: mins(30), kind: "ask", ask: { title: "The shop's online store login", detail: "To add your new shelves to the catalog this week.", choices: [...SECRET_CHOICES], want: "secret", answer: null } },
-    { seq: 8, id: "demo-r-msg-000007", dir: "in", at: mins(12), kind: "text", text: "No rush on the shelves. Let me know when you've looked." },
+    { seq: 8, id: "demo-r-msg-000007", dir: "in", at: mins(12), kind: "text", text: "No rush on the shelves. Let me know when you've looked.", reactions: { mine: "👍" } },
     { seq: 9, id: "demo-r-msg-000008", dir: "in", at: mins(4), kind: "share", share: { kind: "project", title: "Sunset Kitchen", detail: "Kitchen remodel", origin: "https://os.robin.example", role: "collaborator", state: "offered", note: "I added the plans and the oak samples. Want to work on this together?" } },
   ];
   return { person: person({ id: DEMO_ROBIN, handle: "robinbuilds", online: true, name: "Robin", checked: true, checkedAt: mins(26 * 60 + 5), unread: 1, lastAt: items.at(-1)!.at, last: "Sunset Kitchen", preview: { dir: "in", kind: "share", share: "project" }, host: "https://os.robin.example" }), items };

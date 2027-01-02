@@ -33,6 +33,7 @@ import { messagesOff, reloadMessages, removalHistory, said, standing, threadSumm
 import { mailboxPreview, mailboxRows, mailboxTabs, type MailboxTab, DEFAULT_CHOICES, SECRET_CHOICES, LIMITS, LOCKED_EXPIRY, NEEDS_HTTPS, type ItemView, type LockedExpiry, type Overview, type PersonView, type Thread } from "../lib/messages";
 import { MessageMenu, useMessageMenu, useUndo } from "./message-undo";
 import { AgentAction, forAgent, QuickMedia } from "./message-actions";
+import { ReactButton, ReactionBadge, useReactions } from "./message-reactions";
 import { ProjectCover, ShareComposer, SharedItem } from "./message-shares";
 import { Avatar, MessagePrivacy, FindPerson, useMessagePresence } from "./message-network";
 import { Covered, SafetyDialog } from "./message-safety";
@@ -718,6 +719,7 @@ function Item(props: ItemProps) {
   const mine = it.dir === "out";
   const undo = useUndo(it, p, props.accepted);
   const menu = useMessageMenu(it, undo), agent = it.kind !== "locked" && forAgent(it);
+  const reactions = useReactions(it, p, props.after);
   const receipt = useId();
   const failed = it.out?.state === "failed";
   const warned = !!(p.mismatch || p.unconfirmed || p.state === "keyChanged");
@@ -732,23 +734,27 @@ function Item(props: ItemProps) {
   return (
     <div className={`msg-item ${mine ? "me" : "them"} ${failed ? "failed" : ""} ${props.joins ? "joins" : ""} ${props.goesOn ? "goes-on" : ""}`} data-kind={it.kind} data-message-row={it.id} data-held={props.held || undefined}>
       <div className="msg-main" {...press}>
-        <div className="msg-content">
-          {it.kind === "share" && <SharedItem key={props.generation} previews={props.previews} it={it} p={p} after={props.after} />}
-          {it.kind === "text" && <TextBody {...props} />}
-          {it.kind === "locked" && (mine ? <LockedOut {...props} /> : <LockedIn {...props} />)}
-          {it.kind === "ask" && <AskBody {...props} />}
-          {it.kind === "answer" && it.answer && <div className="msg-bubble msg-answer">
-            <span className="msg-kind"><Check size={12} aria-hidden /> {mine ? "You answered" : `${nameOf(p)} answered`}</span>
-            <span className="msg-quote">“{it.answer.title}”</span>
-            <b>{it.answer.choice}</b>{it.answer.line && <span className="msg-line">{it.answer.line}</span>}
-          </div>}
+        <div className="msg-body">
+          <div className="msg-content">
+            {it.kind === "share" && <SharedItem key={props.generation} previews={props.previews} it={it} p={p} after={props.after} />}
+            {it.kind === "text" && <TextBody {...props} />}
+            {it.kind === "locked" && (mine ? <LockedOut {...props} /> : <LockedIn {...props} />)}
+            {it.kind === "ask" && <AskBody {...props} />}
+            {it.kind === "answer" && it.answer && <div className="msg-bubble msg-answer">
+              <span className="msg-kind"><Check size={12} aria-hidden /> {mine ? "You answered" : `${nameOf(p)} answered`}</span>
+              <span className="msg-quote">“{it.answer.title}”</span>
+              <b>{it.answer.choice}</b>{it.answer.line && <span className="msg-line">{it.answer.line}</span>}
+            </div>}
+          </div>
+          <ReactionBadge r={reactions} who={nameOf(p)} mine={mine} />
         </div>
         <div className="msg-acts">
           {/* the keyboard reaches its time and how far it got through its buttons; with none, through a stop of its own */}
-          <span className="msg-acts-when" id={receipt} {...(!menu && !agent && { tabIndex: 0, role: "group", "aria-labelledby": receipt })}>
+          <span className="msg-acts-when" id={receipt} {...(!menu && !agent && !reactions.offered && { tabIndex: 0, role: "group", "aria-labelledby": receipt })}>
             {mine && it.kind !== "locked" && !under && <OutLine it={it} p={p} h12={h12} />}
             <time title={fullWhen(it.at, h12)}>{new Date(it.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: h12 })}</time>
           </span>
+          <ReactButton r={reactions} mine={mine} />
           {agent && <AgentAction key={String(warned)} warned={warned} it={it} id={props.id} sender={mine ? OWNER : p.name} />}
           {menu && <MessageMenu row={it} undo={undo} />}
         </div>
@@ -779,7 +785,7 @@ function useHold(on: () => void, off: () => void) {
       stop(); from.current = { x: e.clientX, y: e.clientY };
       timer.current = window.setTimeout(() => {
         from.current = null; put.current?.(); on();
-        const away = (x: PointerEvent) => { if (x.target instanceof Node && row.contains(x.target)) return; put.current?.(); if (!(x.target instanceof Element && x.target.closest(".ctx-menu, .dlg"))) close.current(); };
+        const away = (x: PointerEvent) => { if (x.target instanceof Node && row.contains(x.target)) return; if (x.target instanceof Element && x.target.closest(".popover, .popover-scrim")) return; put.current?.(); if (!(x.target instanceof Element && x.target.closest(".ctx-menu, .dlg"))) close.current(); };
         // the finger is still down: the click its release makes is this hold's, not a press on what was under it. That
         // one click only: a tap right after it is a press like any other (a browser that makes no click for a hold has
         // the next touch, or a moment, end the wait)

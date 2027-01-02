@@ -51,6 +51,7 @@ import { FILE_ONLY_NO_FILER } from "../src/lib/secret-card.ts";
 import { keyIn } from "../src/lib/secret-shape.ts";
 import { personOf } from "./people.ts";
 import { type SendOutcome, type SendRefusal, isSendRefusal, refused } from "../src/lib/message-send.ts";
+import { emojiOf } from "../src/lib/reactions.ts";
 import * as features from "./features.ts";
 import * as online from "./online.ts";
 import { notify, tell } from "./notify.ts";
@@ -343,6 +344,8 @@ type Link = {
   coverPictures?: boolean;
   albums?: boolean; advertised?: boolean;
   undo?: boolean; advertisedUndo?: boolean; undoRevision?: number;
+  reacts?: boolean; advertisedReacts?: boolean; // their OS takes reactions, and has been told that this one does
+  reactRevision?: number; // goes up with every reaction in the chat: a phone reads its older pages again
   pendingUndo?: Record<string, Retry | number>; undoIds?: string[];
   unseenUndo?: Record<string, number>;
   nickname?: string; handle?:string; pendingDecision?:"active"|"closed";
@@ -394,6 +397,7 @@ type Item = {
   seq: number; id: string; dir: "in" | "out"; at: number; got: number; kind: "text" | "locked" | "ask" | "answer" | "share";
   undo?: Removal;
   operation?: { key: string; input: string };
+  react?: { mine?: string; theirs?: string; n?: number; at?: number; told?: true }; // (n, at: their counter and clock when they last changed theirs; told: the owner has had its one notice)
   album?: Slot[];
   albumTag?: string; // Original sealed list, independent of local preview support.
   share?:MessageShare;code?:string;grant?:Grant;
@@ -603,7 +607,7 @@ const OWNER_KINDS = new Set(["text", "locked", "ask", "answer", "share"]);
  *  isn't the owner's own message (a receipt, a control message): those are worth nothing late. */
 function queue(t: Tx, link: Link, kind: string, fields: Record<string, unknown>, now: number, o: { quiet?: boolean; expiresAt?: number; id?: string } = {}): { id: string; waiting?: true } | null {
   const advertise = link.handle && kind === "control" && fields.what === "receipts";
-  if (advertise) fields = { ...fields, albums: 1, undo: 1 };
+  if (advertise) fields = { ...fields, albums: 1, undo: 1, reacts: 1 };
   const urgent = kind === "control" && (fields.what === "undo" || fields.what === "applied");
   const limit = QUEUE_BYTES + (urgent ? 256 * 1024 : 0);
   const box = link.boxes.at(-1);
@@ -625,7 +629,7 @@ function queue(t: Tx, link: Link, kind: string, fields: Record<string, unknown>,
     if (o.quiet) return null;
     throw sendBad("queue", `Not sent: ${link.name}'s OS hasn't picked up messages for a while, so there's no room to hold more here. Nothing was sent.`, 507);
   }
-  if (advertise) link.advertised = link.advertisedUndo = true;
+  if (advertise) link.advertised = link.advertisedUndo = link.advertisedReacts = true;
   const extra = { ...(o.expiresAt && { expiresAt: o.expiresAt }),
     ...(kind === "media" || urgent ? { target: String(fields.msg) } : {}), ...(urgent && { urgent }) };
   if (waits) {
@@ -855,10 +859,11 @@ function take(t: Tx, link: Link, m: Record<string, any>, now: number): boolean {
           // An old peer ignored our first advertisement. Echo once on the
           // transition, retaining a retry flag if the control queue is full.
           if (link.handle) {
-            if ((!link.albums && m.albums === 1) || (!link.undo && m.undo === 1))
+            if ((!link.albums && m.albums === 1) || (!link.undo && m.undo === 1) || (!link.reacts && m.reacts === 1))
               link.advertised = !!queue(t, link, "control", { what: "receipts", on: t.links.settings.receipts }, now, { quiet: true });
             link.albums = m.albums === 1;
             link.undo = m.undo === 1;
+            link.reacts = m.reacts === 1;
           }
           link.theirReceipts = m.on;
           link.ctlN = m.n;
@@ -866,6 +871,7 @@ function take(t: Tx, link: Link, m: Record<string, any>, now: number): boolean {
         }
         return true;
       }
+      if (m.what === "react") return takeReaction(t, link, m);
       return false;
     }
     default: return false;
@@ -1397,6 +1403,7 @@ async function inboxDoor(res: ServerResponse, id: string, input: any, reply: Rep
     const l = t.link(id)!, now = Date.now();
     adoptBox(t, l, input.box, input.n);
     if (!!l.undo !== (input.undo === 1)) { l.undo = input.undo === 1; t.after.push(() => changed(id)); }
+    if (!!l.reacts !== (input.reacts === 1)) { l.reacts = input.reacts === 1; t.after.push(() => changed(id)); }
     if (!!l.albums !== (input.albums === 1)) { l.albums = input.albums === 1; t.after.push(() => changed(id)); }
     if (l.state === "active") { ranOut(t, l, now); place(t, l, q, after, refusedOf(input.refused), now); }
   });
@@ -1437,7 +1444,7 @@ async function inboxDoor(res: ServerResponse, id: string, input: any, reply: Rep
   });
   // the queue's identity, and the place the caller is known to have (a caller behind it came back from an older copy)
   const out = loadOut(id);
-  return reply(200, { state: "active", albums: 1, undo: 1, filesWaiting: hasWindow(id), q: out.q, items, floor: out.floor ?? 0, floorAt: out.floorAt ?? null });
+  return reply(200, { state: "active", albums: 1, undo: 1, reacts: 1, filesWaiting: hasWindow(id), q: out.q, items, floor: out.floor ?? 0, floorAt: out.floorAt ?? null });
 }
 
 async function ackDoor(id: string, input: any, reply: Reply) {
@@ -1692,7 +1699,7 @@ function inboxItems(data: Record<string, any>) {
 async function pullOnce(link: Link, c: Carrier): Promise<"more" | "stop" | number> {
   // what this OS couldn't open, said on every call until the host's answer shows it took it (its place, in its queue)
   const told = (link.refused ?? []).slice(0, REFUSED_MAX), sentFrom = link.cursor, sentQ = link.q, asked = Date.now();
-  const r = await doorCall(targetOf(link), "/inbox", { albums: 1, undo: 1, ...(sentQ && { q: sentQ }), after: sentFrom, wait: HOLD_S, state: link.state, box: myBox(), n: link.n, ...(told.length && { refused: told }) }, { ms: (HOLD_S + 15) * 1000, signal: c.abort.signal });
+  const r = await doorCall(targetOf(link), "/inbox", { albums: 1, undo: 1, reacts: 1, ...(sentQ && { q: sentQ }), after: sentFrom, wait: HOLD_S, state: link.state, box: myBox(), n: link.n, ...(told.length && { refused: told }) }, { ms: (HOLD_S + 15) * 1000, signal: c.abort.signal });
   if (c.stop) return "stop";
   const a = heard(link, r);
   if (!a) return "stop";
@@ -1727,6 +1734,7 @@ async function pullOnce(link: Link, c: Carrier): Promise<"more" | "stop" | numbe
     }
     if (a.state === "active") {
       if (!!l.undo !== (a.undo === 1)) { l.undo = a.undo === 1; t.after.push(() => changed(l.id)); }
+      if (!!l.reacts !== (a.reacts === 1)) { l.reacts = a.reacts === 1; t.after.push(() => changed(l.id)); }
       if (!!l.albums !== (a.albums === 1)) { l.albums = a.albums === 1; t.after.push(() => changed(l.id)); }
       if (got.q !== l.q) {
         // another queue: the host's first answer, or the host came back from an older copy of its data (its thread says
@@ -2486,6 +2494,47 @@ function undoOnce(id: string, msg: string, sender: string, body: any) {
   }
 }
 
+// ── reactions ────────────────────────────────────────────
+/** Their reaction to a message in this chat, either side's: one each, the newest counts, and an empty one takes it off.
+ *  One that comes late is behind by its counter and by its clock, and changes nothing; behind by its counter alone, it's
+ *  from an OS brought back from a backup, and counts. A message this OS doesn't have, or one taken back, has nothing to
+ *  put it on: taken and let go. */
+function takeReaction(t: Tx, link: Link, m: Record<string, any>): boolean {
+  const emoji = m.emoji === "" ? "" : emojiOf(m.emoji);
+  if (emoji === null || typeof m.msg !== "string" || !mc.ID.test(m.msg)) return false;
+  const row = itemOf(t, link, m.msg, (i) => !i.undo);
+  const was = row?.react;
+  if (!row || (was?.n !== undefined && m.n <= was.n && m.at <= (was.at ?? 0))) return true;
+  const tell = !!emoji && row.dir === "out" && !was?.told;
+  row.react = { ...(was?.mine && { mine: was.mine }), ...(emoji && { theirs: emoji }), n: m.n, at: m.at, ...((tell || was?.told) && { told: true }) };
+  link.reactRevision = (link.reactRevision ?? 0) + 1;
+  // said once a message, for the owner's own words only, and never which one: a notice holds nothing of a chat
+  if (tell) noticeAfter(t, link, `react:${row.id}`, `${link.name} reacted to your message`);
+  t.after.push(() => changed(link.id));
+  return true;
+}
+/** The owner's reaction: put on, changed for another, or taken off (null). Nothing goes when it's that already. */
+function reactTo(id: string, msg: string, input: any) {
+  const emoji = input?.emoji === null ? null : emojiOf(input?.emoji);
+  if (!emoji && input?.emoji !== null) throw bad("Pick one emoji.");
+  return change((t) => {
+    const l = activeLink(t, id);
+    if (!albumActive(l)) throw sendBad(l.mismatch ? "identity" : "destination", "Check this connection first.", 409);
+    if (!l.reacts) throw bad(`${l.name}'s OS can't show reactions yet.`, 409);
+    const row = itemOf(t, l, msg, (i) => !i.undo);
+    if (!row) throw bad("That message couldn't be found.", 404);
+    if (row.out?.state === "failed") throw bad("That message wasn't delivered.", 409);
+    if ((row.react?.mine ?? null) !== emoji) {
+      queue(t, l, "control", { what: "react", msg, emoji: emoji ?? "" }, Date.now());
+      const { mine: _, ...theirs } = row.react ?? {};
+      row.react = { ...theirs, ...(emoji && { mine: emoji }) };
+      l.reactRevision = (l.reactRevision ?? 0) + 1;
+      t.after.push(() => changed(id));
+    }
+    return { item: itemView(row, l) };
+  }, true);
+}
+
 function addText(t: Tx, link: Link, text: string) {
   const now = Date.now(), q = queue(t, link, "text", { text, sent: now }, now)!;
   return addItem(t, link, { id: q.id, dir: "out", at: now, kind: "text", text, out: queued(q) });
@@ -3079,6 +3128,8 @@ function personView(l: Link, t?: Tx): PersonView {
   return {
     ...(l.undo && albumActive(l) ? { undo: true } : {}),
     ...(l.undoRevision && { undoRevision: l.undoRevision }),
+    ...(l.reacts && albumActive(l) ? { reacts: true } : {}),
+    ...(l.reactRevision && { reactRevision: l.reactRevision }),
     ...(l.albums && albumActive(l) ? { albums: true } : {}),
     ...(l.handle ? {handle:l.handle, ...(l.state==="active" && networkView().connected ? presence.get(l.id):{})} : {}),
     ...(l.handle && live(l) && networkView().connected ? { photo: contactPhotos.get(l.id)?.photo } : {}),
@@ -3105,6 +3156,7 @@ function itemView(i: Item, link?: Link, fresh = false): ItemView {
   if (i.answer) v.answer = { ...i.answer };
   if (i.out) v.out = { ...i.out };
   if (i.mine) v.mine = { ...i.mine };
+  if (i.react?.mine || i.react?.theirs) v.reactions = { ...(i.react.mine && { mine: i.react.mine }), ...(i.react.theirs && { theirs: i.react.theirs }) };
   return v;
 }
 export function overview(): Overview {
@@ -3585,7 +3637,7 @@ function relayContact(t: Tx, row: any, now: number) {
     t.after.push(() => changed(row.id));
   }
   if (l.state === "active" && row.state === "active") {
-    if ((!l.advertised || !l.advertisedUndo) && queue(t, l, "control", { what: "receipts", on: t.links.settings.receipts }, now, { quiet: true }))
+    if ((!l.advertised || !l.advertisedUndo || !l.advertisedReacts) && queue(t, l, "control", { what: "receipts", on: t.links.settings.receipts }, now, { quiet: true }))
       l.advertised = true;
     const activity = {
       ...(typeof row.online === "boolean" ? { online: row.online } : {}),
@@ -3964,6 +4016,7 @@ const actions: Action[] = [
   { method: "POST", path: P + "/items/:msg/uncover", run: ([id, msg]) => uncover(id, msg) },
   { method: "POST", path: "/network/delete", run: (_, v, _u, t) => deleteAccount(v, t) },
   { method: "POST", path: P + "/items/:msg/undo", run: ([id, msg], v, _u, _t, sender) => undoOnce(id, msg, sender, v) },
+  { method: "PUT", path: P + "/items/:msg/reaction", run: ([id, msg], v) => reactTo(id, msg, v) },
   { method: "POST", path: P + "/album", max: 100000, run: ([id], v, _u, turn, sender, signal) => albumAction(id, sender, v, turn, signal) },
   { method: "GET", path: P + "/items/:msg/album", run: ([id, msg], _, u, _t, _s, signal) => albumRead(id, msg, u, signal) },
   { method: "PUT", path: P + "/nickname", run: ([id], v) => setNickname(id, v) },

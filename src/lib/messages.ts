@@ -57,6 +57,8 @@ export type MessageShare = {
 export type Attachment = { id: string; name: string; mime: string; size: number; preview: boolean };
 export type PersonView = {
   undo?: boolean; undoRevision?: number;
+  /** Both OSes take reactions (theirs has said so): only then is one offered. */
+  reacts?: boolean; reactRevision?: number;
   albums?: boolean;
   photo?: string;
   nickname?: string; profileName?: string;
@@ -93,6 +95,8 @@ export type UndoView = { state: "available"; until: number; local: boolean }
 export type ItemView = {
   covered?: "words" | "picture";
   undo?: UndoView; removed?: true;
+  /** One emoji each: the owner's own, and the other person's (src/lib/reactions.ts). */
+  reactions?: { mine?: string; theirs?: string };
   seq: number; id: string; dir: "in" | "out"; at: number; kind: "text" | "locked" | "ask" | "answer" | "share";
   share?: MessageShare;
   attachments?: Attachment[];

@@ -612,14 +612,33 @@ Kinds and their fields (unknown fields are ignored, which leaves room for files 
 | `answer` | `ask` (the ask's id), `choice`, `line?` | a reply to an ask; first answer only |
 | `receipt` | `what: delivered\|read\|opened\|watched`, `ids` (≤ 500) | delivered always goes; the rest only while the sender's switch is on |
 | `control` | `what: "box"` + `box` · `what: "receipts"` + `on` | applied only when its `n` is past the last control applied on that link, so a control sent again or arriving late changes nothing |
+| `control` | `what: "react"` + `msg` + `emoji` | a reaction (below). `emoji` is one emoji, or `""` for taken off; left alone only when its `n` and its `at` are both behind the last one applied to that message |
 
 A removal isn't a message: the caller tells the host with a signed `/remove` call; the host tells the caller by
 answering its next call, signed, that the link ended.
 
+### Reactions
+
+Each side can put one emoji on a message, its own or the other side's, change it, and take it off
+(`src/lib/reactions.ts`; `PUT /os/api/messages/people/:id/items/:msg/reaction` `{ "emoji": "👍" }`, `null` takes it off;
+the signed-in owner only). It travels sealed, as a control, in the same queue as the messages.
+
+- **Only between two OSes that take them.** An OS says `reacts: 1` in every `/inbox` call and answer (and in its
+  receipts control, for the online mailbox), as it does for `undo` and `albums`. Until the other OS has said it, or once
+  it stops saying it, nothing is offered and nothing is sent: an older OS would refuse the control.
+- **One emoji, nothing else.** Both ends check it (`emojiOf`): a letter, two emojis, or hidden tag characters are
+  refused, so a reaction can't carry words.
+- It isn't a message: no unread mark, no change to a chat's last line or its place in the list. Whoever wrote the
+  message gets one notice for it, once per message, which never says which emoji.
+- **Order.** A late one is behind by its counter and its clock, and changes nothing. One behind by its counter alone is
+  from an OS brought back from a backup, and counts.
+- `reactRevision` on the person goes up with every one: a phone that has older pages loaded reads them again.
+- Taking a message back takes its reactions with it. One for a message that isn't here any more is let go.
+
 ## Notices
 
 A Messages notice says who and what kind of thing, never a word of it: "New message from <name>", "<name> sent a
-locked note", "<name> is asking for an OK", "<name> is asking for a key or password", "<name> sent what you asked for", "<name> answered", each with an empty body (and "<name> wants to connect",
+locked note", "<name> is asking for an OK", "<name> is asking for a key or password", "<name> sent what you asked for", "<name> answered", "<name> reacted to your message", each with an empty body (and "<name> wants to connect",
 "<name> said yes", "<name> removed you"). The notices' database sits outside `data/messages/`, a phone shows a notice on
 its lock screen, and a typed password can slip past any pattern that looks for one. They're for the owner's own
 sign-in alone, and only while this OS asks for one: never in a view-only sign-in's list, count or stream, never to a

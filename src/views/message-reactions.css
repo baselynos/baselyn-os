@@ -1,0 +1,24 @@
+/* Reactions on a person's message (message-reactions.tsx): on the bubble's top corner, on the side away from its edge,
+   and high enough that they never cover its words, however short it is. */
+.msg-log .msg-item:has(.mr-badge) { margin-top: 26px; } /* (.msg-log: over a joined row's 2px, whichever file loads last) */
+.msg-log .msg-time + .msg-item:has(.mr-badge), .msg-log .msg-newline + .msg-item:has(.mr-badge) { margin-top: 20px; }
+.msg-body > .mr-badge { position: absolute; z-index: 1; top: -20px; right: -8px; display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 2px; border: 2px solid var(--bg); border-radius: var(--radius-bubble); background: var(--bg-3); color: var(--text); font: 400 15px/1 var(--ui); }
+.me .msg-body > .mr-badge { right: auto; left: -8px; }
+button.mr-badge { cursor: pointer; }
+button.mr-badge::after { content: ""; position: absolute; inset: -8px; } /* (a finger's room round a small mark) */
+button.mr-badge:hover { background: var(--bg-4); }
+.mr-badge > span { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: var(--radius-bubble); }
+.mr-badge > .own { background: var(--signal-soft); }
+
+/* (the box itself is the shared Popover: only how its insides are laid out is here) */
+.mr-pop { display: flex; flex-direction: column; gap: 8px; max-width: min(360px, 100vw - 16px); overflow: hidden; }
+.mr-quick { flex: none; display: flex; align-items: center; gap: 2px; }
+.mr-pick { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-bubble); background: none; color: var(--text); font: 400 24px/1 var(--ui); cursor: pointer; }
+.mr-pick:hover { background: var(--bg-3); }
+.mr-pick[aria-pressed="true"] { background: var(--signal-soft); box-shadow: inset 0 0 0 2px var(--signal); }
+.mr-more { display: grid; gap: 12px; flex: 0 1 auto; min-height: 0; max-height: min(300px, 45vh); overflow: hidden auto; }
+.mr-name { margin: 4px 8px 8px; }
+.mr-grid { display: grid; grid-template-columns: repeat(auto-fill, 44px); justify-content: space-between; }
+.mr-pop.sheet { max-width: none; }
+.mr-pop.sheet .mr-quick { justify-content: space-between; margin: 8px 8px 4px; }
+.mr-pop.sheet .mr-more { margin: 0 8px 8px; }

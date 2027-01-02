@@ -134,6 +134,9 @@ test("the door: sauces stand in its bins, and one single bottle can be said to b
   await desk.waitFor(`document.querySelector('.kit-thing[aria-label^="Lettuce"]')`, "the shelves", 10_000);
 });
 
+/** The card says there are `n` of it: its own number, not any "4" on it (on January 2 its guess was "Jan 4"). */
+const shows = (n: number) => `document.querySelector(".kit-picked .kit-amount")?.textContent === " · ${n}"`;
+
 test("a thing changed by someone else while its card is open isn't used up by the old card; pressed again, it is", { skip: SKIP }, async () => {
   const at = async () => (await house("fridge")).find((h) => h.name === "Bell peppers");
   await press(desk, "Bell peppers");
@@ -141,7 +144,7 @@ test("a thing changed by someone else while its card is open isn't used up by th
   const was = await at();
   assert.equal((await client(box).post("/os/api/family/kitchen/do", { kind: "house.more", id: was.id, rev: was.rev })).status, 200);
   await press(desk, "Used up");
-  await desk.waitFor(`document.querySelector(".kit-picked")?.textContent.includes("${was.count + 1}")`, "the card shows the one more", 10_000);
+  await desk.waitFor(shows(was.count + 1), "the card shows the one more", 10_000);
   assert.equal((await at())?.count, was.count + 1, "nothing was used up by the old card");
   await press(desk, "Used up");
   await desk.waitFor(`!document.querySelector(".kit-picked .btn.primary")`, "the card gone", 10_000);
@@ -166,7 +169,7 @@ test("the card's own More menu is for the thing as it was pressed, too: one more
   await desk.waitFor(`document.querySelector(".kit-picked")?.textContent.includes("Bell peppers")`, "its card", 10_000);
   const was = await at();
   await doIt({ kind: "house.more", id: was.id, rev: was.rev });
-  await readAgain(desk, `document.querySelector(".kit-picked")?.textContent.includes("${was.count + 1}")`, "the card shows the one more");
+  await readAgain(desk, shows(was.count + 1), "the card shows the one more");
   const usedUp = async () => {
     await desk.click(`document.querySelector(".kit-picked .kit-more")`, "More");
     await desk.click(`[...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.includes("Used up"))`, "Used up");

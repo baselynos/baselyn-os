@@ -92,7 +92,9 @@
 .msg-item.me { --bubble: var(--bubble-me); --ink: var(--bubble-me-ink); align-items: flex-end; }
 .msg-item.joins { margin-top: 2px; }
 .msg-time + .msg-item, .msg-newline + .msg-item { margin-top: 0; }
-.msg-main { position: relative; max-width: min(78%, 560px, 100% - 184px); min-width: 0; } /* (184: its time, how far it got and its two buttons, beside it) */
+.msg-main { position: relative; max-width: min(78%, 560px, 100% - 220px); min-width: 0; } /* (220: its time, how far it got and its three buttons, beside it) */
+.msg-body { position: relative; width: fit-content; max-width: 100%; min-width: 0; } /* (no wider than the message when a held one's actions under it are) */
+.me .msg-body { margin-left: auto; }
 .msg-content { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .me .msg-content { align-items: flex-end; }
 .msg-bubble { display: grid; gap: 4px; min-width: 0; max-width: 100%; padding: 8px 16px; background: var(--bubble); border-radius: var(--radius-here); color: var(--ink); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
